@@ -2,7 +2,7 @@ name: PR title
 
 # A squash merge makes the pull request title the commit message on main, so the title must be a
 # Conventional Commit: `type(scope)!: subject`, scope and `!` optional. The job name below is the check
-# name the ruleset requires (scripts/github-settings.sh). It reads only the event payload: no checkout,
+# name the ruleset requires (the `main` ruleset in github/). It reads only the event payload: no checkout,
 # no token use, no secret.
 on:
   pull_request:

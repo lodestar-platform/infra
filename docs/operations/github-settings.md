@@ -1,137 +1,24 @@
-# Operations: GitHub settings, the release App, and Git publishing
+# Operations: GitHub settings and Git publishing
 
 Part of the [operations runbook](README.md). Section numbers are the runbook's original ones, so references such as "section 5.1" keep working; the index maps each to its file.
 
+
 ## 9. GitHub repository settings and the release App
 
-Run from: the template repository root (the repository's own settings), `gh` logged in as an admin.
-Goal: rulesets, environments, variables and the Actions policy set as code, plus the release GitHub App and
-its key, then the first green `check` from GitHub.
+The organization's GitHub settings (repository settings, rulesets, environments, the Actions policy) are code in
+`github/`: see [`github/README.md`](../../github/README.md). The owner applies them locally (`make github-init`
+once, then `make github-apply`). CI plans them and runs `scripts/github-settings-check.sh` through the read-only
+App (`plan.yml` on pull requests, `drift.yml` weekly). The check only reads; it prints `OK`, `FAIL` or `SKIP` per
+check and verifies what OpenTofu does not manage:
 
-### 9.1 The vars-file
-
-The settings script sets repository and environment variables from a file kept **outside** the repository
-(it refuses a path under the repo root). The guide's table (`wiki/platform-setup.md`, Variables and
-secrets) is the single list of names.
-
-✏️ (writes a file of identifiers, not secrets, in the private folder; mode `600`). `RELEASE_APP_ID` is a placeholder until 9.3.
-
-The file has three groups: the repository variables (`GCP_PROJECT_ID` to `RELEASE_APP_ID`), the environment variables (the same provider, a different deployer each: the `ENV_*` lines), and a script input that is never sent as a variable (`REVIEWER_USER_ID`, the production reviewer, you).
-
-```bash
-source ~/gke-setup.env
-WIF="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/github-oidc"
-cat > ~/platform-config/github-vars.env <<EOF
-GCP_PROJECT_ID=${PROJECT_ID}
-GKE_CLUSTER=${CLUSTER}
-GKE_LOCATION=${ZONE}
-SERVICE_NAME=${SERVICE_NAME}
-RELEASE_APP_ID=<APP_ID>
-ENV_dev_GCP_WIF_PROVIDER=${WIF}
-ENV_qa_GCP_WIF_PROVIDER=${WIF}
-ENV_production_GCP_WIF_PROVIDER=${WIF}
-ENV_dev_GCP_DEPLOYER_SA=gh-deployer-dev@${PROJECT_ID}.iam.gserviceaccount.com
-ENV_qa_GCP_DEPLOYER_SA=gh-deployer-qa@${PROJECT_ID}.iam.gserviceaccount.com
-ENV_production_GCP_DEPLOYER_SA=gh-deployer-production@${PROJECT_ID}.iam.gserviceaccount.com
-REVIEWER_USER_ID=${GH_OWNER_ID}
-EOF
-chmod 600 ~/platform-config/github-vars.env
-cat ~/platform-config/github-vars.env
-```
-
-Expect: the file printed with your values; replace `<APP_ID>` with the number once you have the App (9.3).
-`DEPLOY_ENABLED` is left unset on purpose: deploys stay off until the platform rollout. Variables only
-carry names and IDs, never a secret.
-
-### 9.2 Dry run
-
-🔍 ✏️ (writes the dry-run output to a local file) Prints (and with `--diff` also reads, so it says create versus update) every call it would make. Changes
-nothing. `--template` is only for the upstream template repository (it marks the repository as a template);
-leave it out for an adopter's copy.
-
-```bash
-cd ~/path/to/the/template/repository
-scripts/github-settings.sh --repo "${GH_REPO}" --vars-file ~/platform-config/github-vars.env \
-  --template --diff > ~/platform-config/settings-dryrun.txt 2>&1; printf 'exit=%s\n' "$?"
-```
-
-Expect: `exit=0`, and `~/platform-config/settings-dryrun.txt` is about 80 lines. Read it. Check the line
-`CI OK: pinned app id N; resolved <app> (id M)` (N and M must agree). The run exit codes: `0` done, `1` error,
-`3` done with some settings skipped by the plan (the summary lists them). Re-running the dry run is safe; run it again after every edit of the vars-file.
-
-### 9.3 Create the release GitHub App, and install it on the repository
-
-By hand in the browser. Open **Settings → Developer settings → GitHub Apps → New GitHub App** and set:
-repository permissions Contents (read and write), Pull requests (read and write), Issues (read and write),
-Metadata (read), nothing else; webhooks off; a name of your choice. Save it. Put the **App ID** (shown on the
-App's page) into `RELEASE_APP_ID` in the vars-file.
-
-Then **install it on this repository only**: on the App's page choose **Install App**, pick your account and
-select only this repository. Do this **before** `--apply`: the `release-tags` ruleset names the App as its one
-actor, and GitHub refuses the ruleset with `HTTP 422 Actor ... integration must be part of the ruleset source
-or owner organization` while the App is not installed. A first `--apply` failed exactly this way after
-creating the `main` ruleset and stopped before the environments and variables. The fix is to install the App
-and rerun; the script updates in place, so the rerun is safe.
-
-### 9.4 Apply
-
-✏️ Creates and updates rulesets, environments, variables, labels, the Actions policy and security settings.
-It saves what it overwrites to a timestamped folder first and prints the path.
-
-```bash
-scripts/github-settings.sh --repo "${GH_REPO}" --vars-file ~/platform-config/github-vars.env \
-  --template --apply; printf 'exit=%s\n' "$?"
-```
-
-Expect: `exit=0` (or `3` with a printed list of skips on a private repository). After it, `main` takes pull
-requests only (squash merges, `CI OK` green, no bypass), and `v*` tags only from the App.
-
-🔍 Verify.
-
-```bash
-gh api "repos/${GH_REPO}/environments" --jq '.environments[].name'
-gh api "repos/${GH_REPO}/rulesets" --jq '.[] | "\(.name) \(.target) \(.enforcement)"'
-gh variable list --repo "${GH_REPO}"
-for e in dev qa production; do printf '== %s\n' "${e}"; gh variable list --env "${e}" --repo "${GH_REPO}"; done
-gh secret list --env release --repo "${GH_REPO}"
-```
-
-Expect: environments `dev`, `qa`, `production`, `release`, `github-pages`; rulesets `main` and `release-tags`,
-both `active`; five repository variables; two variables in each deploy environment; and the secret list for
-`release` empty until 9.5.
-
-### 9.5 The App's private key 🔐
-
-Generate it on the App's page, in the **Private keys** section (**Credentials → Key pairs**; that location
-wording is added for completeness, not from the session): choose
-**Generate a private key**. The browser downloads a `.pem` file. The script never sets secrets; store it
-yourself, reading from the file so it never appears on screen, and then delete the local copy (a new key can be
-generated any time).
-
-✏️ 🔐 The `rm` runs only if the upload succeeded (`&&`), so a failed upload keeps the key and you can retry.
-
-```bash
-ls ~/Downloads/*.pem
-KEY_FILE="${HOME}/Downloads/paste-the-file-name.private-key.pem"
-gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < "${KEY_FILE}" \
-  && rm -f "${KEY_FILE}"
-gh secret list --env release --repo "${GH_REPO}"
-```
-
-Expect: the `ls` shows exactly the file you mean (the real file ended in `.private-key.pem`); the secret list
-then shows `RELEASE_APP_PRIVATE_KEY` with an update time. If `gh secret set` fails, the file is still there:
-fix the cause below and run it again. **Pitfalls hit here:**
-
-- `<the-file>` is a placeholder. Typing it literally, or leaving it, gives "No such file". Replace it with the
-  real name printed by `ls`.
-- `ls` says "No such file" (the key was never generated, or was saved elsewhere). Search with
-  `ls ~/Downloads/*.pem` and look in the browser's download list. Generate a key if there is none.
-- A shell glob in a redirect (`< ~/Downloads/name.*.pem`): in bash it fails when it matches nothing or more than
-  one file ("ambiguous redirect"); in zsh (with `MULTIOS`, the default) a glob that matches two files
-  concatenates both into the input, so you could upload two keys joined together. Use the full exact name.
-- `gh secret set` reports "Not Found" when `GH_REPO` does not name the real repository (a hyphen versus an
-  underscore). `printf '%s\n' "${GH_REPO}"` first; the owner's env file had the template default, and the
-  repository name had to be corrected there (and the command given the explicit repository once).
+- organization: 2FA required, no default repository permission, members cannot change visibility or delete
+  repositories; the Actions policy and the workflow token permissions (a `SKIP` without `admin:org`)
+- the "lodestar baseline" code security configuration: enforced, attached to every public repository, the default
+  for new ones, and with the dependency graph, Dependabot alerts and security updates, private vulnerability
+  reporting, secret scanning and push protection enabled
+- Pages build type, the required check names of every ruleset against the workflow job names, the release-tags
+  bypass, the required reviewers of the environments, the template's variables, the public images, and the merge
+  settings against `github/merge-settings.json`
 
 ### 9.6 The first check from GitHub: `deploy-ops` `check`
 
@@ -161,8 +48,6 @@ deployer's Helm verbs). `production` runs only from a `v*` tag (its branch polic
 first check waits for the first tag. If a run fails with `getAccessToken denied`, see 14: three separate
 causes, all met here (the immutable subject, the zsh-mangled member and the propagation wait), and the fix
 in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that environment.
-
-Not managed by OpenTofu: GitHub settings stay in `scripts/github-settings.sh`.
 
 
 ---
@@ -244,36 +129,11 @@ Why the explicit refspec: it pushes exactly that commit, fast-forward only, with
 any ruleset exists: a `main` ruleset that requires a pull request would refuse the push. From then on, work
 goes through pull requests.
 
-### 13.4 CI first run, then protect `main` (next)
+### 13.4 CI first run, then protect `main`
 
-At the time of writing this is the **next** step for this repository and has not been done.
-
-1. Push a branch and open a pull request. The CI workflow and the PR-title workflow run and report two
-   checks: `CI OK` and `PR title (Conventional Commits)`. They must each have run once so that GitHub can
-   require them.
-2. As a repository admin, logged in with your own `gh auth login`, run the settings script of this repository
-   (a different, smaller script than the template's: it reads the repository from `gh repo view`):
-
-🔍 Dry run: prints every call and the ruleset JSON; changes nothing.
-
-```bash
-bash scripts/github-settings.sh
-```
-
-✏️ Apply. Safe to repeat; the ruleset is updated in place.
-
-```bash
-bash scripts/github-settings.sh --apply
-```
-
-Expect: after it, `main` takes pull requests only: squash merges, both checks green and up to date, no force
-push, no deletion, no bypass; secret scanning with push protection, Dependabot alerts and security updates, and
-private vulnerability reporting are on. A failure prints GitHub's error body and stops.
-
-A pull request then offers **Enable auto-merge**, which merges it once every required check passes, and
-**Update branch** whenever it is behind `main`.
+Push a branch and open a pull request so that `CI OK` and `PR title (Conventional Commits)` run once; GitHub can
+then require them. The `main` ruleset and the other settings are applied from `github/` (section 9).
 
 **Conventional Commits** is the commit and PR-title format `type(scope): summary` (`feat`, `fix`, `docs`,
 `chore`, ...; a `!` marks a breaking change). The squash merge takes the PR *title* as the commit message on
 `main`, and the PR-title check holds it to the format, so the history stays machine-readable.
-

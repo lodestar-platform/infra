@@ -8,7 +8,16 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  OLD="$BATS_TEST_DIRNAME/fixtures/operations-runbook.pre-split.md"
+  # The fixture minus what was retired with the old settings script: sections 9.1 to 9.5 (the old script's vars-file,
+  # dry run, apply and the release App), the "Not managed by OpenTofu" line and 13.4 (its dry run and apply).
+  OLD="$BATS_TEST_TMPDIR/pre-split.md"
+  awk '
+    /^## 9\./ { print; skip = 1; next }
+    /^### 9\.6/ { skip = 0 }
+    /^### 13\.4/ { skip = 1 }
+    /^Not managed by OpenTofu: GitHub settings stay/ { next }
+    !skip
+  ' "$BATS_TEST_DIRNAME/fixtures/operations-runbook.pre-split.md" > "$OLD"
   NEWDIR="$ROOT/docs/operations"
   NEW=("$NEWDIR"/*.md)
 }
@@ -120,11 +129,12 @@ oldblocks() {
   )
   outside "$OLD" | grep -v '^[[:space:]]*$' > "$BATS_TEST_TMPDIR/oldp"
   outside "${NEW[@]}" > "$BATS_TEST_TMPDIR/newp"
-  [ "$(wc -l < "$BATS_TEST_TMPDIR/oldp")" -gt 800 ]
+  [ "$(wc -l < "$BATS_TEST_TMPDIR/oldp")" -gt 600 ]
   bad=0
   while IFS= read -r line; do
     grep -qxF -- "$line" "$BATS_TEST_TMPDIR/newp" && continue
     [[ "$line" =~ ^[0-9]+\.\ \[.*\]\(#[a-z0-9-]+\)$ ]] && continue
+    [[ "$line" == *'reads its repository from this checkout'* ]] && continue
     skip=0
     for a in "${allow[@]}"; do [ "$line" = "$a" ] && skip=1; done
     grep -qxF -- "$line" "$BATS_TEST_DIRNAME/operations-docs.edited.txt" && skip=1
@@ -138,7 +148,7 @@ oldblocks() {
 @test "every Expect line of the old file is in the new set" {
   outside "$OLD" | grep -E '^Expect' | grep -vxFf "$BATS_TEST_DIRNAME/operations-docs.edited.txt" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/old"
   outside "${NEW[@]}" | grep -E '^Expect' | LC_ALL=C sort > "$BATS_TEST_TMPDIR/new"
-  [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 60 ]
+  [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 50 ]
   run env LC_ALL=C comm -23 "$BATS_TEST_TMPDIR/old" "$BATS_TEST_TMPDIR/new"
   echo "$output"
   [ -z "$output" ]
@@ -148,7 +158,7 @@ oldblocks() {
   # One intended edit: the fix column of the bad-port row names the printf line that replaced the echo line.
   outside "$OLD" | grep -E '^\|' | sed -e 's/put `echo "exit=\$?"` on its own line (5.4)/put `printf '"'"'exit=%s\\n'"'"' "$?"` on its own line (5.4)/' | grep -vxFf "$BATS_TEST_DIRNAME/operations-docs.edited.txt" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/old"
   outside "${NEW[@]}" | grep -E '^\|' | LC_ALL=C sort > "$BATS_TEST_TMPDIR/new"
-  [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 50 ]
+  [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 35 ]
   run env LC_ALL=C comm -23 "$BATS_TEST_TMPDIR/old" "$BATS_TEST_TMPDIR/new"
   echo "$output"
   [ -z "$output" ]
@@ -268,7 +278,6 @@ links_resolve() {
   grep -qF 'approve prod after that run has applied apps' "$doc"
   grep -qF 'force-unlock "${LOCK_ID}"' "$doc"
   grep -qF 'bootstrap changed: apply by hand (docs/operations/ci-applies.md)' "$doc"
-  grep -qF 'set a team reviewer' "$doc"
   grep -qF '](ci-applier-roles.md#not-enforced-by-iam)' "$doc"
   grep -qF 'A detection control for the CI identities' "$doc"
   grep -qF 'Per-secret grants' "$doc"

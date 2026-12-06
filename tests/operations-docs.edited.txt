@@ -15,3 +15,5 @@ Expect: no output from the `awk` and `mv` lines; each key once (`grep -c '^ci_' 
 Expect: `16`, then `TF_REGION` and `TF_ZONE`.
 | deploy-ops `check` fails: `Permission 'iam.serviceAccounts.getAccessToken' denied` | **cause 1:** the `workloadIdentityUser` member uses the classic subject (`repo:<owner>/<repo>:environment:<env>`), but the repository has immutable subjects | derive `SUB_PREFIX` from the API and rebind (6.2, 6.7); once section 11 is done these bindings are managed by OpenTofu (`gcp-github-wif`, `sub_claim_prefix`), so fix the value and apply a reviewed plan, never by hand |
 | plan: `Attribute redefined` for `ci_github_repository`, `ci_github_repo_id` or `ci_sub_claim_prefix` | the tfvars append of the CI identity runbook was run twice, so each key is in `terraform.tfvars` twice | keep the first occurrence of each key with the `awk` repair of 12.4, then `tofu fmt envs/apps/terraform.tfvars`; the append is now guarded and safe to repeat |
+  `origin` remote and refuses to run while `GH_REPO` points elsewhere.
+`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.

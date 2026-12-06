@@ -98,6 +98,11 @@ check_code_security() {
     return
   fi
   jq -e --arg n "$BASELINE" '[.[] | select(.name == $n)] | first | .enforcement == "enforced"' <<<"$RESP" >/dev/null || p+=("'$BASELINE' is not enforced")
+  # The baseline's contents: what GitHub applies to every attached repository.
+  for f in dependency_graph dependabot_alerts dependabot_security_updates private_vulnerability_reporting secret_scanning secret_scanning_push_protection; do
+    jq -e --arg n "$BASELINE" --arg f "$f" '[.[] | select(.name == $n)] | first | .[$f] == "enabled"' <<<"$RESP" >/dev/null ||
+      p+=("$f is $(jq -r --arg n "$BASELINE" --arg f "$f" '[.[] | select(.name == $n)] | first | .[$f] // "missing"' <<<"$RESP") in the $BASELINE")
+  done
   if get "orgs/$org/code-security/configurations/$id/repositories?per_page=100" --paginate; then
     local attached
     attached="$(jq -r '.[] | select(.status == "attached" or .status == "enforced") | .repository.name' <<<"$RESP")"

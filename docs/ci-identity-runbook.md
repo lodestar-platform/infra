@@ -395,7 +395,7 @@ secrets, so only a job that passed the approval can read them:
 | `APPLY_WIF_PROVIDER` | `infra-apply-prod` | `bootstrap/prod` output `applier_workload_identity_provider` |
 | `APPLY_SA` | `infra-apply-prod` | `bootstrap/prod` output `applier_service_account` |
 
-The commands, the environments (`scripts/github-settings.sh --apply`) and the order are in
+The commands, the environments (code in `github/`, see [its README](../github/README.md)) and the order are in
 [CI applies, rollout step 2](operations/ci-applies.md#step-2-the-apps-project-by-hand) (`apps`) and
 [step 5](operations/ci-applies.md#step-5-production) (production). An apply job that says
 `not configured: APPLY_WIF_PROVIDER APPLY_SA (APPLY_* are secrets of the environment infra-apply-<root>)` stops before
