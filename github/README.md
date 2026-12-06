@@ -57,13 +57,16 @@ are generated into the untracked `imports.local.tf` by `scripts/github-import-id
 Applies are local and guarded: the same policy check CI runs on plans runs here, with every allowance off, and a hit
 stops before anything is applied.
 
-1. Create a fine-grained personal access token: resource owner the organization only, expiring the next day,
+1. Create one fine-grained personal access token, once: resource owner the organization only, expiring the next day,
    repository access "All repositories".
    - Repository permissions: Administration, Contents, Environments, Pages and Variables.
    - Organization permissions: Administration and Members.
    - Give Read on all of them, plus Read and write on the kinds the plan changes: repository Administration
      (repository settings and rulesets), Environments, Pages and Variables, and organization Administration
      (the organization's Actions policies).
+
+   For each later apply, open the token under Settings, Developer settings, Fine-grained tokens, check its
+   repository access and permissions, and click "Regenerate token" with a one-day expiry.
 
    Do not use `gh auth token`: its default scopes cannot read the organization's Actions policies, and `admin:org`
    would apply in every organization the login can reach. Export the token without echoing it (paste it, then Enter):
@@ -82,5 +85,5 @@ stops before anything is applied.
    The first apply lists `import+update ... (sensitivity only: same values)` for the environments and the
    release-tags ruleset, and provider-only attributes (such as `archive_on_destroy`) on the repositories. Neither
    changes anything in GitHub.
-3. Delete the token afterwards: run `unset GITHUB_TOKEN`, and delete the token on GitHub (Settings, Developer
-   settings, Fine-grained tokens).
+3. Run `unset GITHUB_TOKEN`. The token can simply expire: an expired token cannot be used, and you regenerate it
+   next time.
