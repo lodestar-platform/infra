@@ -17,3 +17,10 @@ Expect: `16`, then `TF_REGION` and `TF_ZONE`.
 | plan: `Attribute redefined` for `ci_github_repository`, `ci_github_repo_id` or `ci_sub_claim_prefix` | the tfvars append of the CI identity runbook was run twice, so each key is in `terraform.tfvars` twice | keep the first occurrence of each key with the `awk` repair of 12.4, then `tofu fmt envs/apps/terraform.tfvars`; the append is now guarded and safe to repeat |
   `-R "<owner>/lodestar-infra"`. `scripts/github-settings.sh` reads its repository from this checkout's
   `origin` remote and refuses to run while `GH_REPO` points elsewhere.
+carry names and IDs, never a secret.
+select only this repository. Do this **before** `--apply`: the `release-tags` ruleset names the App as its one
+actor, and GitHub refuses the ruleset with `HTTP 422 Actor ... integration must be part of the ruleset source
+or owner organization` while the App is not installed. A first `--apply` failed exactly this way after
+creating the `main` ruleset and stopped before the environments and variables. The fix is to install the App
+and rerun; the script updates in place, so the rerun is safe.
+| `github-settings.sh --apply` stops with `HTTP 422 ... Actor ... integration must be part of the ruleset source` | the release GitHub App is not installed on the repository, so the `release-tags` ruleset cannot name it | install the App on the repository, then rerun `--apply` (9.3); it updates in place |
