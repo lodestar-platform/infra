@@ -67,12 +67,17 @@ plan() {
     '- github-destroy: module.repository["infra"].github_actions_repository_permissions.this[0] (delete)'
 }
 
+@test "github-destroy: a delete of the SETTINGS_AS_CODE variable" {
+  hit github-actions-variable-delete ALLOW_GITHUB_DESTROY \
+    '- github-destroy: module.repository["infra"].github_actions_variable.settings_as_code (delete)'
+}
+
 @test "github-destroy: a replace of a ruleset" {
   hit github-replace ALLOW_GITHUB_DESTROY '- github-destroy: github_repository_ruleset.main (delete, create)'
 }
 
 @test "github-destroy: every guarded type, and ALLOW_DESTROY does not pass it" {
-  for t in github_repository github_repository_ruleset github_repository_environment github_actions_repository_permissions github_repository_pages; do
+  for t in github_repository github_repository_ruleset github_repository_environment github_actions_repository_permissions github_actions_variable github_repository_pages; do
     one_change "$t" delete
     : > "$S"
     ALLOW_DESTROY=true run "$SCRIPT" "$BATS_TEST_TMPDIR/t.json" "$S"

@@ -24,7 +24,8 @@ Sections 9.1 to 9.5 set what `github/` does not manage: the template repository'
 identifiers kept out of git, and the release GitHub App with its key. `scripts/github-settings-check.sh` verifies
 them. Run from: anywhere, with `gh` logged in as an organization owner and `GH_REPO` naming the template repository.
 Do not run the template's `scripts/github-settings.sh --apply` on the organization's repositories: it would overwrite
-settings that `github/` manages.
+settings that `github/` manages. The script itself refuses on repositories where `SETTINGS_AS_CODE=true`, which
+`github/` sets on every organization repository.
 
 ### 9.1 The vars-file
 

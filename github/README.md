@@ -10,6 +10,8 @@ their branch policies and variables) and the repositories' Actions permissions.
 - Secrets are never managed here, and no token, numeric ID, login, e-mail or domain is written in a tracked file.
 - Organization settings (they need a billing e-mail), the 2FA requirement and code security configurations
   are not managed here.
+- Every repository gets the Actions variable `SETTINGS_AS_CODE=true`. The template's settings script refuses
+  `--apply` where it is set, so these settings cannot be overwritten by accident. No other variable is managed here.
 - State lives in the state bucket under the prefix `github`, encrypted like the other roots.
 
 ## Private inputs
