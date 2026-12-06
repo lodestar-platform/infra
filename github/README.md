@@ -5,7 +5,7 @@ their branch policies and variables) and the repositories' Actions permissions.
 
 ## How it is used
 
-- Applies are local, run by the organization owner with their own login (`export GITHUB_TOKEN="$(gh auth token)"`).
+- Applies are local, run by the organization owner with a short-lived fine-grained token (see "Applying (owner)").
   CI does not apply this root.
 - Secrets are never managed here, and no token, numeric ID, login, e-mail or domain is written in a tracked file.
 - Organization settings (they need a billing e-mail), the 2FA requirement and code security configurations
@@ -57,8 +57,23 @@ are generated into the untracked `imports.local.tf` by `scripts/github-import-id
 Applies are local and guarded: the same policy check CI runs on plans runs here, with every allowance off, and a hit
 stops before anything is applied.
 
-1. Export a short-lived, org-scoped write token: `export GITHUB_TOKEN="$(gh auth token)"` (or a token you minted for
-   this apply). Also set the state inputs (`TF_VAR_state_bucket`, `TF_VAR_state_kms_key_id`) and log in to the cloud.
+1. Create a fine-grained personal access token: resource owner the organization only, expiring the next day,
+   repository access "All repositories".
+   - Repository permissions: Administration, Contents, Environments, Pages and Variables.
+   - Organization permissions: Administration and Members.
+   - Give Read on all of them, plus Read and write on the kinds the plan changes: repository Administration
+     (repository settings and rulesets), Environments, Pages and Variables, and organization Administration
+     (the organization's Actions policies).
+
+   Do not use `gh auth token`: its default scopes cannot read the organization's Actions policies, and `admin:org`
+   would apply in every organization the login can reach. Export the token without echoing it (paste it, then Enter):
+
+   ```sh
+   read -rs GITHUB_TOKEN
+   export GITHUB_TOKEN
+   ```
+
+   Also set the state inputs (`TF_VAR_state_bucket`, `TF_VAR_state_kms_key_id`) and log in to the cloud.
 2. Run `make github-apply`. It derives the private inputs (never printed), generates the import blocks, plans, prints
    the counts (with imports), one line per change (`create`, `update`, `delete`, `replace`, `import` or
    `import+update`, with the names of the changed attributes, never a value) and the policy result, and asks `Type apply to apply this plan:`. Only `apply` applies the saved plan;
@@ -67,4 +82,5 @@ stops before anything is applied.
    The first apply lists `import+update ... (sensitivity only: same values)` for the environments and the
    release-tags ruleset, and provider-only attributes (such as `archive_on_destroy`) on the repositories. Neither
    changes anything in GitHub.
-3. Delete the token afterwards: `unset GITHUB_TOKEN` (and revoke it if you minted one).
+3. Delete the token afterwards: run `unset GITHUB_TOKEN`, and delete the token on GitHub (Settings, Developer
+   settings, Fine-grained tokens).
