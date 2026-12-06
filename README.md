@@ -74,8 +74,9 @@ and private vulnerability reporting are switched on by the organization's code s
 ### Plans and drift (read-only, keyless)
 
 `plan.yml` posts a plan summary (counts and resource addresses, never values) to the job summary of pull
-requests from this repository; `drift.yml` plans `main` every Monday and opens or closes one issue
-"Drift detected in envs/apps". Both use a read-only Workload Identity identity (`modules/gcp-ci-planner`),
+requests from this repository; `drift.yml` plans `main` every Monday and opens or updates one issue
+per root with drift ("Drift detected in envs/apps", "Drift detected in envs/prod", "Drift detected in github") and
+closes it when a run finds no changes. Both use a read-only Workload Identity identity (`modules/gcp-ci-planner`),
 plan with `-lock=false`, never print or upload the plan, and succeed without planning until the owner
 has applied the identity and set the repository secrets: see [`docs/ci-identity-runbook.md`](docs/ci-identity-runbook.md).
 They never apply anything; `apply.yml` (below) does, after the owner's approval.
