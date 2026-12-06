@@ -1,15 +1,15 @@
 {
   "pipelines": {
-    "allow_auto_merge": true,
-    "allow_merge_commit": false,
-    "allow_rebase_merge": false,
+    "allow_auto_merge": false,
+    "allow_merge_commit": true,
+    "allow_rebase_merge": true,
     "allow_squash_merge": true,
-    "allow_update_branch": true,
-    "delete_branch_on_merge": true,
+    "allow_update_branch": false,
+    "delete_branch_on_merge": false,
     "merge_commit_title": "MERGE_MESSAGE",
     "merge_commit_message": "PR_TITLE",
-    "squash_merge_commit_title": "PR_TITLE",
-    "squash_merge_commit_message": "PR_BODY"
+    "squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
+    "squash_merge_commit_message": "COMMIT_MESSAGES"
   },
   "deploy": {
     "allow_auto_merge": false,
@@ -48,16 +48,16 @@
     "squash_merge_commit_message": "PR_BODY"
   },
   ".github": {
-    "allow_auto_merge": true,
-    "allow_merge_commit": false,
-    "allow_rebase_merge": false,
+    "allow_auto_merge": false,
+    "allow_merge_commit": true,
+    "allow_rebase_merge": true,
     "allow_squash_merge": true,
-    "allow_update_branch": true,
-    "delete_branch_on_merge": true,
+    "allow_update_branch": false,
+    "delete_branch_on_merge": false,
     "merge_commit_title": "MERGE_MESSAGE",
     "merge_commit_message": "PR_TITLE",
-    "squash_merge_commit_title": "PR_TITLE",
-    "squash_merge_commit_message": "PR_BODY"
+    "squash_merge_commit_title": "COMMIT_OR_PR_TITLE",
+    "squash_merge_commit_message": "COMMIT_MESSAGES"
   },
   "<org>.github.io": {
     "allow_auto_merge": false,
