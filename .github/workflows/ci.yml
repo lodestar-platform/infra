@@ -2,7 +2,7 @@ name: CI
 
 # The same gates as `make check`, with the same pinned tools (`make tools` installs them from
 # tools/pins.tsv). No cloud credentials: init is always -backend=false, tests use mock providers.
-# `CI OK` is the one required check (scripts/github-settings.sh).
+# `CI OK` is the one required check (the `main` ruleset in github/).
 on:
   pull_request:
   push:

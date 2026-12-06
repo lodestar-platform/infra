@@ -8,7 +8,18 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  OLD="$BATS_TEST_DIRNAME/fixtures/operations-runbook.pre-split.md"
+  # The fixture minus what was retired with the old settings script: the "Not managed by OpenTofu" line, 13.4 (its dry run and apply), and 9.2 and 9.4 (rewritten: they
+  # no longer run the template script on the organization's repositories) with the section 9 intro.
+  OLD="$BATS_TEST_TMPDIR/pre-split.md"
+  awk '
+    /^## 9\./ { print; skip = 1; next }
+    /^### 9\.[1356]/ { skip = 0 }
+    /^### 9\.[24]/ { skip = 1 }
+    /^## / && !/^## 9\./ { skip = 0 }
+    /^### 13\.4/ { skip = 1 }
+    /^Not managed by OpenTofu: GitHub settings stay/ { next }
+    !skip
+  ' "$BATS_TEST_DIRNAME/fixtures/operations-runbook.pre-split.md" > "$OLD"
   NEWDIR="$ROOT/docs/operations"
   NEW=("$NEWDIR"/*.md)
 }
@@ -268,7 +279,6 @@ links_resolve() {
   grep -qF 'approve prod after that run has applied apps' "$doc"
   grep -qF 'force-unlock "${LOCK_ID}"' "$doc"
   grep -qF 'bootstrap changed: apply by hand (docs/operations/ci-applies.md)' "$doc"
-  grep -qF 'set a team reviewer' "$doc"
   grep -qF '](ci-applier-roles.md#not-enforced-by-iam)' "$doc"
   grep -qF 'A detection control for the CI identities' "$doc"
   grep -qF 'Per-secret grants' "$doc"

@@ -503,34 +503,10 @@ tofu -chdir=bootstrap plan
 Expect: `Apply complete! Resources: 16 added, 1 changed, 0 destroyed.`, then `No changes.` A `SERVICE_DISABLED` or a
 permission error right after: wait 2 to 3 minutes, plan into a new file and apply that.
 
-**2d. The environments and their secrets.** `scripts/github-settings.sh` creates `infra-apply-apps` and
-`infra-apply-prod` (you as the required reviewer, self-review allowed, administrators can't bypass the rules
-(`can_admins_bypass: false`), `main` only, a 5-minute wait on prod). Dry run
-first (ops 13.4 has the full settings flow); it changes nothing:
-
-🔍
-
-```bash
-unset GH_REPO
-bash scripts/github-settings.sh
-```
-
-Expect: `DRY-RUN PUT /repos/<owner>/<repo>/environments/infra-apply-apps` and `.../infra-apply-prod` with their JSON
-bodies, then the `gh secret set` lines to run by hand. The same run also shows the ruleset and repository
-settings it keeps as they are. `the repository owner is an organization: set a team reviewer
-by hand` means `--apply` will stop: create both environments in the browser instead (Settings, Environments: a team
-as required reviewer, "Allow administrators to bypass" off, deployment branches `main` only, a 5-minute wait timer
-on `infra-apply-prod`).
-
-✏️
-
-```bash
-unset GH_REPO
-bash scripts/github-settings.sh --apply
-```
-
-Expect: `APPLY PUT .../environments/infra-apply-apps`, `APPLY PUT .../environments/infra-apply-prod`, a `POST` of
-the `main` branch policy for each on the first run, and `# done (apply)`.
+**2d. The environments and their secrets.** `infra-apply-apps` and `infra-apply-prod` (you as the required reviewer,
+administrators can't bypass the rules (`can_admins_bypass: false`), `main` only, a 5-minute wait on prod) are code in
+`github/` ([its README](../../github/README.md)): the owner runs `make github-apply` locally. The secrets are never
+set by OpenTofu; `scripts/github-settings-check.sh` verifies that each environment has a required reviewer.
 
 🔐 The applier's two outputs go into the environment's secrets without being printed:
 

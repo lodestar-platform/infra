@@ -47,7 +47,7 @@ STUB
   put orgs_o_actions_permissions_workflow '{"default_workflow_permissions":"read","can_approve_pull_request_reviews":false}'
   put orgs_o_actions_permissions '{"allowed_actions":"selected","sha_pinning_required":true}'
   put orgs_o_repos '[{"name":"infra","visibility":"public"},{"name":"fullstack_template","visibility":"public"},{"name":"o.github.io","visibility":"public","has_pages":true},{"name":"deploy","visibility":"private"}]'
-  put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced"},{"id":8,"name":"other","enforcement":"unenforced"}]'
+  put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced","dependency_graph":"enabled","dependabot_alerts":"enabled","dependabot_security_updates":"enabled","private_vulnerability_reporting":"enabled","secret_scanning":"enabled","secret_scanning_push_protection":"enabled"},{"id":8,"name":"other","enforcement":"unenforced"}]'
   put orgs_o_code-security_configurations_7_repositories '[{"status":"attached","repository":{"name":"infra"}},{"status":"attached","repository":{"name":"fullstack_template"}},{"status":"enforced","repository":{"name":"o.github.io"}}]'
   put orgs_o_code-security_configurations_defaults '[{"default_for_new_repos":"public","configuration":{"name":"lodestar baseline"}}]'
   put repos_o_o.github.io_pages '{"build_type":"workflow"}'
@@ -136,6 +136,25 @@ run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o
   run_check
   [ "$status" -eq 1 ]
   grep -q '^FAIL .*fullstack_template' <<<"$output"
+}
+
+@test "baseline with all six fields enabled is OK" {
+  run_check
+  grep -q '^OK code-security' <<<"$output"
+}
+
+@test "baseline field disabled fails and is named" {
+  put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced","dependency_graph":"enabled","dependabot_alerts":"enabled","private_vulnerability_reporting":"enabled","secret_scanning":"enabled","secret_scanning_push_protection":"enabled","dependabot_security_updates":"disabled"}]'
+  run_check
+  [ "$status" -eq 1 ]
+  grep -q '^FAIL code-security: dependabot_security_updates is disabled in the lodestar baseline' <<<"$output"
+}
+
+@test "baseline field missing fails and is named" {
+  put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced","dependency_graph":"enabled","dependabot_alerts":"enabled","private_vulnerability_reporting":"enabled","secret_scanning":"enabled","secret_scanning_push_protection":"enabled"}]'
+  run_check
+  [ "$status" -eq 1 ]
+  grep -q '^FAIL code-security: dependabot_security_updates is missing in the lodestar baseline' <<<"$output"
 }
 
 @test "org Actions policy answering 403 is a SKIP, not a failure" {

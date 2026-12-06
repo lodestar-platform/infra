@@ -84,8 +84,7 @@ A block with several marks changes things in the order shown.
 - **`GH_REPO` pitfall.** The `gh` CLI honours the `GH_REPO` environment variable over the current directory.
   The env file sets it to the template repository, so a `gh` command run in this repository acts on the
   template. For `lodestar-infra` commands either run `unset GH_REPO` first or pass
-  `-R "<owner>/lodestar-infra"`. `scripts/github-settings.sh` reads its repository from this checkout's
-  `origin` remote and refuses to run while `GH_REPO` points elsewhere.
+  `-R "<owner>/lodestar-infra"`. The GitHub settings themselves are code in `github/`.
 - **No comments in code blocks.** Code blocks contain no comments, so they paste safely into any zsh (where
   `#` is not a comment by default); the explanations live in the text around them.
 - **Never paste prose.** A sentence copied into the shell is run as a command. It fails with errors such as

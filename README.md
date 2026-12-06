@@ -23,7 +23,7 @@ see [`docs/import-runbook.md`](docs/import-runbook.md).
 | `envs/prod/` | The root for the production project and its regional cluster; built by the [production runbook](docs/production-runbook.md) |
 | `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/ci-identity-runbook.md) and the [operations runbook](docs/operations/README.md) of every manual step |
 | `tools/` | `pins.tsv` (pinned, checksum-verified toolchain) and hash-pinned Python requirements |
-| `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings.sh` (repository settings and the `infra-apply-*` environments as code); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks) |
+| `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks) |
 | `tests/` | Bats tests for the installer, the settings script and the CI plan script |
 | `.github/` | Workflows (CI, PR title, Scorecard, Plan, Drift, Apply), Dependabot and the pull request template |
 
@@ -63,21 +63,13 @@ zizmor runs offline, so its online audits (impostor-commit, known-vulnerable-act
 action SHA pins are not network-verified in CI. zizmor also exits 0 on a workflow it cannot parse; actionlint, which
 `make check` and CI run too, catches that.
 
-To protect `main`, the owner runs this once, logged in with their own `gh auth login` as a repository admin:
-
-```sh
-bash scripts/github-settings.sh            # dry run: prints every call and the ruleset JSON
-bash scripts/github-settings.sh --apply    # applies it; safe to repeat (the ruleset is updated in place)
-```
-
-Run it from this checkout: it reads the repository from `origin` and ignores `GH_REPO`.
-
-Run `--apply` only after the first push or pull request has produced both checks (`CI OK` and
-`PR title (Conventional Commits)`) once, so the first pull request can merge.
+The repository settings, the `main` ruleset and the `infra-apply-*` environments are code in [`github/`](github/README.md).
+The owner applies them locally (`make github-init` once, then `make github-apply`); CI plans them and runs
+`scripts/github-settings-check.sh`, which verifies the settings OpenTofu does not manage.
 
 After that, `main` takes pull requests only: squash merges, both checks green and up to date, no force
 push, no deletion, no bypass. Secret scanning with push protection, Dependabot alerts and security updates,
-and private vulnerability reporting are switched on.
+and private vulnerability reporting are switched on by the organization's code security baseline.
 
 ### Plans and drift (read-only, keyless)
 
