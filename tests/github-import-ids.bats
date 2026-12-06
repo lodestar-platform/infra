@@ -9,7 +9,7 @@ setup() {
   cat > "$D/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
-  "api orgs/o/repos"*) printf 'infra\ndeploy\n' ;;
+  "api orgs/o/repos"*) printf 'infra false\ndeploy true\n' ;;
   "api repos/o/infra/rulesets") echo '[{"id":111,"name":"main"}]' ;;
   "api repos/o/deploy/rulesets") echo '{"message":"Upgrade"}'; exit 1 ;;
   "api repos/o/infra/environments --jq"*) printf 'prod\ngithub-pages\n' ;;
@@ -43,4 +43,14 @@ STUB
   [ "$output" = "wrote 3 import blocks" ]
   grep -qF 'id = "infra:111"' "$D/github/imports.local.tf"
   grep -qF 'id = "deploy:333"' "$D/github/imports.local.tf"
+}
+
+@test "a public repository whose environments call fails is an error" {
+  sed -i \
+    -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
+    -e 's|printf '"'"'infra false\\ndeploy true\\n'"'"'|printf '"'"'infra false\\ndeploy false\\n'"'"'|' \
+    "$D/bin/gh"
+  PATH="$D/bin:$PATH" run "$D/s/github-import-ids.sh" o
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"cannot list the environments of deploy"* ]]
 }
