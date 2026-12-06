@@ -388,7 +388,7 @@ done
 ```
 
 The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
-`dns_endpoint`) are the GitHub variables of the deploy environments; read them with `tofu -chdir=envs/apps output`.
+`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
 
 **From here on, the resources of sections 2 to 6, 8.2 and the secret containers of 8.4 are managed by OpenTofu in `envs/apps`: change the
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.
