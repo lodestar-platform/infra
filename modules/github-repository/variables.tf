@@ -43,7 +43,9 @@ variable "repository" {
 
     # Actions permissions: null leaves them unmanaged; otherwise "selected" with these patterns.
     allowed_action_patterns = optional(list(string))
-    sha_pinning_required    = optional(bool, false)
+    # The organization requires SHA pinning (github/org.tf), so GitHub reports true for every
+    # repository; false would plan a change GitHub never makes.
+    sha_pinning_required = optional(bool, true)
 
     rulesets = optional(map(object({
       target      = string
