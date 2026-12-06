@@ -55,16 +55,39 @@ if [[ "$code" -ne 0 && "$code" -ne 2 ]]; then fail "tofu plan failed"; fi
 
 tofu -chdir="$dir" show -no-color -json "$plan" >"$json" 2>>"$log" || fail "tofu show failed"
 
-jq -r "$SAFE_ADDR_JQ"'
+# A ruleset update whose only difference is its bypass list, with none visible before, is hidden: GitHub returns
+# bypass_actors only to callers with write access, so the read-only App always plans to add it. It is listed apart and
+# does not count as a change (nor does it make the exit code 2); the owner's token and applies enforce the list.
+# shellcheck disable=SC2016
+JQ_DEFS="$SAFE_ADDR_JQ"'
   def imp: .change.importing != null;
-  def lbl: (.change.actions | join(", ")) as $a
-    | if imp then (if $a == "no-op" then "import" else "import+\($a)" end) else $a end;
+  def hidden: (.type == "github_repository_ruleset" or .type == "github_organization_ruleset")
+    and .change.actions == ["update"] and (imp | not)
+    and ((.change.before // {}) as $b | (.change.after // {}) as $f | (.change.after_unknown // {}) as $u
+      | (([($b | keys[]), ($f | keys[])] | unique | map(select($b[.] != $f[.])))
+          + [$u | to_entries[] | select(.value == true) | .key] | unique) == ["bypass_actors"])
+    and ((.change.before.bypass_actors // []) | length == 0);
+  def lbl: if hidden then "bypass actors not visible to the read-only App" else
+    (.change.actions | join(", ")) as $a
+    | if imp then (if $a == "no-op" then "import" else "import+\($a)" end) else $a end end;
+'
+# shellcheck disable=SC2016
+JQ_SUMMARY='
   [(.resource_changes // [])[] | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] as $c
   | def n(f): [$c[] | select(f)] | length;
-  "Plan: \(n(imp)) to import, \(n(.change.actions == ["create"])) to add, \(n(.change.actions == ["update"])) to change, \(n(.change.actions == ["delete"])) to destroy, \(n(.change.actions == ["delete", "create"] or .change.actions == ["create", "delete"])) to replace.",
+  n(hidden) as $h
+  | "Plan: \(n(imp)) to import, \(n(.change.actions == ["create"])) to add, \(n(.change.actions == ["update"] and (hidden | not))) to change, \(n(.change.actions == ["delete"])) to destroy, \(n(.change.actions == ["delete", "create"] or .change.actions == ["create", "delete"])) to replace."
+    + (if $h > 0 then " (\($h) ruleset bypass list(s) not visible to the read-only App)" else "" end),
   "",
   (if ($c | length) == 0 then "No changes."
    else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"), "```" end)
-' "$json" | redact >"$summary"
+'
+jq -r "${JQ_DEFS}${JQ_SUMMARY}" "$json" | redact >"$summary"
+
+# The effective exit code: 2 (changes) only when something other than a hidden bypass list changed.
+if [[ "$code" -eq 2 ]]; then
+  jq -e "${JQ_DEFS}"'
+    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "$json" >/dev/null && code=0
+fi
 
 echo "exitcode=$code" >>"${GITHUB_OUTPUT:-/dev/null}"

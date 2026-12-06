@@ -202,3 +202,27 @@ run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o
   done
   [ "$(grep -c 'scope=repository' "$CURL_LOG")" -eq 4 ]
 }
+
+@test "release-tags-bypass: SKIP when the field is absent or null, and when it is empty under an App; the owner is verified" {
+  put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","rules":[]}'
+  run_check
+  [ "$status" -eq 0 ]
+  grep -q '^SKIP release-tags-bypass: bypass actors are returned only to callers with write access' <<<"$output"
+  put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":null,"rules":[]}'
+  run_check
+  grep -q '^SKIP release-tags-bypass' <<<"$output"
+  # empty and no `gh api user` answer (an App installation): SKIP
+  put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[],"rules":[]}'
+  run_check
+  [ "$status" -eq 0 ]
+  grep -q '^SKIP release-tags-bypass' <<<"$output"
+  # empty for a user (the owner): verified, and it fails
+  put user '{"login":"owner"}'
+  run_check
+  [ "$status" -eq 1 ]
+  grep -q '^FAIL release-tags-bypass' <<<"$output"
+  # the owner with the right bypass: OK
+  put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":424242,"actor_type":"Integration"}],"rules":[]}'
+  run_check
+  grep -qx 'OK release-tags-bypass' <<<"$output"
+}
