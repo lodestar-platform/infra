@@ -13,7 +13,7 @@ import {
 resource "github_actions_organization_permissions" "org" {
   allowed_actions      = "selected"
   enabled_repositories = "all"
-  sha_pinning_required = false
+  sha_pinning_required = true
   allowed_actions_config {
     github_owned_allowed = false
     patterns_allowed     = ["actions/attest-build-provenance@*", "actions/attest-sbom@*", "actions/attest@*", "actions/cache/restore@*", "actions/cache/save@*", "actions/cache@*", "actions/checkout@*", "actions/create-github-app-token@*", "actions/dependency-review-action@*", "actions/deploy-pages@*", "actions/download-artifact@*", "actions/setup-node@*", "actions/setup-python@*", "actions/upload-artifact@*", "actions/upload-pages-artifact@*", "astral-sh/setup-uv@*", "docker/build-push-action@*", "docker/login-action@*", "docker/setup-buildx-action@*", "github/codeql-action/analyze@*", "github/codeql-action/init@*", "github/codeql-action/upload-sarif@*", "github/codeql-action@*", "google-github-actions/auth@*", "google-github-actions/get-gke-credentials@*", "googleapis/release-please-action@*", "ossf/scorecard-action@*"]
