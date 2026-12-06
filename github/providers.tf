@@ -1,4 +1,4 @@
-# The token comes from the environment (GITHUB_TOKEN, e.g. `export GITHUB_TOKEN="$(gh auth token)"`); it is never written here.
+# The token comes from the environment (GITHUB_TOKEN; for applies, the fine-grained token in github/README.md); it is never written here.
 provider "github" {
   owner = var.org
 }

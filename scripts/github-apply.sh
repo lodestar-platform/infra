@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The owner's local apply of the github/ root, behind the same policy guard CI uses on plans.
 #
-# Usage: GITHUB_TOKEN=<short-lived, org-scoped write token> scripts/github-apply.sh   (or: make github-apply)
+# Usage: GITHUB_TOKEN=<a short-lived, fine-grained write token limited to the organization; see github/README.md> scripts/github-apply.sh   (or: make github-apply)
 # Also needs the state inputs as TF_VAR_state_bucket and TF_VAR_state_kms_key_id (or github/*.local.tfvars) and your
 # own cloud login for the state. Steps: derive the private inputs (scripts/ci-github-inputs.sh, masked and never
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
@@ -10,7 +10,7 @@
 # any other answer exits 0 and applies nothing. The plan files are removed on exit. No token or ID is printed.
 set -Eeuo pipefail
 
-: "${GITHUB_TOKEN:?export GITHUB_TOKEN (a short-lived, org-scoped write token) first}"
+: "${GITHUB_TOKEN:?export GITHUB_TOKEN (a short-lived, fine-grained write token limited to the organization; see github/README.md) first}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(dirname "$here")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
