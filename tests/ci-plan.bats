@@ -72,6 +72,15 @@ if [[ "$args" == *" show "* ]]; then
 JSON
     exit 0
   fi
+  if [[ -n "${TOFU_RS:-}" ]]; then
+    case "$TOFU_RS" in
+      hidden) b='{"name":"r","bypass_actors":[]}'; f='{"name":"r","bypass_actors":[{"actor_id":7}]}'; t=github_repository_ruleset ;;
+      other) b='{"name":"r","bypass_actors":[]}'; f='{"name":"q","bypass_actors":[{"actor_id":7}]}'; t=github_repository_ruleset ;;
+      visible) b='{"name":"r","bypass_actors":[{"actor_id":1}]}'; f='{"name":"r","bypass_actors":[{"actor_id":7}]}'; t=github_repository_ruleset ;;
+      nonruleset) b='{"name":"r","bypass_actors":[]}'; f='{"name":"r","bypass_actors":[{"actor_id":7}]}'; t=github_repository ;;
+    esac
+    printf '{"resource_changes":[{"address":"module.r.%s.x","type":"%s","change":{"actions":["update"],"before":%s,"after":%s}}]}\n' "$t" "$t" "$b" "$f"; exit 0
+  fi
   if [[ -n "${TOFU_EMPTY:-}" ]]; then echo '{"resource_changes":[]}'; exit 0; fi
   cat <<'JSON'
 {"resource_changes":[
@@ -119,6 +128,25 @@ STUB
   grep -qxF -- '- module.r.github_repository.b: import+update' "$D/summary.md"
   grep -qxF -- '- module.r.github_repository.c: create' "$D/summary.md"
   run ! grep -q 'github_repository.d\|SENTINEL' "$D/summary.md"
+}
+
+@test "a ruleset update that only adds a bypass list is hidden: not counted, listed apart, exitcode 0" {
+  TOFU_RS=hidden run "$SCRIPT" "$D/summary.md"
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace. (1 ruleset bypass list(s) not visible to the read-only App)" ]
+  grep -qxF -- '- module.r.github_repository_ruleset.x: bypass actors not visible to the read-only App' "$D/summary.md"
+  grep -qx 'exitcode=0' "$GITHUB_OUTPUT"
+}
+
+@test "a bypass diff with another attribute diff, visible bypass actors before, or a non-ruleset type is a normal change" {
+  for m in other visible nonruleset; do
+    : > "$GITHUB_OUTPUT"
+    TOFU_RS=$m run "$SCRIPT" "$D/summary.md"
+    [ "$status" -eq 0 ]
+    [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace." ]
+    grep -qxF -- '- module.r.'"$( [ "$m" = nonruleset ] && echo github_repository || echo github_repository_ruleset )"'.x: update' "$D/summary.md"
+    grep -qx 'exitcode=2' "$GITHUB_OUTPUT"
+  done
 }
 
 @test "nothing of the plan or of the init output is printed" {

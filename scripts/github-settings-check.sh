@@ -171,6 +171,14 @@ check_release_bypass() {
     return
   fi
   app="$(jq -r '.value' <<<"$RESP")"
+  # GitHub returns bypass_actors only to callers with write access to the ruleset: a read-only App sees none.
+  local rt
+  rt="$(jq -c 'select(.name == "release-tags")' <<<"$rs" 2>/dev/null)"
+  if [[ -n "$rt" ]] && { jq -e '(.bypass_actors // null) == null' <<<"$rt" >/dev/null ||
+    { jq -e '.bypass_actors | length == 0' <<<"$rt" >/dev/null && ! gh api user >/dev/null 2>&1; }; }; then
+    echo "SKIP release-tags-bypass: bypass actors are returned only to callers with write access to the ruleset (checked by the owner's token and applies)"
+    return
+  fi
   if jq -e --arg a "$app" 'select(.name == "release-tags") | any(.bypass_actors[]?; .actor_type == "Integration" and (.actor_id | tostring) == $a)' <<<"$rs" 2>/dev/null | grep -qx true; then
     report release-tags-bypass
   else

@@ -33,6 +33,10 @@ are generated into the untracked `imports.local.tf` by `scripts/github-import-id
   `main` and opens an issue "Drift detected in github" when something differs (job `drift-github`). Both also run
   `scripts/github-settings-check.sh` and put its OK, FAIL and SKIP lines in the job summary; in the weekly run a FAIL
   fails the job. One of the checks is that the template's four public images (backend, frontend, waf and the Helm chart) give out an anonymous pull token (public packages).
+- The read-only App cannot see some settings. The REST view returns null for the merge settings (verified through
+  GraphQL by the `merge-settings` check), and GitHub returns a ruleset's bypass actors only to callers with write
+  access, so the plan lists such a ruleset as `bypass actors not visible to the read-only App` instead of a change and
+  the `release-tags-bypass` check says SKIP; the owner's token and applies enforce and verify both.
 - The jobs use a read-only GitHub App. Its ID and private key are read from Secret Manager with the planner's keyless
   identity and masked before anything else runs; nothing about the App is in GitHub secrets or variables.
 - The owner's user ID, the release App's ID and every numeric ID are read at run time, masked before they are exported,
