@@ -118,7 +118,6 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
   b="$(grep -n '^\*\*8b\. ' "$DOC" | cut -d: -f1)"
   sed -n "${b},\$p" "$DOC" | grep -qF 'a rename test as in step 5: rename the service repository'
   true
-  grep -qF 'Merge gate: L5.9 2a-2c ticked.' "$ROOT/docs/plans/2026-11-20-lodestar-infra-plan.md"
 }
 
 @test "the planner's subject term is anchored: the same pattern in the module, the tests and the runbook" {

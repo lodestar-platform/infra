@@ -11,8 +11,8 @@ the transition back, temporarily. Restore its inputs, members and workflow lines
 removed them (the commit titled `refactor(identity): remove the owner-transfer transition`: find it with
 `git log --format=%H -n 1 --grep='remove the owner-transfer transition'`, then read `git show <hash>` and apply the
 reverse on a branch, for example with `git revert --no-commit <hash>`), merge that, run the procedure below, and remove
-the transition again afterwards. The steps below describe the procedure with the transition restored. The reasons are in the plan, phase 6
-([`docs/plans/2026-11-20-lodestar-infra-plan.md`](../plans/2026-11-20-lodestar-infra-plan.md)).
+the transition again afterwards. The steps below describe the procedure with the transition restored. The reasons are in the maintainers' implementation plan, phase 6,
+which is kept outside this repository.
 
 The repositories now live in the organization `lodestar-platform`:
 

@@ -1,7 +1,7 @@
 # Design: a separate production environment (2026-11-27)
 
-Status: **approved (2026-11-27).** The builder check is done, and the owner answered Q1–Q3. This becomes lodestar-infra
-phase P, planned task by task in `docs/plans/2026-11-20-lodestar-infra-plan.md`.
+Status: **approved (2026-11-27).** The builder check is done, and the owner answered Q1–Q3. This became lodestar-infra
+phase P, planned task by task in the maintainers' implementation plan, which is kept outside this repository.
 
 ## Intent
 
