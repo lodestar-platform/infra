@@ -88,7 +88,7 @@ Two scripts are part of that flow, and you can run each by hand with your own `g
 cd ~/Documents/projects/k8s/repo/lodestar-infra
 unset GH_REPO
 gh auth status
-scripts/github-settings-check.sh <org>
+scripts/github-settings-check.sh "<org>"
 ```
 
 Expected: one line per check; no `FAIL`. A `FAIL` names the setting that differs: fix it in `github/` (or, for the
@@ -99,7 +99,7 @@ template's variables, in 9.1 to 9.5) and apply.
 ```bash
 cd ~/Documents/projects/k8s/repo/lodestar-infra
 unset GH_REPO
-scripts/github-import-ids.sh <org>
+scripts/github-import-ids.sh "<org>"
 ```
 
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.

@@ -42,11 +42,11 @@ sequence":
 
 ```bash
 cd ~/Documents/projects/k8s/repo/lodestar-infra
-tofu -chdir=<root> init -input=false
-tofu -chdir=<root> plan -destroy -out=destroy.tfplan
-tofu -chdir=<root> show destroy.tfplan
-tofu -chdir=<root> apply destroy.tfplan
-rm -f <root>/destroy.tfplan
+tofu -chdir="<root>" init -input=false
+tofu -chdir="<root>" plan -destroy -out=destroy.tfplan
+tofu -chdir="<root>" show destroy.tfplan
+tofu -chdir="<root>" apply destroy.tfplan
+rm -f "<root>"/destroy.tfplan
 ```
 
 Expected: the plan lists the resources you mean to delete and nothing else; read every line of `show` before the
@@ -137,8 +137,8 @@ no deletion protection in this repository; a destroyed secret is gone.
 (owner) Check what is left in the project.
 
 ```bash
-gcloud container clusters list --project=<project-id>
-gcloud secrets list --project=<project-id>
+gcloud container clusters list --project="<project-id>"
+gcloud secrets list --project="<project-id>"
 ```
 
 Expected: empty lists.
@@ -226,7 +226,7 @@ the default applies). Until then you can still restore it.
 🔍 List the versions.
 
 ```bash
-gcloud kms keys versions list --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id>
+gcloud kms keys versions list --key="<key>" --keyring="<key-ring>" --location="<region>" --project="<project-id>"
 ```
 
 Expected: one line per version with its `STATE`.
@@ -235,7 +235,7 @@ Expected: one line per version with its `STATE`.
 GKE secrets key for a cluster that no longer exists, a state key after the last state object is gone.
 
 ```bash
-gcloud kms keys versions destroy <version> --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id>
+gcloud kms keys versions destroy "<version>" --key="<key>" --keyring="<key-ring>" --location="<region>" --project="<project-id>"
 ```
 
 Expected: the version's state is `DESTROY_SCHEDULED`. Repeat for every enabled version. **Never destroy the versions of

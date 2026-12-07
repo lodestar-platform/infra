@@ -272,8 +272,8 @@ Expected: the new version `enabled`; every ExternalSecret `SecretSynced`, `READY
 ✏️ Disable, then later destroy, the old version, once nothing reads it. Disable is reversible; destroy is not.
 
 ```bash
-gcloud secrets versions disable <old-version> --secret="<secret>" --project "${PROJECT_ID}"
-gcloud secrets versions destroy <old-version> --secret="<secret>" --project "${PROJECT_ID}"
+gcloud secrets versions disable "<old-version>" --secret="<secret>" --project "${PROJECT_ID}"
+gcloud secrets versions destroy "<old-version>" --secret="<secret>" --project "${PROJECT_ID}"
 ```
 
 Expected: the old version shows `disabled`, then `destroyed`.
@@ -322,8 +322,8 @@ what they encrypted, so nothing has to be re-encrypted by hand.
 🔍 See the versions and which is primary.
 
 ```bash
-gcloud kms keys describe <key> --keyring=<key-ring> --location=<region> --project=<project-id> --format='value(primary.name,rotationPeriod,nextRotationTime)'
-gcloud kms keys versions list --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id>
+gcloud kms keys describe "<key>" --keyring="<key-ring>" --location="<region>" --project="<project-id>" --format='value(primary.name,rotationPeriod,nextRotationTime)'
+gcloud kms keys versions list --key="<key>" --keyring="<key-ring>" --location="<region>" --project="<project-id>"
 ```
 
 Expected: the primary version's name, the period and the next rotation time; one `ENABLED` line per version.
@@ -331,7 +331,7 @@ Expected: the primary version's name, the period and the next rotation time; one
 ✏️ (owner) Rotate now, outside the schedule: create a version and make it primary.
 
 ```bash
-gcloud kms keys versions create --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id> --primary
+gcloud kms keys versions create --key="<key>" --keyring="<key-ring>" --location="<region>" --project="<project-id>" --primary
 ```
 
 Expected: a new version `ENABLED`, the key's primary. The next state write re-encrypts under it; the plan after
