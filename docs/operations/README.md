@@ -42,6 +42,18 @@ them); this table says where each section lives.
 | CI applies: approve, dry runs, failures, the rollout (its own sections 1 to 10) | [ci-applies.md](ci-applies.md#1-how-it-works) |
 | The CI applier's roles, per root | [ci-applier-roles.md](ci-applier-roles.md) |
 | Moving the repositories into the organization (transfer, rename, the checks) | [moving-repositories.md](moving-repositories.md) |
+| Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
+
+### By category
+
+| Category | Pages |
+| --- | --- |
+| Setup | [workstation](workstation.md#1-workstation-setup) (tools, `make` targets, `gh` login), [gcp-foundation](gcp-foundation.md#2-google-cloud-project-foundation), [github-identity](github-identity.md#6-github-identity-and-workload-identity-federation), [import-runbook](../import-runbook.md), [ci-identity-runbook](../ci-identity-runbook.md), [production-runbook](../production-runbook.md) |
+| Apply | [ci-applies](ci-applies.md#1-how-it-works) (approve, dry runs, rollout), [github-settings](github-settings.md#apply-and-check-the-settings-as-code) (`make github-init`, `make github-apply`), [opentofu](opentofu.md#11-opentofu-state-import-apply) (state, import, apply) |
+| Operate | [ci-applies, manual actions](ci-applies.md#manual-actions) (start, follow, merge, drift triage), [gke](gke.md#16-appendix-pausing-the-cluster-and-other-one-off-commands) (pause and resume), [secrets](secrets.md#87-rotations) (rotations), [moving-repositories](moving-repositories.md) |
+| Troubleshooting | [troubleshooting](troubleshooting.md#14-troubleshooting-index), [ci-applies, failures](ci-applies.md#6-failures), [glossary](glossary.md#15-concepts-glossary) |
+| Recovery | [force-unlock](ci-applies.md#7-force-unlock-break-glass), [recreate one resource](opentofu.md#recreate-one-resource), [restore state](opentofu.md#restore-state-from-an-earlier-object-version), [rollback of an import](opentofu.md#118-rollback-of-the-import), [rotate a secret, the App key or a KMS key](secrets.md#87-rotations) |
+| Teardown | [teardown](teardown.md): owner only, root by root, never through CI |
 
 Cloudflare: to be written from the owner's setup run.
 
