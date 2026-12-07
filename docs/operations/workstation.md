@@ -114,3 +114,70 @@ not just the login. If it prints `false` or "Not Found", the account is not an a
 12). `yq` comes with the template's tools (1.2) and is used to split the bootstrap manifests in section 7.
 Both print a version: `jq --version`, `yq --version`.
 
+
+### 1.5 Make targets and scripts
+
+Run from this repository's root: `cd ~/Documents/projects/k8s/repo/lodestar-infra`. None of the targets below applies
+anything, except `github-apply` (owner).
+
+🔍 List the targets.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+make help
+```
+
+Expected: one line per target with its purpose; `make` with no target does the same.
+
+✏️ Install the pinned toolchain: first see what it would do, then do it.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+make tools-dry-run
+make tools
+export PATH="${PWD}/.tools/bin:${PATH}"
+```
+
+Expected: the dry run lists each tool, its version and where it would go, and installs nothing; `make tools` installs
+them into `./.tools`, each download checked against its sha256.
+
+🔍 The dev loop. Each gate alone, then all of them. `init` is always `-backend=false`, so none of these reach the
+cloud.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+make fmt
+make validate
+make lint
+make test
+make tflint
+make checkov
+make shellcheck
+make actions
+make secrets
+make check
+```
+
+Expected: each ends without an error. `lint` is `tflint` then `checkov`; `test` runs `tofu test` per root and `bats tests/`;
+`actions` is actionlint and zizmor (offline) over `.github/`; `secrets` is gitleaks over the git history; `check` runs
+`fmt`, `validate`, `lint`, `test`, `shellcheck`, `secrets` and `actions`. Run `make check` before every push.
+
+#### Every script in `scripts/`
+
+| Script | Who runs it | How |
+| --- | --- | --- |
+| `tools.sh` | a person, or `make tools` and `make tools-dry-run` | `scripts/tools.sh [--dry-run] install [name...]`, `scripts/tools.sh list` |
+| `checkov-gate.sh` | `make checkov` (and `make lint`, `make check`) | not run by hand |
+| `github-apply.sh` | the owner, through `make github-apply` | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
+| `github-import-ids.sh` | `make github-apply`; a person may run it | `scripts/github-import-ids.sh <org>` (read-only) |
+| `github-settings-check.sh` | a person; CI in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` (read-only) |
+| `ci-apply.sh` | CI only (`apply.yml`) | not run by hand |
+| `ci-plan.sh` | CI only (`plan.yml`, `drift.yml`, `apply.yml`) | not run by hand |
+| `ci-plan-policy.sh` | CI (`plan.yml`, `apply.yml`); also `github-apply.sh`, which runs it with every `allow_*` off | not run by hand |
+| `ci-plan-encrypted.sh` | CI only (`plan.yml`, `apply.yml`) | not run by hand |
+| `ci-changed.sh` | CI only (`plan.yml`, `apply.yml`) | not run by hand |
+| `ci-superseded.sh` | CI only (`apply.yml`) | not run by hand |
+| `ci-github-inputs.sh` | CI (`plan.yml`, `drift.yml`); `github-apply.sh` calls it | not run by hand |
+| `lib-redact.sh` | sourced by the CI scripts | internal; not run by hand |
+| `safe_extract.py` | called by `tools.sh` (extracts the downloaded tool archives safely) | internal; not run by hand |
+| `ci-privileged-roles.txt` | read by `ci-plan-policy.sh` | data, not a script |

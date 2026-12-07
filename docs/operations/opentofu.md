@@ -394,6 +394,92 @@ The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.
 
 
+### Recreate one resource
+
+Use this when the resource exists but is broken or must be rebuilt (a node pool in a bad state, a service account
+whose key must be reissued) and the code is right. OpenTofu destroys it and creates it again in one plan. Do **not**
+use `state rm` for that: `state rm` only makes OpenTofu forget a resource, so the real one stays and the next plan
+tries to create a second one (or fails because the name exists). `state rm` is for a resource that must stay in the
+cloud but leave this root (the rollback in 11.8). A resource under `prevent_destroy`, or a cluster with deletion
+protection, cannot be replaced until the protection is lifted ([teardown.md](teardown.md#6-what-cannot-be-deleted-and-the-protections-you-lift)).
+
+🔍 Find the address.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+tofu -chdir=envs/apps state list | grep '<part-of-the-name>'
+```
+
+Expected: one line, the address (quote it in the next step: addresses with `[` and `"` need single quotes in zsh).
+
+✏️ (owner) Plan the replacement, read it, apply the saved plan.
+
+```bash
+tofu -chdir=envs/apps plan -replace='<address>' -out=replace.tfplan
+tofu -chdir=envs/apps show replace.tfplan
+tofu -chdir=envs/apps apply replace.tfplan
+rm -f envs/apps/replace.tfplan
+tofu -chdir=envs/apps plan
+```
+
+Expected: the plan says `Plan: 1 to add, 0 to change, 1 to destroy.` for the address, plus whatever depends on it, and
+nothing else. After the apply, the last plan says `No changes.` For `envs/apps` and `envs/prod` an apply from your
+terminal is break-glass: CI is the normal route ([ci-applies.md](ci-applies.md)). Do not use `-replace` on the state
+bucket, the KMS key or a cluster that holds data you cannot rebuild.
+
+### Restore state from an earlier object version
+
+Use this when the state object was overwritten or damaged. The bucket is versioned, so every earlier save is kept
+until the lifecycle rule deletes it: only when at least `noncurrent_versions_kept` (default 20) newer versions exist
+and it has been noncurrent for `noncurrent_days` (default 90 days).
+
+How encryption matters. The state object is encrypted by OpenTofu itself (`aes_gcm` with a key from the
+`gcp_kms` provider, `enforced = true`), before it reaches the bucket; the bucket may add its own default key on top
+(`bucket_cmek_enabled`). Each version is a complete encrypted state. A version restores cleanly while the KMS key that
+encrypted it still has an enabled version: key rotation adds a primary version and keeps the old ones, so the same
+key decrypts older objects. If the state was encrypted under a different key (you replaced the key in the root's
+`encryption` block since then), OpenTofu cannot read it with the new configuration: add the old key as a second
+`key_provider` and `method`, and name that method in a `fallback` block under `state` and `plan`, as the migration form
+in 11.3 does for the plain state. Remove the `fallback` after one clean apply. A key whose versions were destroyed
+cannot decrypt anything: that state is lost.
+
+The object path is `<prefix>/default.tfstate` in the state bucket. The prefix is `bootstrap` for `bootstrap/`
+(from its `override.tf`), and `state_prefix` in the `terraform.tfvars` of the other roots. The lock object next to it is
+`default.tflock`: check no lock is held (`ci-applies.md`, section 7) before you copy.
+
+🔍 List the versions of the object. Each line ends with `#<generation>`.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+gcloud storage ls --all-versions --long "gs://<state-bucket>/<prefix>/default.tfstate"
+```
+
+Expected: one line per version: size, creation time and the generation. The live one is the newest. Choose the last
+good one by time (a state saved by a good apply).
+
+✏️ (owner) Keep a copy of the current object, then copy the chosen generation back as the live version. Copying a
+version onto its own name creates a new live version; nothing is deleted.
+
+```bash
+gcloud storage cp "gs://<state-bucket>/<prefix>/default.tfstate" "gs://<state-bucket>/<prefix>/default.tfstate.damaged"
+gcloud storage cp "gs://<state-bucket>/<prefix>/default.tfstate#<generation>" "gs://<state-bucket>/<prefix>/default.tfstate"
+```
+
+Expected: two `Copying ...` lines. If the lock object is held, the copy is not blocked (the lock is advisory), so be
+sure no apply is running.
+
+🔍 Re-initialise and prove the restored state matches reality.
+
+```bash
+tofu -chdir=envs/apps init -input=false
+tofu -chdir=envs/apps plan
+```
+
+Expected: `init` reads the backend without a decryption error, and the plan says `No changes.` Anything else means the
+restored state is older or newer than the real infrastructure: read the plan, pick a different generation, or
+`import` what is missing ([import-runbook.md](../import-runbook.md)). Delete the `default.tfstate.damaged` copy only
+when you are done with it: `gcloud storage rm "gs://<state-bucket>/<prefix>/default.tfstate.damaged"`.
+
 ---
 
 ## 12. OpenTofu: GKE hardening

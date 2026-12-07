@@ -664,3 +664,95 @@ approval, and `main` takes reviewed PRs only.
    `bootstrap/prod/` plan `No changes`, so a grant made outside the code is noticed.
 2. **Per-secret grants** (`google_secret_manager_secret_iam_member`) instead of the project-level, conditioned
    `roles/secretmanager.secretAccessor` grants, so a compromised applier can't widen them unnoticed.
+
+## Manual actions
+
+Everything you do by hand around the workflows, in one place. Run from this repository's root. `gh` must not see the
+template's `GH_REPO`, so each block unsets it and passes `-R`. Log in first (`gh auth login`, [workstation.md](workstation.md#13-github-cli-and-login)).
+
+### Start a workflow by hand
+
+`plan.yml`, `ci.yml`, `drift.yml` and `apply.yml` take `workflow_dispatch`. The first three only read; `apply.yml` has its
+own section ([3](#3-dry-runs-and-the-allow-inputs)).
+
+✏️ Starts a run on `main`. Plan and drift read the cloud with the read-only identity; nothing is changed.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh workflow run plan.yml -R lodestar-platform/infra --ref main
+gh workflow run ci.yml -R lodestar-platform/infra --ref main
+gh workflow run drift.yml -R lodestar-platform/infra --ref main
+```
+
+Expected: nothing is printed for each; the run appears in the list within a few seconds. `drift.yml` jobs only run on
+`main`; a run on another ref skips them.
+
+### Follow a run
+
+🔍
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh run list -R lodestar-platform/infra --workflow plan.yml --limit 5
+RUN_ID="<run-id-from-the-list>"
+gh run watch "${RUN_ID}" -R lodestar-platform/infra --exit-status
+```
+
+Expected: the list shows status and conclusion; `watch` follows the jobs and ends with the run's result, and a
+non-zero exit if it failed. The summary of a run is on its page: `gh run view "${RUN_ID}" -R lodestar-platform/infra --web`.
+
+### Approve an environment deployment
+
+The `Apply` run waits on the environment `infra-apply-apps` or `infra-apply-prod` (production adds a 5-minute wait
+after approval). The only reviewer is the owner, set in `github/repositories.tf` (an owner-only decision); the
+deployment is limited to `main`. Approve in the browser or from the terminal: [section 2](#2-approving-a-run-and-reading-the-summary).
+
+### Merge a PR when it is green
+
+Only after the required checks pass and you have read the diff and the plan summary.
+
+✏️ (owner, or the agent where the owner has allowed it)
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh pr checks "<pr-number>" -R lodestar-platform/infra --watch
+gh pr view "<pr-number>" -R lodestar-platform/infra --json headRefOid --jq .headRefOid
+gh pr merge "<pr-number>" -R lodestar-platform/infra --squash --match-head-commit "<sha-from-the-line-above>"
+```
+
+Expected: `watch` ends with every check passing; the second line prints the head commit; the merge succeeds only if the
+branch still has that commit, so a push after your review makes it fail instead of merging unreviewed code. The squash
+takes the PR title as the commit message. A merge that changes a root starts `apply.yml` (section 2); one that changes
+`bootstrap/**` posts the reminder of [section 8](#8-the-bootstrap-reminder).
+
+### Triage a drift issue
+
+`drift.yml` opens one issue per root, titled `Drift detected in envs/apps`, `Drift detected in envs/prod` or
+`Drift detected in github`, and closes it when a later run finds no drift. The workflow sets no label; find the issues
+by title.
+
+🔍
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh issue list -R lodestar-platform/infra --state open --search 'Drift detected in'
+gh issue view "<issue-number>" -R lodestar-platform/infra
+```
+
+Expected: the issue holds the summary (addresses and actions, never values) and a link to the run. Open the run to read
+its job summary. Then reproduce locally with a read-only plan, and read it:
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+tofu -chdir=envs/apps init -input=false
+tofu -chdir=envs/apps plan
+```
+
+Expected: the same addresses. If the change is real (someone edited the cloud by hand), either undo it in the cloud or put
+it in the code and let CI apply ([section 1](#1-how-it-works)). If it is a false positive, fix the code that causes it.
+The next clean run closes the issue by itself. For `github`, run the plan through [`make github-apply`](github-settings.md#apply-and-check-the-settings-as-code)
+and answer anything but `apply` to look only.

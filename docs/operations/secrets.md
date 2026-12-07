@@ -226,3 +226,114 @@ kubectl -n cloudflared rollout restart deployment/cloudflared
 
 The output `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` gives the secret id for the guide.
 
+
+### 8.7 Rotations
+
+All of these are (owner) steps: a person with the rights, never CI. Run the blocks from this repository's root.
+Secret values are read with `read -rs` or from a file and are never typed on a command line.
+
+#### Rotate a secret version (every Secret Manager secret in the code)
+
+OpenTofu manages only the containers; each rotation adds a new version by hand. The name is `<service>-<env>-<key>` for
+the application secrets (`<service>` is `SERVICE_NAME`, `<env>` is `dev`, `qa` or `production`, `<key>` is `db-user`,
+`db-password` or `stats-pass`; production has only `stats-pass`), `cloudflared-tunnel-token` for the tunnel, and
+`lodestar-github-app-id` and `lodestar-github-key` for the read-only GitHub App (below).
+
+| Secret | Value | Then |
+| --- | --- | --- |
+| `<service>-<env>-stats-pass` | a new `openssl rand -hex 24` | restart the workload that reads it |
+| `<service>-<env>-db-password` (dev, qa) | a new `openssl rand -hex 24` | change the database user's password to the same value in the same window, then restart the workload |
+| `<service>-<env>-db-user` | rarely changed | restart the workload |
+| `cloudflared-tunnel-token` | the new token from Cloudflare | `kubectl -n cloudflared rollout restart deployment/cloudflared` |
+| `lodestar-github-app-id`, `lodestar-github-key` | see "The GitHub App private key" | none: the next plan reads the latest version |
+
+✏️ 🔐 Add a version. `<secret>` is the name from the table.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+source ~/gke-setup.env
+openssl rand -hex 24 | tr -d '\n' | gcloud secrets versions add "<secret>" --project "${PROJECT_ID}" --data-file=-
+```
+
+Expected: `Created version [N] of the secret [<secret>]`. For a value you hold (the tunnel token), use
+`read -rs TOKEN`, `printf '%s' "${TOKEN}" | gcloud secrets versions add ...`, then `unset TOKEN`, as in 8.6.
+
+🔍 Check that the new version is the latest and the workload takes it.
+
+```bash
+gcloud secrets versions list "<secret>" --project "${PROJECT_ID}" --limit 3
+kubectl get externalsecrets --all-namespaces
+```
+
+Expected: the new version `enabled`; every ExternalSecret `SecretSynced`, `READY True` (the operator re-reads on its
+`refreshInterval`, 1 hour in 8.5). A pod reads its Secret at start, so restart the workload after the sync:
+`kubectl -n <namespace> rollout restart deployment/<name>`.
+
+✏️ Disable, then later destroy, the old version, once nothing reads it. Disable is reversible; destroy is not.
+
+```bash
+gcloud secrets versions disable <old-version> --secret="<secret>" --project "${PROJECT_ID}"
+gcloud secrets versions destroy <old-version> --secret="<secret>" --project "${PROJECT_ID}"
+```
+
+Expected: the old version shows `disabled`, then `destroyed`.
+
+#### The GitHub App private key
+
+The read-only App's key is read by the plan and drift workflows from the Secret Manager secret
+`lodestar-github-key` (its ID is in `lodestar-github-app-id`); nothing about the App is in GitHub secrets. Both
+secrets are containers created by `bootstrap/github-app.tf`.
+
+1. (owner) In GitHub, open the organization's Settings, Developer settings, GitHub Apps, the read-only App, and under
+   "Private keys" click **Generate a private key**. A `.pem` file downloads. This is a dashboard click: there is no
+   command for it here.
+2. ✏️ 🔐 (owner) Store it as a new version, then delete the file.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+source ~/gke-setup.env
+gcloud secrets versions add lodestar-github-key --project "${PROJECT_ID}" --data-file="<path-to-the-downloaded-file>.pem"
+shred -u "<path-to-the-downloaded-file>.pem"
+```
+
+Expected: `Created version [N] of the secret [lodestar-github-key]`, and the file is gone.
+
+3. 🔍 Prove it works: run the plan workflow by hand ([ci-applies.md, manual actions](ci-applies.md#manual-actions)) and
+   check that the `plan-github` job is green.
+4. (owner) Back in the App's settings, **Delete** the old key (the list shows each key by its last characters and
+   date). Then disable the previous Secret Manager version as above.
+
+Expected: the job reads the new key; with the old key deleted, only the new one works. If step 3 fails, restore the old
+version (`gcloud secrets versions enable <old-version> --secret=lodestar-github-key ...`) and do not delete the old key.
+
+#### The `lodestar-github-apply` token
+
+The owner's fine-grained token for `make github-apply` is not rotated on a schedule: it is regenerated for each apply
+(**Regenerate token**, with a 1-day expiry) and unset afterwards. The steps are in
+[github-settings.md](github-settings.md#apply-and-check-the-settings-as-code). An expired token cannot be used; never keep it in a file.
+
+#### The KMS keys
+
+The state keys (`modules/gcp-state-backend`, set by `kms_rotation_period` in the bootstrap roots) and the GKE
+secrets keys (`modules/gcp-gke-secrets-key`, `rotation_period`) rotate automatically every `7776000s`
+(90 days) by default. Rotation adds a new primary version; old versions stay enabled and still decrypt
+what they encrypted, so nothing has to be re-encrypted by hand.
+
+🔍 See the versions and which is primary.
+
+```bash
+gcloud kms keys describe <key> --keyring=<key-ring> --location=<region> --project=<project-id> --format='value(primary.name,rotationPeriod,nextRotationTime)'
+gcloud kms keys versions list --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id>
+```
+
+Expected: the primary version's name, the period and the next rotation time; one `ENABLED` line per version.
+
+✏️ (owner) Rotate now, outside the schedule: create a version and make it primary.
+
+```bash
+gcloud kms keys versions create --key=<key> --keyring=<key-ring> --location=<region> --project=<project-id> --primary
+```
+
+Expected: a new version `ENABLED`, the key's primary. The next state write re-encrypts under it; the plan after
+shows `No changes`. Never destroy an old version of the state key while any state object still depends on it
+([teardown.md](teardown.md#6-what-cannot-be-deleted-and-the-protections-you-lift)).

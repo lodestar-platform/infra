@@ -7,7 +7,7 @@ Part of the [operations runbook](README.md). Section numbers are the runbook's o
 
 The organization's GitHub settings (repository settings, rulesets, environments, the Actions policy) are code in
 `github/`: see [`github/README.md`](../../github/README.md). The owner applies them locally (`make github-init`
-once, then `make github-apply`). CI plans them and runs `scripts/github-settings-check.sh` through the read-only
+once, then `make github-apply`; the commands are in [Apply and check the settings as code](#apply-and-check-the-settings-as-code)). CI plans them and runs `scripts/github-settings-check.sh` through the read-only
 App (`plan.yml` on pull requests, `drift.yml` weekly). The check only reads; it prints `OK`, `FAIL` or `SKIP` per
 check and verifies what OpenTofu does not manage:
 
@@ -26,6 +26,83 @@ them. Run from: anywhere, with `gh` logged in as an organization owner and `GH_R
 Do not run the template's `scripts/github-settings.sh --apply` on the organization's repositories: it would overwrite
 settings that `github/` manages. The script itself refuses on repositories where `SETTINGS_AS_CODE=true`, which
 `github/` sets on every organization repository.
+
+### Apply and check the settings as code
+
+All commands run from this repository's root: `cd ~/Documents/projects/k8s/repo/lodestar-infra`. Applies are the
+owner's (owner); CI never applies `github/`.
+
+The state inputs are two variables, the bucket and the key of the state backend. Both are private: keep them in your
+shell or an untracked `github/*.local.tfvars`, never in a tracked file.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+export TF_VAR_state_bucket="<state-bucket>"
+export TF_VAR_state_kms_key_id="<kms-key-id>"
+gcloud auth application-default login
+export PATH="${PWD}/.tools/bin:${PATH}"
+```
+
+Expected: a browser login. The values are the ones the bootstrap printed (`tofu -chdir=bootstrap output`).
+
+**Once: `make github-init`** (owner). It creates the root's empty encrypted state (`tofu init`). The CI identity is
+read-only and cannot, so this is yours. It is safe to repeat.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+make github-init
+```
+
+Expected: `OpenTofu has been successfully initialized!`.
+
+**Each apply: `make github-apply`** (owner). The token is a fine-grained personal access token limited to the
+organization, with a 1-day expiry. Create it once as in [`github/README.md`](../../github/README.md#applying-owner); for each
+later apply open it under Settings, Developer settings, Fine-grained tokens and click **Regenerate token** with a one-day
+expiry. Never use `gh auth token` for this, and never widen `gh`'s scopes: its default scopes cannot read the
+organization's Actions policies, and `admin:org` would apply in every organization the login reaches.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+read -rs GITHUB_TOKEN
+export GITHUB_TOKEN
+make github-apply
+unset GITHUB_TOKEN
+```
+
+Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
+printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...`, one line per change and the policy
+result, then asks `Type apply to apply this plan:`. Only `apply` applies the saved plan; anything else exits and applies
+nothing. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
+before `unset`, run it anyway; the token also expires by itself.
+
+Two scripts are part of that flow, and you can run each by hand with your own `gh auth login` (they only read):
+
+| Script | What it does | Run by hand |
+| --- | --- | --- |
+| `scripts/github-import-ids.sh` | writes the untracked `github/imports.local.tf`: the import blocks that need a numeric ID (rulesets, deployment policies); `make github-apply` runs it for you | `scripts/github-import-ids.sh <org>` |
+| `scripts/github-settings-check.sh` | checks the settings OpenTofu does not manage and prints `OK`, `FAIL` or `SKIP` per check, never a value; CI runs it in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` |
+
+🔍 Run the check locally (read-only; a `SKIP` means your login lacks `admin:org`).
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh auth status
+scripts/github-settings-check.sh <org>
+```
+
+Expected: one line per check; no `FAIL`. A `FAIL` names the setting that differs: fix it in `github/` (or, for the
+template's variables, in 9.1 to 9.5) and apply.
+
+🔍 Generate the import blocks alone, to see what the apply will import.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+scripts/github-import-ids.sh <org>
+```
+
+Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.
 
 ### 9.1 The vars-file
 
