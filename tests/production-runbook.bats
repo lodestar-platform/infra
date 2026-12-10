@@ -110,7 +110,7 @@ slug() { tr 'A-Z' 'a-z' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
     '  # module.github_wif["web"].google_iam_workload_identity_pool.this will be created' \
     '  # module.github_wif["web"].google_iam_workload_identity_pool_provider.this will be created' \
     '  # module.gke.google_container_cluster.this will be updated in-place' \
-    | awk '/ will be created$/ {split($2, a, "."); print a[1] "." a[2]}' | sort | uniq -c | tr -s ' ')"
+    | awk '/ will be created$/ {split($2, a, "."); print a[1] "." a[2]}' | LC_ALL=C sort | LC_ALL=C uniq -c | tr -s ' ')"
   [ "$out" = $' 2 module.github_wif["web"]\n 1 module.project' ]
 }
 
