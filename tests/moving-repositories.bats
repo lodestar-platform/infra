@@ -72,7 +72,7 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 }
 
 @test "the Actions allow-list of the runbook is what the workflows use" {
-  grep -h 'uses:' "$ROOT"/.github/workflows/*.yml | sed -E 's/^[[:space:]-]*uses:[[:space:]]*//; s/[[:space:]]*#.*//; s/@.*//' | grep -v '^\./' | sort -u | sed 's/$/@*/' > "$BATS_TEST_TMPDIR/want"
+  grep -h 'uses:' "$ROOT"/.github/workflows/*.yml | sed -E 's/^[[:space:]-]*uses:[[:space:]]*//; s/[[:space:]]*#.*//; s/@.*//' | grep -v '^\./' | LC_ALL=C sort -u | sed 's/$/@*/' > "$BATS_TEST_TMPDIR/want"
   [ "$(wc -l < "$BATS_TEST_TMPDIR/want")" -ge 5 ]
   awk '/^```text$/ { on = 1; next } /^```/ { on = 0 } on' "$DOC" > "$BATS_TEST_TMPDIR/have"
   diff "$BATS_TEST_TMPDIR/want" "$BATS_TEST_TMPDIR/have"
