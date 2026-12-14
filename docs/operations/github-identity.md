@@ -368,8 +368,8 @@ cluster, so only three variables are set per environment. An empty output stops 
 source ~/gke-setup.env
 APP_REPO="${GH_REPO}"
 unset GH_REPO
-OUT_WIF="$(tofu -chdir=envs/apps output -json DRIFT_WIF_PROVIDER)"
-OUT_SA="$(tofu -chdir=envs/apps output -json DRIFT_SA)"
+OUT_WIF="$(tofu -chdir=envs/apps output -json github_variables | jq '.DRIFT_WIF_PROVIDER // empty')"
+OUT_SA="$(tofu -chdir=envs/apps output -json github_variables | jq '.DRIFT_SA // empty')"
 if [ -z "${APP_REPO}" ] || [ -z "${OUT_WIF}" ] || [ -z "${OUT_SA}" ]; then
   printf 'a value is empty: stop\n'
 else

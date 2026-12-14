@@ -999,10 +999,10 @@ Run from this repository's root (step 6 left you in the template), with `GH_REPO
 ```bash
 cd "${LODESTAR_ROOT}"
 pwd
-tofu -chdir=envs/prod output
+tofu -chdir=envs/prod output -json github_variables | jq .
 ```
 
-Expect: this repository's root, then `GCP_PROJECT_ID`, `GKE_CLUSTER = "prod"`, `GKE_LOCATION = "europe-west1"`, the maps `GCP_WIF_PROVIDER`,
+Expect: this repository's root, then one JSON object (the `github_variables` output; the old UPPER_SNAKE outputs stay until 2027-01-15) with `GCP_PROJECT_ID`, `GKE_CLUSTER` = `prod`, `GKE_LOCATION` = `europe-west1`, the maps `GCP_WIF_PROVIDER`,
 `GCP_DEPLOYER_SA`, `DRIFT_WIF_PROVIDER` and `DRIFT_SA`, each a map with one entry per service key,
 `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` and `dns_endpoint`. The production planner's identifiers are not here: they are
 the `bootstrap/prod` outputs `ci_workload_identity_provider` and `ci_service_account` (the secrets
@@ -1013,11 +1013,11 @@ and `applier_service_account` ([ci-applies.md](operations/ci-applies.md), rollou
 
 ```bash
 cd "${LODESTAR_ROOT}"
-OUT_PROJECT="$(tofu -chdir=envs/prod output -raw GCP_PROJECT_ID)"
-OUT_CLUSTER="$(tofu -chdir=envs/prod output -raw GKE_CLUSTER)"
-OUT_LOCATION="$(tofu -chdir=envs/prod output -raw GKE_LOCATION)"
-OUT_WIF="$(tofu -chdir=envs/prod output -json GCP_WIF_PROVIDER)"
-OUT_SA="$(tofu -chdir=envs/prod output -json GCP_DEPLOYER_SA)"
+OUT_PROJECT="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GCP_PROJECT_ID // empty')"
+OUT_CLUSTER="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GKE_CLUSTER // empty')"
+OUT_LOCATION="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GKE_LOCATION // empty')"
+OUT_WIF="$(tofu -chdir=envs/prod output -json github_variables | jq '.GCP_WIF_PROVIDER // empty')"
+OUT_SA="$(tofu -chdir=envs/prod output -json github_variables | jq '.GCP_DEPLOYER_SA // empty')"
 if [ -z "${OUT_PROJECT}" ] || [ -z "${OUT_CLUSTER}" ] || [ -z "${OUT_LOCATION}" ] || [ -z "${OUT_WIF}" ] || [ -z "${OUT_SA}" ]; then
   printf 'an output is empty: stop\n'
 else
@@ -1039,7 +1039,7 @@ fi
 
 Expect: one `Created variable ...` (or `Updated variable ...`) line per command. `an output is empty: stop` means
 the `envs/prod` apply did not finish; `no output for service key <key>` means that key is not in
-`tofu -chdir=envs/prod output -json GCP_WIF_PROVIDER` (compare it with the tfvars). Nothing is set in either case.
+`tofu -chdir=envs/prod output -json github_variables | jq .GCP_WIF_PROVIDER` (compare it with the tfvars). Nothing is set in either case.
 
 ✏️ The same for the live-drift check: the environment `drift-production` in each service repository, with no required
 reviewers (the weekly run never waits) and deployments limited to `main`, the one ref the provider admits. Only the two
@@ -1049,11 +1049,11 @@ empty output stops the loop, as before.
 
 ```bash
 cd "${LODESTAR_ROOT}"
-OUT_PROJECT="$(tofu -chdir=envs/prod output -raw GCP_PROJECT_ID)"
-OUT_CLUSTER="$(tofu -chdir=envs/prod output -raw GKE_CLUSTER)"
-OUT_LOCATION="$(tofu -chdir=envs/prod output -raw GKE_LOCATION)"
-OUT_DWIF="$(tofu -chdir=envs/prod output -json DRIFT_WIF_PROVIDER)"
-OUT_DSA="$(tofu -chdir=envs/prod output -json DRIFT_SA)"
+OUT_PROJECT="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GCP_PROJECT_ID // empty')"
+OUT_CLUSTER="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GKE_CLUSTER // empty')"
+OUT_LOCATION="$(tofu -chdir=envs/prod output -json github_variables | jq -r '.GKE_LOCATION // empty')"
+OUT_DWIF="$(tofu -chdir=envs/prod output -json github_variables | jq '.DRIFT_WIF_PROVIDER // empty')"
+OUT_DSA="$(tofu -chdir=envs/prod output -json github_variables | jq '.DRIFT_SA // empty')"
 if [ -z "${OUT_PROJECT}" ] || [ -z "${OUT_CLUSTER}" ] || [ -z "${OUT_LOCATION}" ] || [ -z "${OUT_DWIF}" ] || [ -z "${OUT_DSA}" ]; then
   printf 'an output is empty: stop\n'
 else

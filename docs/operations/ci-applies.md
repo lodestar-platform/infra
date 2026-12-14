@@ -670,6 +670,49 @@ approval, and `main` takes reviewed PRs only.
 Everything you do by hand around the workflows, in one place. Run from this repository's root. `gh` must not see the
 template's `GH_REPO`, so each block unsets it and passes `-R`. Log in first (`gh auth login`, [workstation.md](workstation.md#13-github-cli-and-login)).
 
+### After the OpenTofu names change
+
+The names change renames resources inside the OpenTofu code (`moved` blocks), renames some variables (the old names keep
+working until 2027-01-15) and adds one output, `github_variables`, next to the old UPPER_SNAKE outputs. Every plan after
+it shows moves and output changes only: `0 to add, 0 to change, 0 to destroy`. Anything else (a create, an update, a
+destroy, a replace) is a stop: do not apply, and paste the plan.
+
+| Root | Who applies | What the plan shows |
+| --- | --- | --- |
+| `envs/apps` and `envs/prod` | CI, after your approval of the `apply.yml` run | `has moved to` lines, and `Changes to Outputs` for `github_variables` and the changed output descriptions |
+| `bootstrap` and `bootstrap/prod` | you, locally | `has moved to` lines only |
+| `github` | you, with `make github-apply` | two `has moved to` lines (the organization's Actions permissions), and nothing else |
+
+✏️ Local saved plans. Nothing is applied until the `tofu apply` line.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+git switch main
+git pull --ff-only
+tofu -chdir=bootstrap init -input=false
+tofu -chdir=bootstrap plan -out=names.tfplan
+tofu -chdir=bootstrap show -no-color names.tfplan | grep -E 'has moved to|will be (created|updated|destroyed|replaced)'
+```
+
+Expected: only `has moved to` lines, no `will be` line. Then apply the same file, and prove it:
+
+```bash
+tofu -chdir=bootstrap apply names.tfplan
+rm -f bootstrap/names.tfplan
+tofu -chdir=bootstrap plan
+```
+
+Expected: `No changes.` Repeat both blocks for `bootstrap/prod` (replace `bootstrap` with `bootstrap/prod`). The owner's
+`terraform.tfvars` keeps working: `ci_github_owner_id` and `enable_applier` are read until 2027-01-15; rename them to
+`github_owner_id` and `applier_enabled` before then.
+
+For `github`, run `make github-apply` as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code):
+the plan shows the two moves; type `apply`.
+
+For `envs/apps` and `envs/prod`, merge the pull request and open the `apply.yml` run: its summary lists the moves and the
+output change. Approve only when it matches the table. After the apply, read the new output with the loop of the
+production runbook (step 9): `tofu -chdir=envs/prod output -json github_variables | jq .`.
+
 ### Start a workflow by hand
 
 `plan.yml`, `ci.yml`, `drift.yml` and `apply.yml` take `workflow_dispatch`. The first three only read; `apply.yml` has its

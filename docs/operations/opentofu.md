@@ -387,8 +387,8 @@ for m in project network node_sa github_wif secrets budget gke; do
 done
 ```
 
-The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
-`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
+The `github_variables` output (keys `GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+and the rest; `dns_endpoint` stays its own output) holds the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output -json github_variables | jq .`.
 
 **From here on, the resources of sections 2 to 6, 8.2 and the secret containers of 8.4 are managed by OpenTofu in `envs/apps`: change the
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.

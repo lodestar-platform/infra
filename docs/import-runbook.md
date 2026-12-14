@@ -285,12 +285,12 @@ tofu -chdir=envs/apps plan
 Expected: `No changes. Your infrastructure matches the configuration.` Anything else: stop and paste it.
 
 ```bash
-tofu -chdir=envs/apps output
+tofu -chdir=envs/apps output -json github_variables | jq .
 rm -f envs/apps/import.tfplan
 ```
 
-The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
-`dns_endpoint`) are the GitHub variables from Platform Setup.
+The `github_variables` output (keys `GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+and the rest; `dns_endpoint` stays its own output) holds the GitHub variables from Platform Setup.
 
 ## 4. Three quick checks against the live setup
 

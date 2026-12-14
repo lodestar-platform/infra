@@ -27,3 +27,5 @@ and rerun; the script updates in place, so the rerun is safe.
 gitleaks, actionlint, zizmor); `make secrets` runs gitleaks over the history and reports `no leaks found`.
 `google_project_service.apis["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
 enables it (`google_project_service.cloudbilling`); the first plan of the identity failed with `SERVICE_DISABLED`
+The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
