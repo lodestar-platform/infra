@@ -94,6 +94,10 @@ scripts/github-settings-check.sh "<org>"
 Expected: one line per check; no `FAIL`. A `FAIL` names the setting that differs: fix it in `github/` (or, for the
 template's variables, in 9.1 to 9.5) and apply.
 
+`FAIL <check>: cannot read the repository list` (for `code-security`, `pages`, `ruleset-contexts` or `environment-reviewers`)
+means the organization's repository list could not be read or came back empty, so nothing was checked for that
+check; the script exits 1. See the troubleshooting index (section 14).
+
 🔍 Generate the import blocks alone, to see what the apply will import.
 
 ```bash
