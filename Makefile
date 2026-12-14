@@ -13,7 +13,7 @@ ROOTS := $(sort $(patsubst %/,%,$(dir $(shell find bootstrap modules envs github
 TF_DIRS := $(wildcard bootstrap modules envs github)
 NO_ROOTS = echo "no OpenTofu roots yet"
 
-.PHONY: help tools tools-dry-run fmt validate tflint checkov lint test shellcheck secrets actions github-init github-apply check
+.PHONY: help tools tools-dry-run fmt validate tflint checkov lint test shellcheck secrets actions names-check github-init github-apply check
 
 help:
 	@printf 'Available Makefile commands:\n'
@@ -30,9 +30,10 @@ help:
 	  shellcheck "shellcheck over scripts/*.sh" \
 	  secrets "gitleaks over the git history" \
 	  actions "actionlint and zizmor (offline) over .github/" \
+	  names-check "Report the names that break NAMING.md (report-only for now)" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
 	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN)" \
-	  check "Run all the gates: fmt, validate, lint, test, shellcheck, secrets, actions"
+	  check "Run all the gates: fmt, validate, lint, test, shellcheck, secrets, actions, names-check"
 
 tools:
 	@scripts/tools.sh install
@@ -98,10 +99,14 @@ actions:
 	@actionlint
 	@zizmor --offline --no-progress .github
 
+# Report-only until the rename PRs land; the gate then turns blocking by dropping --report.
+names-check:
+	@scripts/names.sh check --report
+
 github-init:
 	@tofu -chdir=github init -input=false
 
 github-apply:
 	@scripts/github-apply.sh
 
-check: fmt validate lint test shellcheck secrets actions
+check: fmt validate lint test shellcheck secrets actions names-check
