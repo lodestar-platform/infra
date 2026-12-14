@@ -4,7 +4,7 @@
 # Proves that the split of the old operations runbook into docs/operations/ lost nothing: every fenced block, Expect
 # line, table row and heading of the pre-split file (tests/fixtures/operations-runbook.pre-split.md, a committed
 # copy so a shallow clone needs no git history) is in the new set. Also: links resolve, blocks parse, no new style
-# violations.
+# violations. Since I8c the new set is the category folders of docs/operations/ (setup/, deploy/ and the single files).
 
 bats_require_minimum_version 1.5.0
 
@@ -23,7 +23,11 @@ setup() {
     !skip
   ' "${BATS_TEST_DIRNAME}/fixtures/operations-runbook.pre-split.md" > "${OLD}"
   NEWDIR="${ROOT}/docs/operations"
-  NEW=("${NEWDIR}"/*.md)
+  mapfile -t NEW < <(find "${NEWDIR}" -name '*.md' | sort)
+  SETUP="${NEWDIR}/setup"
+  DEPLOY="${NEWDIR}/deploy"
+  # the production runbook's four topic files, in reading order
+  PROD=("${SETUP}/production-project-and-state.md" "${SETUP}/production-envs-prod.md" "${SETUP}/production-add-ons-and-checks.md" "${SETUP}/production-secrets-and-variables.md")
 }
 
 # usage: blocks <file>...: one line per fenced block, newlines replaced by a form feed
@@ -43,7 +47,7 @@ outside() {
 bashfiles() {
   mkdir -p "$1"
   for doc in "${NEW[@]}"; do
-    awk -v d="$1" -v p="$(basename "${doc}" .md)" '
+    awk -v d="$1" -v p="$(realpath --relative-to="${NEWDIR}" "${doc}" | sed -E 's/\.md$//; s|/|_|g')" '
       /^```bash$/ { n++; f = sprintf("%s/%s-%03d.sh", d, p, n); on = 1; next }
       /^```/ && on { on = 0; close(f); next }
       on { print > f }
@@ -57,13 +61,67 @@ slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-
 # usage: headings <file>...: heading text without its number
 headings() { outside "$@" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//; s/^[0-9]+(\.[0-9]+)*\.? +//' | LC_ALL=C sort -u; }
 
-@test "the new set exists, the old file is a short stub, cloudflare.md is not written yet" {
-  for f in README workstation gcp-foundation gke github-identity secrets github-settings opentofu troubleshooting glossary; do
+@test "the new set exists, the retired pages are gone, the pointers are short, cloudflare.md is not written yet" {
+  for f in README glossary ci-applier-roles operate debug teardown troubleshooting; do
     [ -f "${NEWDIR}/${f}.md" ] || { echo "missing: ${f}.md"; return 1; }
   done
+  for f in README workstation gcp-foundation gke-cluster github-identity cluster-bootstrap-and-secrets github-settings-and-export \
+    ci-identity production-project-and-state production-envs-prod production-add-ons-and-checks production-secrets-and-variables; do
+    [ -f "${SETUP}/${f}.md" ] || { echo "missing: setup/${f}.md"; return 1; }
+  done
+  for f in README ci-apply-flow ci-apply-rollout state-import-apply first-import gke-hardening; do
+    [ -f "${DEPLOY}/${f}.md" ] || { echo "missing: deploy/${f}.md"; return 1; }
+  done
+  for f in workstation gcp-foundation gke github-identity opentofu moving-repositories; do
+    [ ! -e "${NEWDIR}/${f}.md" ] || { echo "retired page still there: ${f}.md"; return 1; }
+  done
   [ ! -e "${NEWDIR}/cloudflare.md" ]
-  [ "$(wc -l < "${ROOT}/docs/operations-runbook.md")" -lt 20 ]
+  # a pointer is 5 to 15 lines and links its new place
+  for f in docs/ci-identity-runbook.md docs/import-runbook.md docs/hardening-runbook.md docs/production-runbook.md \
+    docs/operations/ci-applies.md docs/operations/secrets.md docs/operations/github-settings.md; do
+    n="$(wc -l < "${ROOT}/${f}")"
+    { [ "${n}" -ge 5 ] && [ "${n}" -le 15 ]; } || { echo "${f}: ${n} lines, not a pointer"; return 1; }
+    grep -qE '^\| .*\]\(' "${ROOT}/${f}" || { echo "${f}: no section-to-topic table"; return 1; }
+  done
+  [ "$(wc -l < "${ROOT}/docs/operations-runbook.md")" -lt 30 ]
   grep -qF '](operations/README.md)' "${ROOT}/docs/operations-runbook.md"
+}
+
+@test "each folder's README is its index: every topic is linked once, and nothing else" {
+  for dir in "${SETUP}" "${DEPLOY}"; do
+    [ "$(head -1 "${dir}/README.md")" = "# $(basename "${dir}" | sed 's/^./\U&/')" ] || { echo "${dir}: the first heading is not the category name"; return 1; }
+    ls "${dir}" | grep -vx 'README.md' > "${BATS_TEST_TMPDIR}/files"
+    outside "${dir}/README.md" | sed -nE 's/^\|[^[]*\[[a-z0-9-]+\.md\]\(([a-z0-9-]+\.md)\).*/\1/p' > "${BATS_TEST_TMPDIR}/linked"
+    [ "$(sort "${BATS_TEST_TMPDIR}/linked" | uniq -d | wc -l)" -eq 0 ] || { echo "${dir}: a topic is linked twice"; return 1; }
+    run diff <(sort "${BATS_TEST_TMPDIR}/files") <(sort "${BATS_TEST_TMPDIR}/linked")
+    echo "${output}"
+    [ "${status}" -eq 0 ]
+  done
+}
+
+@test "N10.1: a single-file category is under 800 lines, a folder topic under 650, a folder only where one file would pass 800" {
+  for f in operate debug teardown troubleshooting; do
+    [ "$(wc -l < "${NEWDIR}/${f}.md")" -lt 800 ] || { echo "${f}.md is 800 lines or more: make it a folder"; return 1; }
+  done
+  for dir in "${SETUP}" "${DEPLOY}"; do
+    total=0
+    for f in "${dir}"/*.md; do
+      [ "$(basename "${f}")" = README.md ] && continue
+      n="$(wc -l < "${f}")"
+      [ "${n}" -lt 650 ] || { echo "${f}: ${n} lines, split it"; return 1; }
+      total=$((total + n))
+    done
+    [ "${total}" -gt 800 ] || { echo "${dir}: ${total} lines in all, it fits one file"; return 1; }
+  done
+}
+
+@test "the section map: every moved H2 is in its file, once" {
+  [ "$(wc -l < "${BATS_TEST_DIRNAME}/operations-docs.sections.txt")" -gt 80 ]
+  while IFS='|' read -r src h2 dest; do
+    [ -f "${NEWDIR}/${dest}" ] || { echo "no such file: ${dest}"; return 1; }
+    n="$(outside "${NEWDIR}/${dest}" | grep -cxF -e "## ${h2}" -e "### ${h2}" || true)"
+    [ "${n}" -eq 1 ] || { echo "${src}: '${h2}' is ${n} times in ${dest}"; return 1; }
+  done < "${BATS_TEST_DIRNAME}/operations-docs.sections.txt"
 }
 
 # The only intended edits to code blocks (zsh does not treat # as a comment by default, echo is against the rules, and a
@@ -117,7 +175,18 @@ oldblocks() {
 
 @test "every fenced block of the old file (with the documented edits) is still in the new set, verbatim, once" {
   oldblocks | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/old"
-  blocks "${NEW[@]}" | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/new"
+  # The runbook-origin topics repeat 11 blocks of the stage pages (the runbooks were outside this file before the move), so
+  # they are left out here (production-runbook.bats and the section tests cover them); section 12 of the hardening file is
+  # stage-page text and stays in.
+  stage=()
+  for f in "${NEW[@]}"; do
+    case "${f}" in
+      "${SETUP}/ci-identity.md" | "${SETUP}"/production-*.md | "${DEPLOY}/first-import.md" | "${DEPLOY}/gke-hardening.md") ;;
+      *) stage+=("${f}") ;;
+    esac
+  done
+  section "${DEPLOY}/gke-hardening.md" '^## 12\. ' > "${BATS_TEST_TMPDIR}/s12.md"
+  blocks "${stage[@]}" "${BATS_TEST_TMPDIR}/s12.md" | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/new"
   [ "$(wc -l < "${BATS_TEST_TMPDIR}/old")" -gt 100 ]
   run env LC_ALL=C comm -23 "${BATS_TEST_TMPDIR}/old" "${BATS_TEST_TMPDIR}/new"
   echo "${output}" | tr '\f' '~' | head -20
@@ -191,7 +260,8 @@ oldblocks() {
 }
 
 @test "every relative link resolves, anchors included" {
-  for doc in "${NEW[@]}" "${ROOT}/docs/production-runbook.md" "${ROOT}/README.md" "${ROOT}/docs/operations-runbook.md"; do
+  for doc in "${NEW[@]}" "${ROOT}/docs/ci-identity-runbook.md" "${ROOT}/docs/import-runbook.md" "${ROOT}/docs/hardening-runbook.md" \
+    "${ROOT}/docs/production-runbook.md" "${ROOT}/README.md" "${ROOT}/docs/operations-runbook.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"; do
     while IFS= read -r link; do
       path="${link%%#*}"
       anchor=""
@@ -255,19 +325,24 @@ links_resolve() {
   done
 }
 
-@test "ci-applies.md: its ten sections exist, and its links and anchors resolve, the design file included" {
-  doc="${NEWDIR}/ci-applies.md"
-  for n in 1 2 3 4 5 6 7 8 9 10; do
-    outside "${doc}" | grep -qE "^## ${n}\. " || { echo "missing section ${n}"; return 1; }
+@test "CI applies: its ten sections and Manual actions exist, each in its category, and the links and anchors resolve, the design file included" {
+  for n in 1 2 3 4 5; do
+    outside "${DEPLOY}/ci-apply-flow.md" | grep -qE "^## ${n}\. " || { echo "missing section ${n} in ci-apply-flow.md"; return 1; }
   done
-  [ "$(outside "${doc}" | grep -cE '^## [0-9]+\. ')" -eq 10 ]
-  grep -qF '](../designs/2026-11-28-ci-applies.md)' "${doc}"
-  links_resolve "${doc}" "${ROOT}/docs/ci-identity-runbook.md" "${ROOT}/docs/hardening-runbook.md" \
-    "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"
+  for n in 8 9 10; do
+    outside "${DEPLOY}/ci-apply-rollout.md" | grep -qE "^## ${n}\. " || { echo "missing section ${n} in ci-apply-rollout.md"; return 1; }
+  done
+  for n in 6 7; do
+    outside "${NEWDIR}/debug.md" | grep -qE "^## ${n}\. " || { echo "missing section ${n} in debug.md"; return 1; }
+  done
+  outside "${NEWDIR}/operate.md" | grep -qx '## Manual actions'
+  grep -qF '](../../designs/2026-11-28-ci-applies.md)' "${DEPLOY}/ci-apply-flow.md"
+  links_resolve "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" "${NEWDIR}/debug.md" "${NEWDIR}/operate.md" \
+    "${SETUP}/ci-identity.md" "${DEPLOY}/gke-hardening.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"
 }
 
-@test "ci-applies.md: every rollout step names its expected Plan: line, and the exact counts are there" {
-  doc="${NEWDIR}/ci-applies.md"
+@test "CI applies rollout: every step names its expected Plan: line, and the exact counts are there" {
+  doc="${DEPLOY}/ci-apply-rollout.md"
   for n in 1 2 3 4 5; do
     s="$(section "${doc}" "^### Step ${n}: ")"
     [ -n "${s}" ] || { echo "missing rollout step ${n}"; return 1; }
@@ -283,21 +358,23 @@ links_resolve() {
     'Plan: 38 to add, 0 to change, 0 to destroy.'; do
     grep -qF -- "${line}" <<<"${r}" || { echo "missing: ${line}"; return 1; }
   done
-  grep -qF 'Plan: 38 to add, 0 to change, 0 to destroy.' "${ROOT}/docs/production-runbook.md"
+  grep -qF 'Plan: 38 to add, 0 to change, 0 to destroy.' "${PROD[@]}"
 }
 
-@test "ci-applies.md: the exit codes, the issue, the superseded rule, force-unlock and the risks are covered" {
-  doc="${NEWDIR}/ci-applies.md"
-  for code in 0 1 4 5 6; do grep -qE "^\| ${code} \| " "${doc}" || { echo "exit code ${code} missing"; return 1; }; done
-  grep -qF 'Apply failed in envs/<root>' "${doc}"
-  grep -qF 'stale: re-run the workflow' "${doc}"
-  grep -qF 'no plan: re-run the workflow' "${doc}"
-  grep -qF 'approve prod after that run has applied apps' "${doc}"
-  grep -qF 'force-unlock "${LOCK_ID}"' "${doc}"
-  grep -qF 'bootstrap changed: apply by hand (docs/operations/ci-applies.md)' "${doc}"
-  grep -qF '](ci-applier-roles.md#not-enforced-by-iam)' "${doc}"
-  grep -qF 'A detection control for the CI identities' "${doc}"
-  grep -qF 'Per-secret grants' "${doc}"
+@test "CI applies: the exit codes, the issue, the superseded rule, force-unlock and the risks are covered" {
+  flow="${DEPLOY}/ci-apply-flow.md"
+  rollout="${DEPLOY}/ci-apply-rollout.md"
+  debug="${NEWDIR}/debug.md"
+  for code in 0 1 4 5 6; do grep -qE "^\| ${code} \| " "${debug}" || { echo "exit code ${code} missing"; return 1; }; done
+  grep -qF 'Apply failed in envs/<root>' "${debug}"
+  grep -qF 'stale: re-run the workflow' "${flow}"
+  grep -qF 'no plan: re-run the workflow' "${debug}"
+  grep -qF 'approve prod after that run has applied apps' "${flow}"
+  grep -qF 'force-unlock "${LOCK_ID}"' "${debug}"
+  grep -qF 'bootstrap changed: apply by hand (docs/operations/ci-applies.md)' "${rollout}"
+  grep -qF '](../ci-applier-roles.md#not-enforced-by-iam)' "${rollout}"
+  grep -qF 'A detection control for the CI identities' "${rollout}"
+  grep -qF 'Per-secret grants' "${rollout}"
 }
 
 @test "README: CI applies after approval, a Break-glass section, and no \"never from CI\"" {
@@ -305,37 +382,40 @@ links_resolve() {
   run ! grep -qF 'never runs' "${ROOT}/README.md"
   grep -qx '## Applying' "${ROOT}/README.md"
   grep -qx '### Break-glass' "${ROOT}/README.md"
-  grep -qF '](docs/operations/ci-applies.md)' "${ROOT}/README.md"
+  grep -qF '](docs/operations/deploy/ci-apply-flow.md)' "${ROOT}/README.md"
 }
 
 @test "github-identity.md 6.8 covers the five gaps of L4.8" {
-  s="$(section "${NEWDIR}/github-identity.md" '^### 6\.8 ')"
+  s="$(section "${SETUP}/github-identity.md" '^### 6\.8 ')"
   for phrase in 'Why the plan file is deleted' 'Check the variable names afterwards' 'How to undo' \
     "The env file's variables" 'The `remove_default_node_pool` warning'; do
     grep -qF -- "**${phrase}" <<<"${s}" || { echo "6.8 lacks: ${phrase}"; return 1; }
   done
-  grep -qF '](README.md#the-env-file-and-the-private-folder)' <<<"${s}"
-  grep -qF '](ci-applies.md#' <<<"${s}"
+  grep -qF '](../README.md#the-env-file-and-the-private-folder)' <<<"${s}"
+  grep -qF '](../deploy/ci-apply-' <<<"${s}"
 }
 
 @test "the by-hand env-root applies point at the CI flow, and the bootstrap READMEs name their CI identities" {
-  for f in "${NEWDIR}/opentofu.md" "${NEWDIR}/github-identity.md" "${ROOT}/docs/hardening-runbook.md" "${ROOT}/docs/production-runbook.md"; do
-    grep -qF 'ci-applies.md#step-' "${f}" || { echo "no pointer to the CI flow in ${f}"; return 1; }
+  for f in "${DEPLOY}/gke-hardening.md" "${SETUP}/github-identity.md"; do
+    grep -qF 'ci-apply-rollout.md#step-' "${f}" || { echo "no pointer to the CI flow in ${f}"; return 1; }
     grep -qF 'stay valid' "${f}" || { echo "no 'stay valid' line in ${f}"; return 1; }
   done
+  grep -qF 'stay valid' "${DEPLOY}/state-import-apply.md"
+  grep -qF 'ci-apply-rollout.md#step-' "${PROD[@]}"
+  grep -qF 'stay valid' "${PROD[@]}"
   run ! grep -qF 'grants its own planner' "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"
   grep -qF 'tofu-applier' "${ROOT}/bootstrap/README.md"
   grep -qF 'tofu-applier' "${ROOT}/bootstrap/prod/README.md"
-  grep -qF '`bootstrap` output `applier_service_account`' "${ROOT}/docs/ci-identity-runbook.md"
-  run ! grep -qF 'envs/apps output -raw CI_' "${ROOT}/docs/ci-identity-runbook.md"
+  grep -qF '`bootstrap` output `applier_service_account`' "${SETUP}/ci-identity.md"
+  run ! grep -qF 'envs/apps output -raw CI_' "${SETUP}/ci-identity.md"
 }
 
 @test "the secrets nothing reads point to their deletion section, and the computed prod counts are marked" {
-  for f in "${NEWDIR}/ci-applies.md" "${ROOT}/docs/ci-identity-runbook.md"; do
-    grep -qF 'moving-repositories.md#10-after-the-transition-is-removed' "${f}" || { echo "no removal line in ${f}"; return 1; }
+  for f in "${DEPLOY}/ci-apply-rollout.md" "${SETUP}/ci-identity.md"; do
+    grep -qF 'operate.md#10-after-the-transition-is-removed' "${f}" || { echo "no removal line in ${f}"; return 1; }
   done
-  [ "$(grep -cF 'computed from the config, not yet observed in a real plan' "${ROOT}/docs/production-runbook.md")" -ge 2 ]
-  [ "$(grep -cF 'computed from the config, not yet observed in a real plan' "${NEWDIR}/ci-applies.md")" -ge 2 ]
+  [ "$(cat "${PROD[@]}" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
+  [ "$(cat "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
 }
 
 # usage: list_len <file> <local name>: the number of quoted items in that one-line list local
@@ -366,7 +446,7 @@ applier_adds() {
 para() { awk -v a="$2" -v b="$3" 'index($0, b) == 1 && on {exit} index($0, a) == 1 {on = 1} on' "$1"; }
 
 @test "the rollout counts are derived from the code: 2a imports, 2b forgets, 2c and prod adds" {
-  doc="${NEWDIR}/ci-applies.md"
+  doc="${DEPLOY}/ci-apply-rollout.md"
   imp="$(imports "${ROOT}/bootstrap/imports.tf")"
   [ "${imp}" -gt 0 ]
   adds="$(applier_adds "${ROOT}/modules/gcp-ci-applier/roles/apps.json")"
@@ -382,8 +462,8 @@ para() { awk -v a="$2" -v b="$3" 'index($0, b) == 1 && on {exit} index($0, a) ==
   apis="$(grep -E '^  for_each = toset\(\[' "${ROOT}/bootstrap/prod/main.tf" | grep -oE '"[^"]*"' | wc -l)"
   prod="$((apis + 3 + imp + 1 + 1 + $(applier_adds "${ROOT}/modules/gcp-ci-applier/roles/prod.json")))"
   grep -qF "Plan: ${prod} to add, 0 to change, 0 to destroy." <<<"$(section "${doc}" '^### Step 5: ')" || { echo "step 5: not ${prod}"; return 1; }
-  grep -qF "Plan: ${prod} to add, 0 to change, 0 to destroy." "${ROOT}/docs/production-runbook.md"
-  grep -qF "Resources: ${prod} added, 0 changed, 0 destroyed." "${ROOT}/docs/production-runbook.md"
+  grep -qF "Plan: ${prod} to add, 0 to change, 0 to destroy." "${PROD[@]}"
+  grep -qF "Resources: ${prod} added, 0 changed, 0 destroyed." "${PROD[@]}"
 }
 
 # A grep on tofu's output breaks when a color code sits before the text (bold "Plan:" hides it from '^Plan:'), so a piped

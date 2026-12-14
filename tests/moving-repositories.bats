@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
-# docs/operations/moving-repositories.md against the code: its plan counts are derived from the modules and roots, the
+# the moving-repositories group of docs/operations/operate.md against the code: its plan counts are derived from the modules and roots, the
 # transfer owner ID is wired in every root and every workflow job that sets the owner ID, the Actions allow-list is
 # what the workflows use, and the removed repository-name input is gone.
 
@@ -9,7 +9,10 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
-  DOC="${ROOT}/docs/operations/moving-repositories.md"
+  # the group is the last part of operate.md: from its H2 (the old page's title) to the end; its steps are H3
+  DOC="${BATS_TEST_TMPDIR}/moving-repositories.md"
+  awk '/^## Operations: moving the repositories into the GitHub organization$/ {on = 1} on' "${ROOT}/docs/operations/operate.md" > "${DOC}"
+  [ -s "${DOC}" ]
 }
 
 # usage: resources <file> <type> <name>: how many such resources the module declares
@@ -81,8 +84,8 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 }
 
 @test "the runbook has its ten steps, in order, and an index entry" {
-  for n in 0 1 2 3 4 5 6 7 8 9; do grep -qE "^## ${n}\. " "${DOC}" || { echo "missing step ${n}"; return 1; }; done
-  grep -qF '](moving-repositories.md)' "${ROOT}/docs/operations/README.md"
+  for n in 0 1 2 3 4 5 6 7 8 9; do grep -qE "^### ${n}\. " "${DOC}" || { echo "missing step ${n}"; return 1; }; done
+  grep -qF '](operate.md)' "${ROOT}/docs/operations/README.md"
   grep -qF 'TF_GITHUB_REPOSITORY' "${DOC}"
   grep -qF 'TF_SUB_CLAIM_PREFIX' "${DOC}"
   grep -qF 'custom OIDC subject template' "${DOC}"
@@ -105,8 +108,8 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 }
 
 @test "the rename test comes before the transfer, the merge gate and the stale-plan cleanup are in the runbook" {
-  rn="$(grep -n '^## [0-9]*\. A rename test, before the transfer' "${DOC}" | cut -d: -f1)"
-  tr="$(grep -n '^## [0-9]*\. The transfer' "${DOC}" | cut -d: -f1)"
+  rn="$(grep -n '^### [0-9]*\. A rename test, before the transfer' "${DOC}" | cut -d: -f1)"
+  tr="$(grep -n '^### [0-9]*\. The transfer' "${DOC}" | cut -d: -f1)"
   [ -n "${rn}" ] && [ -n "${tr}" ] && [ "${rn}" -lt "${tr}" ]
   grep -qF 'only the by-ID members' "${DOC}"
   grep -qF "state list | grep -c '^module\\.applier\\[0\\]'" "${DOC}"
@@ -124,7 +127,7 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 
 @test "the planner's subject term is anchored: the same pattern in the module, the tests and the runbook" {
   p="^repo:[^:]+:(pull_request|ref:refs/heads/main)\$"
-  for f in modules/gcp-ci-planner/main.tf bootstrap/tests/bootstrap.tftest.hcl bootstrap/prod/tests/bootstrap-prod.tftest.hcl docs/operations/moving-repositories.md; do
+  for f in modules/gcp-ci-planner/main.tf bootstrap/tests/bootstrap.tftest.hcl bootstrap/prod/tests/bootstrap-prod.tftest.hcl docs/operations/operate.md; do
     grep -qF "matches('${p}')" "${ROOT}/${f}" || { echo "missing in ${f}"; return 1; }
   done
   run ! grep -rF "matches(':(pull_request" "${ROOT}/modules" "${ROOT}/bootstrap" "${ROOT}/docs"
