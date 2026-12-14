@@ -219,3 +219,34 @@ JSON
   run ! grep -q 'lodestar-platform' "${ROOT}/scripts/github-apply.sh"
   run ! grep -Eq '(^|[^_a-z])gh ' "${ROOT}/scripts/github-apply.sh"
 }
+
+# I5b fix 2: a `moved` block is a no-op with previous_address; it must be counted and listed before the prompt.
+@test "moves are counted and listed as 'move <from> -> <to>'; no moves leaves the count line unchanged" {
+  cat > "${PLAN_JSON}" <<'JSON'
+{"format_version":"1.2","resource_changes":[
+ {"address":"module.repository[\"x\"].github_repository.this","previous_address":"github_repository.x","change":{"actions":["no-op"],"before":{"k":1},"after":{"k":1}}},
+ {"address":"module.repository[\"y\"].github_repository.this","previous_address":"github_repository.y","change":{"actions":["no-op"],"before":{"k":1},"after":{"k":1}}},
+ {"address":"a.same","previous_address":"a.same","change":{"actions":["no-op"],"before":{"k":1},"after":{"k":1}}}]}
+JSON
+  run_apply_tty no
+  out="${output}"
+  grep -qx 'Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace, 2 to move.' <<<"${out}"
+  grep -qx 'move github_repository.x -> module.repository\["x"\].github_repository.this' <<<"${out}"
+  grep -qx 'move github_repository.y -> module.repository\["y"\].github_repository.this' <<<"${out}"
+  run ! grep -q 'a.same' <<<"${out}"
+  echo '{"format_version":"1.2","resource_changes":[{"address":"a.same","change":{"actions":["no-op"]}}]}' > "${PLAN_JSON}"
+  run_apply_tty no
+  grep -qx 'Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace\.' <<<"${output}"
+  run ! grep -q 'to move' <<<"${output}"
+}
+
+@test "a move that is also an update is listed as the update and as the move" {
+  cat > "${PLAN_JSON}" <<'JSON'
+{"format_version":"1.2","resource_changes":[
+ {"address":"n.new","previous_address":"o.old","change":{"actions":["update"],"before":{"p":1},"after":{"p":424242}}}]}
+JSON
+  run_apply_tty no
+  grep -qx 'move o.old -> n.new' <<<"${output}"
+  grep -qx 'update n.new (changed: p)' <<<"${output}"
+  run ! grep -q 424242 <<<"${output}"
+}
