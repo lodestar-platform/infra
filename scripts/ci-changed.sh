@@ -8,21 +8,24 @@
 set -Eeuo pipefail
 
 root="${1:?usage: ci-changed.sh <apps|prod|github>}"
-case "$root" in
+case "${root}" in
   apps) own='^envs/apps/' ;;
   prod) own='^(envs/prod|bootstrap/prod)/' ;;
   github) own='^(github/|modules/github-repository/|scripts/(github-[a-z-]+|ci-github-inputs)\.sh$)' ;;
-  *) echo "unknown root: ${root}" >&2; exit 2 ;;
+  *)
+    echo "unknown root: ${root}" >&2
+    exit 2
+    ;;
 esac
 shared='^(modules/|scripts/(ci-plan|ci-changed|lib/redaction|ci-plan-policy|ci-plan-encrypted)\.sh$|\.github/workflows/plan\.yml$)'
-if [[ "$root" == github ]]; then shared='^(scripts/(ci-plan|ci-changed|lib/redaction|ci-plan-policy|ci-plan-encrypted)\.sh$|\.github/workflows/plan\.yml$)'; fi
+if [[ "${root}" == github ]]; then shared='^(scripts/(ci-plan|ci-changed|lib/redaction|ci-plan-policy|ci-plan-encrypted)\.sh$|\.github/workflows/plan\.yml$)'; fi
 
 run=false
 if [[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]]; then
   run=true
 else
   while IFS= read -r f; do
-    if [[ "$f" =~ $own || "$f" =~ $shared ]]; then run=true; fi
+    if [[ "${f}" =~ ${own} || "${f}" =~ ${shared} ]]; then run=true; fi
   done
 fi
 echo "run=${run}" >>"${GITHUB_OUTPUT:-/dev/null}"
