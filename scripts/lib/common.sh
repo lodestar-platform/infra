@@ -13,6 +13,9 @@
 # standard S04, S05: no double-source guard and no refusal to run directly: sourcing only defines functions (and sources redaction.sh).
 # standard S10: sourcing sets no strict mode; lib_init sets -Eeuo pipefail.
 # standard S50: the ERR line prints the failing command's source text (never its expanded arguments), masked by redaction::redact.
+# SIGPIPE: a pipeline that ends 141 (a writer killed by SIGPIPE) is not reported. A caller that starts bash with SIGPIPE ignored
+#   (GitHub's runner does, and bash cannot reset it) gives the writer EPIPE and exit 1 instead, which is reported: scripts do not
+#   pipe a long producer into a reader that stops early (`| head`, `| grep -q`).
 
 _lib_root() { (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd); }
 # shellcheck source=redaction.sh

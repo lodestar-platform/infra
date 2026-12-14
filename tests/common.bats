@@ -31,8 +31,10 @@ sc() {
 on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 
 # --- sourcing and init -------------------------------------------------------------------------------------------------------
+# A caller may start bash with a signal already ignored (GitHub's runner ignores SIGPIPE, and bash cannot reset it), and `trap -p`
+# then lists it before the library is sourced: "sets no trap" means the list does not change.
 @test "sourcing prints nothing, sets no trap and changes no set option" {
-  run env -i PATH="${PATH}" bash -c 'before=$(set +o); . "$1"; [[ -z "$(trap -p)" ]] && [[ "$(set +o)" == "${before}" ]] && echo clean' _ "${LIB}"
+  run env -i PATH="${PATH}" bash -c 'before=$(set +o); traps=$(trap -p); . "$1"; [[ "$(trap -p)" == "${traps}" ]] && [[ "$(set +o)" == "${before}" ]] && echo clean' _ "${LIB}"
   [ "${status}" -eq 0 ]
   [ "${output}" = clean ]
 }
@@ -320,10 +322,19 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == *"false ***"* && "${output}" != *SENTINEL* ]]
 }
 
+# The script runs with SIGPIPE at its default (env --default-signal), as on a workstation: a writer to a closed pipe dies of it (141).
+# Under a caller that ignores SIGPIPE, the writer gets EPIPE and exits 1 instead, which the ERR trap rightly reports (next test).
 @test "SIGPIPE is not reported as a failure" {
   mk 'seq 1 100000 | head -n 1 >/dev/null; yes | head -n 1'
-  sc -141
+  run -141 env -i --default-signal=PIPE PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" HOME="${BATS_TEST_TMPDIR}" bash "${T}"
   [[ "${output}" != *"command failed"* && "${output}" != *"failed (exit"* ]]
+}
+
+@test "with SIGPIPE ignored by the caller, a writer to a closed pipe exits 1 and is reported (no 141 to recognise)" {
+  mk 'seq 1 100000 | head -n 1 >/dev/null'
+  run env -i --ignore-signal=PIPE PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" HOME="${BATS_TEST_TMPDIR}" bash "${T}"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"command failed (exit 1)"* ]]
 }
 
 @test "cleanup_add paths are gone after the script exits, whatever the exit" {
