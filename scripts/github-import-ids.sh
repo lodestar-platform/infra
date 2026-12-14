@@ -33,6 +33,7 @@ tmp="$(mktemp "$(dirname "${out}")/imports.local.tf.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
 # One map entry per object GitHub lists: "<key>" = { repo, name, id }. The keys are those of local.ruleset_keys and local.deployment_policy_keys.
+# shellcheck disable=SC2016 # a jq program, not shell
 esc='def esc: @json | gsub("\\$\\{"; "$${");'
 rs=""
 pol=""
