@@ -1,6 +1,17 @@
 # shellcheck shell=bash
-# Sourced by scripts/ci-plan.sh, scripts/ci-plan-policy.sh and scripts/ci-apply.sh.
+# Sourced by scripts/ci-plan.sh, scripts/ci-plan-policy.sh and scripts/ci-apply.sh, and inline by apply.yml steps
+# (mask_json and error_clauses by name). It is a library: no usage, no -h, no exit code of its own.
 #
+# Provides SAFE_ADDR_JQ, redact, error_clauses and mask_json (below).
+# Environment: TF_VAR_* and REDACT_* (the values to redact), CI_MASK_JSON (mask_json), REDACT_LEAF_<n> (set here).
+# Exit codes: none, except that mask_json exits the sourcing shell with 1 when a CI_MASK_JSON variable is not valid
+# JSON.
+#
+# standard S04, S05: no double-source guard and no refusal to run directly or under a non-bash shell: apply.yml
+#   sources this file inline in its steps and the goldens pin its output (frozen, C08). Re-sourcing only
+#   redefines the same names.
+# standard S50, S51: it sets no trap; the sourcing script owns its traps.
+# standard S55: mask_json's exit 1 is the frozen exit code of every caller (C07).
 # SAFE_ADDR_JQ: a jq def both scripts prepend to their program. `safe_addr` makes an address safe for the public
 # summary: every TF_VAR_* value (except region and zone) and every REDACT_* value becomes ***, longest first, and
 # every other character outside [A-Za-z0-9_.:/"[]=@+-] becomes ?, so no `#`, backtick, `<`, `>`, `&` or newline can

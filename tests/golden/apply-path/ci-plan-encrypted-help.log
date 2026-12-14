@@ -1,0 +1,4 @@
+Usage: scripts/ci-plan-encrypted.sh <plan-file>
+Exits 0 only when <plan-file> is an OpenTofu encrypted plan; prints nothing of the file.
+Env: none.
+Exit: 0 encrypted plan; 1 anything else.

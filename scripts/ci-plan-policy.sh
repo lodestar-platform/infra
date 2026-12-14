@@ -2,6 +2,7 @@
 # The policy guards on a plan, before approval (design 5.4).
 #
 # Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
+#        scripts/ci-plan-policy.sh -h | --help   (usage on stdout, exit 0)
 #
 # Reads `tofu show -json` with jq (exactly one object with format_version, else exit 1) and appends one line per hit
 # to the summary, inside a fenced text block; the address passes through safe_addr (scripts/lib-redact.sh):
@@ -36,7 +37,29 @@
 # Env: CI_MASK_JSON (mask_json in scripts/lib-redact.sh: its leaves are masked in this step and redacted from every
 # line), ALLOW_DESTROY (destroy, deletion-protection), ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE: true|false.
 # Exits 3 when a hit isn't allowed, 0 otherwise. Each allow_* set to true is printed in the summary.
+# Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
+# true|false, invalid CI_MASK_JSON, or a missing argument; 3 a hit that no allow input lets through.
+#
+# standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
+#   exit 2 (frozen: the I1 goldens pin it).
+# standard S50, S51: the script sets no trap at all (no ERR trap, no cleanup registry); it keeps no temp files.
+# standard S55: exit 3 is the standard's policy refusal and apply.yml tests `-eq 3`; exit 1, not 2, is used for
+#   bad input (frozen, C07); there is no need_cmd, so a missing jq exits 1, not 127.
 set -Eeuo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF_USAGE'
+Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
+Checks `tofu show -json` output against the policy guards and appends one line per hit to <summary-file>;
+stdout gets the hit count only.
+Env: CI_MASK_JSON, ALLOW_DESTROY, ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE (true|false),
+TF_VAR_*, REDACT_*.
+Exit: 0 no unallowed hit; 1 unreadable JSON or bad input; 3 a hit that is not allowed.
+EOF_USAGE
+    exit 0
+    ;;
+esac
 
 json="${1:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 summary="${2:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
