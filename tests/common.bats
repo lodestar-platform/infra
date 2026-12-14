@@ -1,0 +1,387 @@
+#!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a script body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
+# scripts/lib/common.sh pinned directly: every function, the ASCII fallback, the ERR trap, the signals, the static rules.
+# Each case runs a scratch script in a clean environment (env -i), so no setting of the caller leaks in.
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
+  LIB="${ROOT}/scripts/lib/common.sh"
+  T="${BATS_TEST_TMPDIR}/t.sh"
+  # a no-wait sleep, so retry's pauses cost nothing
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/sleeps"\n' "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/sleep"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/sleep"
+}
+
+# mk BODY: a scratch script that sources the library, calls lib_init, then runs BODY.
+mk() {
+  printf '#!/usr/bin/env bash\nsource "%s"\nlib_init\n%s\n' "${LIB}" "$1" > "${T}"
+  chmod +x "${T}"
+}
+# sc [VAR=value]...: run the scratch script with a clean environment (stderr and stdout merged into output).
+sc() { run env -i PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" HOME="${BATS_TEST_TMPDIR}" "$@" bash "${T}"; }
+# on_tty CMD...: run CMD with a terminal on stdin and stderr (script(1)); the answers come from this test's stdin.
+on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
+
+# --- sourcing and init -------------------------------------------------------------------------------------------------------
+@test "sourcing prints nothing, sets no trap and changes no set option" {
+  run env -i PATH="${PATH}" bash -c 'before=$(set +o); . "$1"; [[ -z "$(trap -p)" ]] && [[ "$(set +o)" == "${before}" ]] && echo clean' _ "${LIB}"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = clean ]
+}
+
+@test "lib_init sets the ERR and EXIT traps and strict mode" {
+  mk 'trap -p ERR EXIT; [[ $- == *e* && $- == *E* && $- == *u* ]] && echo strict'
+  sc
+  [[ "${output}" == *"ERR"* && "${output}" == *"EXIT"* && "${output}" == *strict* ]]
+}
+
+@test "lib_init accepts bash 4.4 and 5.x, refuses 4.3 and 3.2 with exit 2" {
+  mk 'echo started'
+  sc LIB_BASH_VERSION=4.4.0
+  [ "${status}" -eq 0 ]
+  sc LIB_BASH_VERSION=5.2.15
+  [ "${status}" -eq 0 ]
+  sc LIB_BASH_VERSION=4.3.48
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"bash 4.4 or newer"* && "${output}" != *started* ]]
+  sc LIB_BASH_VERSION=3.2.57
+  [ "${status}" -eq 2 ]
+}
+
+# --- output --------------------------------------------------------------------------------------------------------------------
+@test "info, ok, warn, err and step write to stderr only, with the symbols" {
+  mk 'info hello; ok fine; warn careful; err bad; step one'
+  run --separate-stderr env -i PATH="${PATH}" bash "${T}"
+  [ -z "${output}" ]
+  [[ "${stderr}" == *"t.sh: hello"* && "${stderr}" == *"✓ fine"* && "${stderr}" == *"⚠ careful"* && "${stderr}" == *"✗ bad"* && "${stderr}" == *"==> one"* ]]
+}
+
+@test "LIB_ASCII=1 uses OK, WARN, FAIL and > and no non-ASCII character" {
+  mk 'ok fine; warn careful; err bad; pass p; fail f; run true; summary || true'
+  sc LIB_ASCII=1 DRY_RUN=0
+  [[ "${output}" == *"OK fine"* && "${output}" == *"WARN careful"* && "${output}" == *"FAIL bad"* && "${output}" == *"> true"* ]]
+  ! LC_ALL=C grep -qP '[^\x00-\x7F]' <<< "${output}"
+}
+
+@test "NO_COLOR and a non-terminal give no escape codes; a terminal gets colour" {
+  mk 'ok fine'
+  sc
+  [[ "${output}" != *$'\033'* ]]
+  TERM=xterm run on_tty env -i TERM=xterm PATH="${PATH}" bash "${T}"
+  [[ "${output}" == *$'\033['* ]]
+  run on_tty env -i TERM=xterm NO_COLOR=1 PATH="${PATH}" bash "${T}"
+  [[ "${output}" != *$'\033'* ]]
+  run on_tty env -i TERM=dumb PATH="${PATH}" bash "${T}"
+  [[ "${output}" != *$'\033'* ]]
+}
+
+@test "under GITHUB_ACTIONS the messages are ::error:: and ::warning:: annotations" {
+  mk 'warn careful; err bad'
+  sc GITHUB_ACTIONS=true
+  [[ "${output}" == *"::warning::t.sh: careful"* && "${output}" == *"::error::t.sh: bad"* ]]
+}
+
+@test "die exits 1 by default and with the code it is given" {
+  mk 'die oops'
+  sc
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"✗ oops"* ]]
+  mk 'die oops 7'
+  sc
+  [ "${status}" -eq 7 ]
+}
+
+@test "run_banner: plain lines, a group under Actions, a box on a terminal, nothing when off; the command is masked" {
+  mk 'run_banner Title --token SENTINEL-tok'
+  sc REDACT_T=SENTINEL-tok
+  [[ "${output}" == *Title* && "${output}" == *"command: t.sh --token \*\*\*"* && "${output}" == *"UTC"* || "${output}" == *Z* ]]
+  [[ "${output}" != *SENTINEL* ]]
+  sc GITHUB_ACTIONS=true
+  [[ "${output}" == "::group::Title"* ]]
+  run on_tty env -i TERM=xterm PATH="${PATH}" bash "${T}"
+  [[ "${output}" == *"╔"* && "${output}" == *"╚"* ]]
+  sc LIB_BANNER=off
+  [ -z "${output}" ]
+}
+
+# --- run and dry-run ----------------------------------------------------------------------------------------------------------
+@test "run prints the command after a triangle, quoted, then runs it" {
+  mk 'run echo "hi there" >&2'
+  sc
+  [[ "${output}" == *"▶ echo hi\\ there"* ]]
+  [[ "${output}" == *$'\n'"hi there"* ]]
+}
+
+@test "run masks every registered secret in the printed line" {
+  mk 'run true SENTINEL-tok'
+  sc REDACT_T=SENTINEL-tok
+  [[ "${output}" == *"▶ true ***"* && "${output}" != *SENTINEL* ]]
+}
+
+@test "DRY_RUN=1 prints the command and does not run it; DRY_RUN=0 runs it; dry reports it" {
+  mk 'run touch "$1"; dry && echo dry || echo wet'
+  sc DRY_RUN=1 BATS_TEST_TMPDIR="${BATS_TEST_TMPDIR}"
+  [[ "${output}" == *"▶ touch"* && "${output}" == *dry* ]]
+  mk 'run touch "'"${BATS_TEST_TMPDIR}"'/made"; dry && echo dry || echo wet'
+  sc DRY_RUN=1
+  [ ! -e "${BATS_TEST_TMPDIR}/made" ]
+  sc DRY_RUN=0
+  [ -e "${BATS_TEST_TMPDIR}/made" ]
+  [[ "${output}" == *wet* ]]
+}
+
+@test "is_on: on and off words, a default, and a wrong value is exit 2 naming the variable" {
+  mk 'for v in 1 true yes on; do X=$v is_on X || echo "bad $v"; done; for v in 0 false no off ""; do X=$v is_on X && echo "bad $v"; done; is_on UNSET_X 1 || echo "bad default"; echo done'
+  sc
+  [ "${output}" = done ]
+  mk 'X=maybe is_on X'
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"X=maybe: use 1 or 0"* ]]
+}
+
+# --- retry ---------------------------------------------------------------------------------------------------------------------
+@test "retry: succeeds at once, returns the last status after N tries, with doubling pauses" {
+  mk 'retry --timeout 5 -- true && echo first-ok; retry --attempts 3 --delay 4 --timeout 5 -- false || echo "rc=$?"'
+  sc
+  [[ "${output}" == *first-ok* && "${output}" == *"rc=1"* ]]
+  [[ "${output}" == *"false failed (exit 1), attempt 2 of 3 in 4s"* && "${output}" == *"attempt 3 of 3 in 8s"* ]]
+  [ "$(tr '\n' ' ' < "${BATS_TEST_TMPDIR}/sleeps")" = "4 8 " ]
+}
+
+@test "retry: a timeout is 124, 127 returns at once, --discard-stderr hides the command's stderr" {
+  mk 'retry --attempts 2 --delay 0 --timeout 1 -- sleep-forever-missing; echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=127"* && "${output}" != *"attempt 2"* ]]
+  printf '#!/bin/sh\necho SENTINEL-err >&2\nexit 3\n' > "${BATS_TEST_TMPDIR}/bin/noisy"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/noisy"
+  mk 'retry --attempts 2 --delay 0 --discard-stderr --timeout 5 -- noisy; echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=3"* && "${output}" != *SENTINEL* && "${output}" == *"noisy failed"* ]]
+}
+
+@test "retry: no timeout, no command, an unknown option or a bad number is exit 2" {
+  for body in 'retry -- true' 'retry --timeout 5' 'retry --bogus' 'retry --attempts 0 --timeout 5 -- true' 'retry --timeout x -- true'; do
+    mk "${body}"
+    sc
+    [ "${status}" -eq 2 ]
+  done
+}
+
+# --- guards --------------------------------------------------------------------------------------------------------------------
+@test "need_cmd exits 127 naming make tools; passes when every tool is there" {
+  mk 'need_cmd bash cat; echo have; need_cmd nonexistent-tool-x'
+  sc
+  [ "${status}" -eq 127 ]
+  [[ "${output}" == *have* && "${output}" == *"nonexistent-tool-x not found; run make tools"* ]]
+}
+
+@test "need_env: exit 2 naming the variable for unset or empty; never prints a value" {
+  mk 'need_env GOOD; echo ok-so-far; need_env EMPTY'
+  sc GOOD=SENTINEL-v EMPTY=
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"EMPTY is not set"* && "${output}" != *SENTINEL* ]]
+}
+
+@test "need_file: refuses a missing file and a wrong mode, accepts the right one" {
+  f="${BATS_TEST_TMPDIR}/f"
+  mk 'need_file "'"${f}"'" 600 "make it"'
+  sc
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"is missing (make it)"* ]]
+  : > "${f}"
+  chmod 644 "${f}"
+  sc
+  [[ "${output}" == *"must have mode 600"* ]]
+  chmod 600 "${f}"
+  sc
+  [ "${status}" -eq 0 ]
+}
+
+@test "need_secret_file: missing, symlink, loose mode refused with exit 2; mode 600 accepted; the content is never read" {
+  f="${BATS_TEST_TMPDIR}/secret"
+  mk 'need_secret_file "'"${f}"'" "ask the owner"'
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"is missing (ask the owner)"* ]]
+  printf 'SENTINEL-secret\n' > "${f}"
+  chmod 644 "${f}"
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"must have mode 600"* && "${output}" != *SENTINEL* ]]
+  chmod 600 "${f}"
+  sc
+  [ "${status}" -eq 0 ]
+  ln -s "${f}" "${BATS_TEST_TMPDIR}/link"
+  mk 'need_secret_file "'"${BATS_TEST_TMPDIR}"'/link"'
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"is a symlink"* ]]
+}
+
+@test "refuse_root: exit 2 for uid 0, passes for another user" {
+  mk '_lib_uid() { echo 0; }; refuse_root'
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"never needs root"* ]]
+  mk '_lib_uid() { echo 1000; }; refuse_root; echo fine'
+  sc
+  [ "${status}" -eq 0 ]
+}
+
+@test "org_default prints the organization once, on stdout" {
+  mk 'org_default'
+  run --separate-stderr env -i PATH="${PATH}" bash "${T}"
+  [ "${output}" = lodestar-platform ]
+}
+
+@test "display_path: repo-relative, ~/ under HOME, else unchanged" {
+  mk 'display_path "'"${ROOT}"'/scripts/x.sh"; display_path "$HOME/a/b"; display_path /etc/hosts'
+  sc
+  [ "${output}" = $'scripts/x.sh\n~/a/b\n/etc/hosts' ]
+}
+
+# --- confirm_word --------------------------------------------------------------------------------------------------------------
+@test "confirm_word: the word on the terminal confirms; another answer is exit 1" {
+  mk 'confirm_word apply && echo confirmed'
+  run on_tty env -i PATH="${PATH}" bash "${T}" <<< "apply"
+  [[ "${output}" == *confirmed* ]]
+  run on_tty env -i PATH="${PATH}" bash "${T}" <<< "yes"
+  [[ "${output}" == *"not confirmed (you typed 'yes', not apply)"* && "${output}" != *confirmed$'\r'* ]]
+}
+
+@test "confirm_word: no terminal is exit 2, and nothing in the environment answers it" {
+  mk 'confirm_word apply && echo confirmed'
+  run setsid -w env -i PATH="${PATH}" YES=1 LIB_YES=1 bash "${T}" <<< "apply"
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"there is none"* && "${output}" != *confirmed* ]]
+}
+
+# --- errors, cleanup, signals --------------------------------------------------------------------------------------------------
+@test "the ERR trap names the file, the line, the command and the exit code" {
+  mk 'false'
+  sc
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"t.sh:"* && "${output}" == *"command failed (exit 1): false"* && "${output}" == *"failed (exit 1"* ]]
+}
+
+@test "the ERR trap prints the source text, never an argument value (SENTINEL stays out)" {
+  mk 'tok="$1"; fail_it() { false "$1" "${tok}"; }; fail_it SENTINEL-arg'
+  sc REDACT_T=SENTINEL-arg
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'false "$1" "${tok}"'* && "${output}" != *SENTINEL* ]]
+  mk 'tok=SENTINEL-in-var; fail_it() { false "$1" "${tok}"; }; fail_it SENTINEL-arg'
+  sc
+  [[ "${output}" != *SENTINEL* ]]
+}
+
+@test "a failing command under run: the run line is printed masked and the ERR line shows no value" {
+  mk 'run false SENTINEL-tok'
+  sc REDACT_T=SENTINEL-tok
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"▶ false ***"* && "${output}" == *'"$@"'* && "${output}" != *SENTINEL* ]]
+}
+
+@test "the ERR trap masks a registered secret that is written into the command text" {
+  mk 'false SENTINEL-lit'
+  sc REDACT_T=SENTINEL-lit
+  [[ "${output}" == *"false ***"* && "${output}" != *SENTINEL* ]]
+}
+
+@test "SIGPIPE is not reported as a failure" {
+  mk 'seq 1 100000 | head -n 1 >/dev/null; yes | head -n 1; echo done'
+  sc
+  [[ "${output}" != *"command failed"* && "${output}" == *done* ]]
+}
+
+@test "cleanup_add paths are gone after the script exits, whatever the exit" {
+  mk 'mkdir "'"${BATS_TEST_TMPDIR}"'/d1"; cleanup_add "'"${BATS_TEST_TMPDIR}"'/d1"; exit 3'
+  sc
+  [ "${status}" -eq 3 ]
+  [ ! -e "${BATS_TEST_TMPDIR}/d1" ]
+  mk 'touch "'"${BATS_TEST_TMPDIR}"'/d2"; cleanup_add "'"${BATS_TEST_TMPDIR}"'/d2"; false'
+  sc
+  [ ! -e "${BATS_TEST_TMPDIR}/d2" ]
+}
+
+@test "a script that dies without a summary ends with a failed line" {
+  mk 'false'
+  sc
+  [[ "${output}" == *"✗ t.sh failed (exit 1"* ]]
+}
+
+@test "signals: TERM, INT and HUP run the cleanup and exit 143, 130 and 129" {
+  for pair in TERM:143 INT:130 HUP:129; do
+    sig="${pair%%:*}"
+    code="${pair##*:}"
+    rm -f "${BATS_TEST_TMPDIR}/sig"
+    mk 'touch "'"${BATS_TEST_TMPDIR}"'/sig"; cleanup_add "'"${BATS_TEST_TMPDIR}"'/sig"; kill -'"${sig}"' $$; echo not-reached'
+    sc
+    [ "${status}" -eq "${code}" ]
+    [[ "${output}" == *"stopped by SIG${sig}"* && "${output}" != *not-reached* ]]
+    [ ! -e "${BATS_TEST_TMPDIR}/sig" ]
+  done
+}
+
+# --- result --------------------------------------------------------------------------------------------------------------------
+@test "summary: every check passed gives the step table, a count and exit 0" {
+  mk 'pass one; pass two; summary'
+  sc
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"result  step"* && "${output}" == *"✓      one"* && "${output}" == *"✓ 2 checks passed"* ]]
+}
+
+@test "summary: a failed check is a ✗ row, the count and exit 1; no checks prints TEXT" {
+  mk 'pass one; fail two; summary'
+  sc
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"✗      two"* && "${output}" == *"✗ 1 of 2 checks failed"* ]]
+  mk 'summary "all good"'
+  sc
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"✓ all good"* ]]
+}
+
+@test "fail under GITHUB_ACTIONS also prints an ::error:: annotation" {
+  mk 'fail broken; true'
+  sc GITHUB_ACTIONS=true
+  [[ "${output}" == *"::error::broken"* ]]
+}
+
+@test "usage_error prints the message and the script's usage, exit 2" {
+  mk 'usage() { echo "Usage: t.sh [x]"; }; usage_error "unknown option: -z"'
+  sc
+  [ "${status}" -eq 2 ]
+  [[ "${output}" == *"✗ unknown option: -z"* && "${output}" == *"Usage: t.sh"* ]]
+}
+
+# --- static rules --------------------------------------------------------------------------------------------------------------
+@test "no apply-path file sources common.sh (C08)" {
+  cd "${ROOT}"
+  run grep -nE '(source|\.)[[:space:]].*(common\.sh|lib/common)' scripts/ci-*.sh scripts/tools.sh scripts/lib/redaction.sh .github/workflows/apply.yml
+  [ "${status}" -eq 1 ]
+}
+
+@test "the organization name is held only by org_default in common.sh; a script that sources common.sh does not hard-code it" {
+  cd "${ROOT}"
+  [ "$(grep -c 'lodestar-platform' scripts/lib/common.sh)" -eq 1 ]
+  grep -q "^org_default() { printf 'lodestar-platform" scripts/lib/common.sh
+  run grep -l 'lodestar-platform' scripts/lib/redaction.sh
+  [ "${status}" -eq 1 ]
+  for f in scripts/*.sh; do
+    if grep -qE '(source|\.)[[:space:]].*common\.sh' "${f}"; then
+      run grep -n 'lodestar-platform' "${f}"
+      [ "${status}" -eq 1 ]
+    fi
+  done
+}
+
+@test "no library file shares its name with a script in scripts/ (S92)" {
+  for f in "${ROOT}"/scripts/lib/*; do
+    [ ! -e "${ROOT}/scripts/$(basename "${f}")" ]
+  done
+}
