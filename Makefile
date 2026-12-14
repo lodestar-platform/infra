@@ -86,7 +86,7 @@ endif
 	@bats tests/
 
 scripts-lint:
-	@shellcheck scripts/*.sh
+	@shellcheck scripts/*.sh scripts/lib/*.sh
 
 secrets-check:
 	@gitleaks git --redact --no-banner .

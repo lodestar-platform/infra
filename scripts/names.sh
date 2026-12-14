@@ -101,7 +101,7 @@ SH_FILES=() TF_FILES=() WF_FILES=() LIB_FILES=()
 for f in "${FILES[@]}"; do
   [[ -f "${f}" ]] || continue
   case "${f}" in
-    scripts/lib-*.sh) LIB_FILES+=("${f}") ;;
+    scripts/lib/*.sh | scripts/lib-*.sh) LIB_FILES+=("${f}") ;;
     scripts/*.sh) SH_FILES+=("${f}") ;;
     modules/*.tf | envs/*.tf | bootstrap/*.tf | github/*.tf) TF_FILES+=("${f}") ;;
     .github/workflows/*.yml | .github/workflows/*.yaml) WF_FILES+=("${f}") ;;
@@ -388,7 +388,7 @@ check_shell() {
   declare -A count=() seen_var=()
   for f in "${SH_FILES[@]}" "${LIB_FILES[@]}"; do
     lib=""
-    if [[ "${f}" == scripts/lib-*.sh ]]; then
+    if [[ "${f}" == scripts/lib/*.sh || "${f}" == scripts/lib-*.sh ]]; then
       lib="${f##*/}"
       lib="${lib%.sh}"
       lib="${lib#lib-}"
