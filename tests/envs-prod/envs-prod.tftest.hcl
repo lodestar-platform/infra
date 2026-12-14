@@ -282,3 +282,24 @@ run "short_deployer_id_rejected" {
   expect_failures = [var.services]
 }
 
+run "github_variables_carries_every_old_output" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(output.github_variables)) == toset(["GCP_PROJECT_ID", "GKE_CLUSTER", "GKE_LOCATION", "GCP_WIF_PROVIDER", "GCP_DEPLOYER_SA", "DRIFT_WIF_PROVIDER", "DRIFT_SA", "CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID"])
+    error_message = "github_variables has the keys of the old outputs"
+  }
+  assert {
+    condition = alltrue([
+      output.github_variables.GCP_PROJECT_ID == output.GCP_PROJECT_ID,
+      output.github_variables.GKE_CLUSTER == output.GKE_CLUSTER,
+      output.github_variables.GKE_LOCATION == output.GKE_LOCATION,
+      output.github_variables.GCP_WIF_PROVIDER == output.GCP_WIF_PROVIDER,
+      output.github_variables.GCP_DEPLOYER_SA == output.GCP_DEPLOYER_SA,
+      output.github_variables.DRIFT_WIF_PROVIDER == output.DRIFT_WIF_PROVIDER,
+      output.github_variables.DRIFT_SA == output.DRIFT_SA,
+      output.github_variables.CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID == output.CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID
+    ])
+    error_message = "each key holds its old output's value"
+  }
+}

@@ -166,3 +166,69 @@ run "github_app_secrets_readable_only_by_the_planner" {
     error_message = "one secret-level secretAccessor member per secret, the planner only"
   }
 }
+
+# Deprecated until 2027-01-15: the old names still work, and the new ones win.
+run "deprecated_enable_applier_still_works" {
+  command = plan
+
+  variables {
+    enable_applier = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 1
+    error_message = "enable_applier alone creates the applier"
+  }
+}
+
+run "applier_enabled_wins_over_enable_applier" {
+  command = plan
+
+  variables {
+    applier_enabled = false
+    enable_applier  = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 0
+    error_message = "applier_enabled = false beats enable_applier = true"
+  }
+}
+
+run "deprecated_ci_github_owner_id_still_works" {
+  command = plan
+
+  variables {
+    github_owner_id    = null
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='555555555' && ")
+    error_message = "ci_github_owner_id alone is the owner id"
+  }
+}
+
+run "github_owner_id_wins_over_ci_github_owner_id" {
+  command = plan
+
+  variables {
+    github_owner_id    = "444444444"
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='444444444' && ")
+    error_message = "github_owner_id beats the deprecated name"
+  }
+}
+
+run "an_owner_id_is_required" {
+  command = plan
+
+  variables {
+    github_owner_id = null
+  }
+
+  expect_failures = [var.github_owner_id]
+}

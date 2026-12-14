@@ -105,3 +105,65 @@ PM="modules/gcp-ci-planner/main.tf"
   grep -qF 'applier_enabled = coalesce(var.applier_enabled, var.enable_applier, false)' "$B/ci.tf"
   grep -A3 'variable "planner_admits_apply"' "$B/variables.tf" | grep -qF 'default     = false'
 }
+
+# N6.2: every moved block of every root and module. A `from` is gone from the configuration, a `to` is declared in it.
+# Prints "<dir> <from> <to>" for each block of each .tf file under bootstrap, envs, github and modules.
+moved_blocks() {
+  local f
+  while IFS= read -r f; do
+    awk -v d="$(dirname "$f")" '
+      /^moved \{/ { inb = 1; from = ""; to = "" }
+      inb && /^  from[[:space:]]*=/ { from = $3 }
+      inb && /^  to[[:space:]]*=/ { to = $3 }
+      inb && /^\}/ { print d, from, to; inb = 0 }' "$f"
+  done < <(git -C "$ROOT" ls-files 'bootstrap/*.tf' 'envs/*.tf' 'github/*.tf' 'modules/*.tf' | sed "s|^|$ROOT/|")
+}
+
+# resolve <dir> <address>: prints "<module dir> <type.name>" for a (module-qualified) address, with index keys and data. removed.
+resolve() {
+  local dir="$1" addr="${2%%\[*}" name src
+  while [[ "$addr" == module.* ]]; do
+    name="${addr#module.}"
+    name="${name%%.*}"
+    addr="${addr#module.*.}"
+    src="$(awk -v n="$name" '$0 ~ "^module \"" n "\" \\{" { inb = 1 } inb && /^  source[[:space:]]*=/ { gsub(/"/, "", $3); print $3; exit }' "$dir"/*.tf)"
+    [ -n "$src" ] || return 1
+    dir="$(cd "$dir/$src" && pwd)"
+  done
+  printf '%s %s\n' "$dir" "$addr"
+}
+
+# declared <dir> <address>: true when the address names a resource or data source of the configuration.
+declared() {
+  local dir addr kind=resource
+  read -r dir addr < <(resolve "$1" "$2") || return 1
+  if [[ "$addr" == data.* ]]; then kind=data; addr="${addr#data.}"; fi
+  grep -qE "^${kind} \"${addr%%.*}\" \"${addr#*.}\" \{" "$dir"/*.tf
+}
+
+# chained <dir> <address>: true when a moved block of the address's module has it as its from (a move that continues).
+chained() {
+  local dir addr
+  read -r dir addr < <(resolve "$1" "$2") || return 1
+  moved_blocks | awk -v d="$dir" -v a="$addr" '$1 == d && $2 == a { found = 1 } END { exit !found }'
+}
+
+@test "every moved block: its to address is declared (or moves on), its from address is not" {
+  n=0
+  while read -r dir from to; do
+    [ -n "$to" ] || { echo "no to in a block of $dir"; false; }
+    declared "$dir" "$to" || chained "$dir" "$to" || { echo "$dir: to $to is neither declared nor moved on"; false; }
+    if declared "$dir" "$from"; then echo "$dir: from $from still exists"; false; fi
+    n=$((n + 1))
+  done < <(moved_blocks)
+  [ "$n" -ge 40 ]
+}
+
+@test "every move to this is of a type that is the only one of its kind in its directory" {
+  while read -r dir from to; do
+    [[ "$to" == *.this && "$to" != module.* ]] || continue
+    type="${to%.this}"
+    type="${type##*.}"
+    [ "$(cat "$dir"/*.tf | grep -cE "^(resource|data) \"${type}\" ")" -eq 1 ] || { echo "$dir: several $type"; false; }
+  done < <(moved_blocks)
+}
