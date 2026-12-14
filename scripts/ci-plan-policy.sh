@@ -69,7 +69,11 @@ here="$(dirname "${BASH_SOURCE[0]}")"
 mask_json
 
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
-  case "${!v:-false}" in true | false) ;; *) echo "::error::${v} must be true or false"; exit 1 ;; esac
+  case "${!v:-false}" in true | false) ;; *)
+    echo "::error::${v} must be true or false"
+    exit 1
+    ;;
+  esac
 done
 
 hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${SAFE_ADDR_JQ}"'
@@ -121,7 +125,10 @@ hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${SAFE_ADDR_JQ
        else empty end)
     ] | unique[]
   | "\(.[0])\t- \(.[0]): \($addr | safe_addr) (\($a)\(if .[1] then ", " + .[1] else "" end))"
-' "${json}" 2>/dev/null)" || { echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"; exit 1; }
+' "${json}" 2>/dev/null)" || {
+  echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"
+  exit 1
+}
 
 block=0
 while IFS=$'\t' read -r guard _; do
@@ -139,7 +146,11 @@ done <<<"${hits}"
   for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
     if [[ "${!v:-false}" == true ]]; then echo "- \`${v,,}\` used"; fi
   done
-  if [[ -n "${hits}" ]]; then printf '%s\n' '```text'; cut -f2- <<<"${hits}"; printf '%s\n' '```'; fi
+  if [[ -n "${hits}" ]]; then
+    printf '%s\n' '```text'
+    cut -f2- <<<"${hits}"
+    printf '%s\n' '```'
+  fi
 } | redact >>"${summary}"
 
 n=0

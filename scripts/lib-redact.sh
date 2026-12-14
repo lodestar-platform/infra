@@ -59,7 +59,10 @@ mask_json() {
       [.. | scalars | select(type == "string" or type == "number") | tostring | split("\n")[] | select(length > 0)] as $l
       | ($l + [$l[] | select(test("^[^/]+/[^/]+$")) | split("/")[]]) as $m
       | ($m + [$m[] | select(contains(".")) | (gsub("\\."; "\\."), gsub("\\."; "\\\\."))]) | unique | .[]' 2>/dev/null)" ||
-      { echo "::error::${name} is not valid JSON"; exit 1; }
+      {
+        echo "::error::${name} is not valid JSON"
+        exit 1
+      }
     while IFS= read -r leaf; do
       [[ -n "${leaf}" ]] || continue
       echo "::add-mask::${leaf}"
