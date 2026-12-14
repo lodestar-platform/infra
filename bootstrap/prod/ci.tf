@@ -3,7 +3,8 @@
 # state backend. Production is not built yet: these are plain creates, nothing is imported.
 
 locals {
-  github_owner_id = coalesce(var.github_owner_id, var.ci_github_owner_id)
+  # The validation on github_owner_id guarantees one of the two is set; a conditional, not coalesce, so tflint (no tfvars) can evaluate it.
+  github_owner_id = var.github_owner_id != null ? var.github_owner_id : var.ci_github_owner_id
   applier_enabled = coalesce(var.applier_enabled, var.enable_applier, false)
 
   # The applier's role data, with every placeholder (docs/operations/ci-applier-roles.md) substituted.

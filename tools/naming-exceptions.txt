@@ -19,3 +19,5 @@ N4.5 Makefile:shellcheck  # class A, until 2027-01-15: a deprecated alias; the h
 N4.5 Makefile:secrets  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
 N4.5 Makefile:actions  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
 N4.5 Makefile:tools-dry-run  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N6.3 bootstrap/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
+N6.3 bootstrap/prod/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
