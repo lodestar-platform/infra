@@ -76,6 +76,9 @@ nothing. The answer is read from the terminal only: a pipe (`yes apply | make gi
 terminal the script prints `Not applied: no terminal.` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
 
+If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
+admins: see [troubleshooting](troubleshooting.md#14-troubleshooting-index).
+
 Two scripts are part of that flow, and you can run each by hand with your own `gh auth login` (they only read):
 
 | Script | What it does | Run by hand |

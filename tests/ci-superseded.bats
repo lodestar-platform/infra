@@ -67,6 +67,24 @@ commit() { for f in "$@"; do mkdir -p "$(dirname "$f")"; echo "$RANDOM" >> "$f";
   [ ! -s "$GITHUB_OUTPUT" ]
 }
 
+@test "a sha that does not exist here fails closed, saying the commit is missing" {
+  run "$SCRIPT" apps 0123456789abcdef0123456789abcdef01234567 main
+  [ "$status" -eq 1 ]
+  grep -q "commit 0123456789abcdef0123456789abcdef01234567 is not in this checkout" <<<"$output"
+  grep -q 'fetch-depth: 0' <<<"$output"
+  run ! grep -q 'not on main' <<<"$output"
+  [ ! -s "$GITHUB_OUTPUT" ]
+}
+
+@test "a ref that does not exist here fails closed, saying the ref is missing" {
+  run "$SCRIPT" apps "$BASE" origin/main
+  [ "$status" -eq 1 ]
+  grep -q "ref origin/main is not in this checkout" <<<"$output"
+  grep -q 'fetch-depth: 0' <<<"$output"
+  run ! grep -q 'not on main' <<<"$output"
+  [ ! -s "$GITHUB_OUTPUT" ]
+}
+
 @test "usage errors exit 2" {
   run "$SCRIPT" staging "$BASE" main
   [ "$status" -eq 2 ]
