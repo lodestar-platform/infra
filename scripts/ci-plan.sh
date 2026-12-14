@@ -7,7 +7,9 @@
 # Reads the OpenTofu variables from the TF_VAR_* environment (the workflow maps repository secrets to
 # them, so GitHub masks every value). Runs init and `plan -lock=false -detailed-exitcode -out`, with all
 # tofu output going to a runner-local log. The summary is built from `tofu show -json` with jq and holds
-# only the counts (imports included) and, per changed or imported resource, its address and actions: never an attribute value.
+# only the counts (imports, moves and output changes included) and, per changed or imported resource, per move
+# ("<from> → <to>: move") and per changed output ("output <name>: <action>"), its address or name and actions: never an
+# attribute or output value.
 # On a failure it prints only the clause of each log line that starts with "Error: " (at most 20; redaction::error_clauses in
 # scripts/lib/redaction.sh), after replacing every TF_VAR_* value (except region and zone) and every REDACT_* value
 # with *** by literal match. GitHub masks
@@ -92,6 +94,7 @@ jq_defs="${REDACTION_SAFE_ADDR_JQ}"'
       | (([($b | keys[]), ($f | keys[])] | unique | map(select($b[.] != $f[.])))
           + [$u | to_entries[] | select(.value == true) | .key] | unique) == ["bypass_actors"])
     and ((.change.before.bypass_actors // []) | length == 0);
+  def moved: (.previous_address // null) as $p | $p != null and $p != .address;
   def lbl: if hidden then "bypass actors not visible to the read-only App" else
     (.change.actions | join(", ")) as $a
     | if imp then (if $a == "no-op" then "import" else "import+\($a)" end) else $a end end;
@@ -99,20 +102,28 @@ jq_defs="${REDACTION_SAFE_ADDR_JQ}"'
 # shellcheck disable=SC2016
 jq_summary='
   [(.resource_changes // [])[] | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] as $c
+  | [(.resource_changes // [])[] | select(moved and (hidden | not))] as $m
+  | [(.output_changes // {}) | to_entries[] | select(.value.actions != ["no-op"])] as $o
   | def n(f): [$c[] | select(f)] | length;
   n(hidden) as $h
-  | "Plan: \(n(imp)) to import, \(n(.change.actions == ["create"])) to add, \(n(.change.actions == ["update"] and (hidden | not))) to change, \(n(.change.actions == ["delete"])) to destroy, \(n(.change.actions == ["delete", "create"] or .change.actions == ["create", "delete"])) to replace."
+  | "Plan: \(n(imp)) to import, \(n(.change.actions == ["create"])) to add, \(n(.change.actions == ["update"] and (hidden | not))) to change, \(n(.change.actions == ["delete"])) to destroy, \(n(.change.actions == ["delete", "create"] or .change.actions == ["create", "delete"])) to replace"
+    + (if ($m | length) > 0 then ", \($m | length) to move" else "" end)
+    + (if ($o | length) > 0 then ", \($o | length) output changes" else "" end) + "."
     + (if $h > 0 then " (\($h) ruleset bypass list(s) not visible to the read-only App)" else "" end),
   "",
-  (if ($c | length) == 0 then "No changes."
-   else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"), "```" end)
+  (if ($c | length) + ($m | length) + ($o | length) == 0 then "No changes."
+   else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"),
+     ($m[] | "- \(.previous_address | safe_addr) → \(.address | safe_addr): move"),
+     ($o[] | "- output \(.key | safe_addr): \(.value.actions | join(", "))"), "```" end)
 '
 jq -r "${jq_defs}${jq_summary}" "${json}" | redaction::redact >"${summary}"
 
-# The effective exit code: 2 (changes) only when something other than a hidden bypass list changed.
+# The effective exit code: 2 (changes) only when something other than a hidden bypass list changed: a resource change,
+# an import, a move (previous_address differs from address) or an output change (output_changes, values never read).
 if [[ "${code}" -eq 2 ]]; then
   jq -e "${jq_defs}"'
-    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "${json}" >/dev/null && code=0
+    [(.resource_changes // [])[] | select(hidden | not) | select(moved or imp or (.change.actions | . != ["no-op"] and . != ["read"]))] as $r
+    | [(.output_changes // {})[] | select(.actions != ["no-op"])] as $o | ($r | length) + ($o | length) == 0' "${json}" >/dev/null && code=0
 fi
 
 echo "exitcode=${code}" >>"${GITHUB_OUTPUT:-/dev/null}"
