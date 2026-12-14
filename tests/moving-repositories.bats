@@ -99,7 +99,7 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
   grep -qF 'The transition is removed only when every repository' "$DOC"
   grep -qF 'The transition was removed after the December 2026 move' "$DOC"
   grep -qF 'parent of the commit that' "$DOC"
-  ! grep -qF 'gh secret set TF_GITHUB_OWNER_ID' <(sed -n "1,$((b - 1))p" "$DOC")
+  run ! grep -qF 'gh secret set TF_GITHUB_OWNER_ID' <(sed -n "1,$((b - 1))p" "$DOC")
 }
 
 @test "the rename test comes before the transfer, the merge gate and the stale-plan cleanup are in the runbook" {

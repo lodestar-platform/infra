@@ -83,12 +83,13 @@ put() { printf '%s\n' "$2" > "$A/$1"; }
 
 run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o; }
 
-@test "all good: exit 0, only OK lines, no run of six digits" {
+@test "all good: exit 0, only OK, SKIP and INFO lines, no run of six digits" {
   run_check
   [ "$status" -eq 0 ]
-  ! grep -qv -e '^OK ' -e '^SKIP ' <<<"$output"
-  grep -q '^OK ' <<<"$output"
-  ! grep -qE '[0-9]{6,}' <<<"$output"
+  local out="$output"
+  run ! grep -qv -e '^OK ' -e '^SKIP ' -e '^INFO ' <<<"$out"
+  grep -q '^OK ' <<<"$out"
+  run ! grep -qE '[0-9]{6,}' <<<"$out"
 }
 
 @test "2FA off fails and names the setting" {
@@ -110,7 +111,7 @@ run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o
   run_check
   [ "$status" -eq 1 ]
   grep -q '^FAIL .*release-tags' <<<"$output"
-  ! grep -qE '[0-9]{6,}' <<<"$output"
+  run ! grep -qE '[0-9]{6,}' <<<"$output"
 }
 
 @test "production without a required reviewer fails" {
@@ -206,14 +207,14 @@ run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o
   GH_TOKEN=ghp_x CURL_MODE=ok run_check
   [ "$status" -eq 0 ]
   grep -qx 'OK public-images' <<<"$output"
-  ! grep -q 'sekret-anon-token' <<<"$output"
-  ! grep -qiE 'authorization|credential in env' "$CURL_LOG"
+  run ! grep -q 'sekret-anon-token' <<<"$output"
+  run ! grep -qiE 'authorization|credential in env' "$CURL_LOG"
   grep -q 'scope=repository:lodestar-platform/fullstack_template/backend:pull' "$CURL_LOG"
   for m in http notoken; do
     CURL_MODE=$m run_check
     [ "$status" -eq 1 ]
     grep -q '^FAIL public-images: lodestar-platform/fullstack_template/backend is not pullable anonymously (make the package public)' <<<"$output"
-    ! grep -q 'sekret-anon-token' <<<"$output"
+    run ! grep -q 'sekret-anon-token' <<<"$output"
   done
 }
 
@@ -292,10 +293,10 @@ repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
   : > "$A/orgs_o_repos.ratelimit"
   run_check
   [ "$status" -eq 1 ]
-  local c
+  local c out="$output"
   for c in "${repo_list_checks[@]}"; do
-    grep -qxF "FAIL $c: cannot read the repository list" <<<"$output"
-    ! grep -qxF "OK $c" <<<"$output"
+    grep -qxF "FAIL $c: cannot read the repository list" <<<"$out"
+    run ! grep -qxF "OK $c" <<<"$out"
   done
 }
 
@@ -312,5 +313,5 @@ repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
 @test "repository list readable: the healthy stream has no list FAIL" {
   run_check
   [ "$status" -eq 0 ]
-  ! grep -q 'cannot read the repository list' <<<"$output"
+  run ! grep -q 'cannot read the repository list' <<<"$output"
 }

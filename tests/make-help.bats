@@ -31,7 +31,7 @@ setup() { cd "$BATS_TEST_DIRNAME/.." || return 1; }
 @test "make help lists only the new target names, not the old aliases" {
   rows="$(make --no-print-directory help 2>/dev/null | awk 'NF {print $1}')"
   for old in validate tflint checkov shellcheck secrets actions tools-dry-run; do
-    ! grep -qx "$old" <<<"$rows"
+    run ! grep -qx "$old" <<<"$rows"
   done
   for new in tofu-validate tofu-lint policy-check scripts-lint secrets-check actions-check; do grep -qx "$new" <<<"$rows"; done
 }
