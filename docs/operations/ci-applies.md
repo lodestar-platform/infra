@@ -689,7 +689,7 @@ destroy, a replace) is a stop: do not apply, and paste the plan.
 | --- | --- | --- |
 | `envs/apps` and `envs/prod` | CI, after your approval of the `apply.yml` run | `has moved to` lines, and `Changes to Outputs` for `github_variables` and the changed output descriptions |
 | `bootstrap` and `bootstrap/prod` | you, locally | `has moved to` lines only |
-| `github` | you, with `make github-apply` | two `has moved to` lines (the organization's Actions permissions), and nothing else |
+| `github` | you, with `make github-apply` | eight moves: the organization's two Actions permissions, and the Actions variable of each of the six repositories (`github_actions_variable.settings_as_code` → `.this`); nothing to add, change or destroy |
 
 ✏️ Local saved plans. Nothing is applied until the `tofu apply` line.
 
@@ -715,7 +715,7 @@ Expected: `No changes.` Repeat both blocks for `bootstrap/prod` (replace `bootst
 `github_owner_id` and `applier_enabled` before then.
 
 For `github`, run `make github-apply` as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code):
-the plan shows the two moves; type `apply`.
+the summary ends its count line with `, 8 to move` and lists the eight `move <from> -> <to>` lines of the table above, and nothing to add, change or destroy; type `apply`. Until then the weekly drift run reports these moves as "Drift detected in github"; the next clean run after the apply closes the issue.
 
 For `envs/apps` and `envs/prod`, the apply comes with the next push to `main` after the fix that makes a plan of moves
 and outputs a plan with changes (before it, the runs skipped both applies: see the troubleshooting index). Open that
