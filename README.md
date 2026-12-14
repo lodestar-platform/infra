@@ -44,6 +44,7 @@ see [`docs/import-runbook.md`](docs/import-runbook.md).
 | `make lint` | tflint per root, then checkov |
 | `make test` | `tofu test` per root with a `tests/` directory, then `bats tests/` |
 | `make actions` | actionlint and zizmor (offline) over `.github/` |
+| `make names-check` | Report the names that break [NAMING.md](NAMING.md) (report-only for now) |
 | `make check` | Run all the gates: all of the above, plus shellcheck and gitleaks over the git history |
 
 With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succeeds.
