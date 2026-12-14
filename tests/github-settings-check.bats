@@ -1,15 +1,16 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/github-settings-check.sh against a stub gh on PATH: canned JSON per endpoint, nothing reaches GitHub.
 # The stub answers `gh api <path>` from $D/api/<path with / ? = replaced by _>; a file named <that>.403 answers 403.
 
 bats_require_minimum_version 1.5.0
 
 setup() {
-  ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  D="$BATS_TEST_TMPDIR"
-  A="$D/api"
-  mkdir -p "$A" "$D/bin"
-  cat > "$D/bin/gh" <<'STUB'
+  ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
+  D="${BATS_TEST_TMPDIR}"
+  A="${D}/api"
+  mkdir -p "${A}" "${D}/bin"
+  cat > "${D}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 [[ "$1" == api ]] || exit 2
 shift
@@ -26,9 +27,9 @@ if [[ -e "$A/$key" ]]; then cat "$A/$key"; exit 0; fi
 echo "gh: HTTP 404 $path" >&2
 exit 1
 STUB
-  chmod +x "$D/bin/gh"
+  chmod +x "${D}/bin/gh"
   # curl stub: logs its arguments and environment's auth, answers from $CURL_MODE (ok, http, notoken)
-  cat > "$D/bin/curl" <<'STUB'
+  cat > "${D}/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$CURL_LOG"
 [[ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] || echo "credential in env" >> "$CURL_LOG"
@@ -38,12 +39,12 @@ case "${CURL_MODE:-ok}" in
   notoken) echo '{"errors":[]}' ;;
 esac
 STUB
-  chmod +x "$D/bin/curl"
-  export CURL_LOG="$D/curl.log"
+  chmod +x "${D}/bin/curl"
+  export CURL_LOG="${D}/curl.log"
   export A
   # One repository in the merge settings; the stub answers graphql the same for every repository.
-  printf '%s\n' '{"infra":{"allow_auto_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"allow_squash_merge":true,"allow_update_branch":true,"delete_branch_on_merge":true,"merge_commit_title":"MERGE_MESSAGE","merge_commit_message":"PR_TITLE","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}}' > "$D/merge-settings.json"
-  export MERGE_SETTINGS="$D/merge-settings.json"
+  printf '%s\n' '{"infra":{"allow_auto_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"allow_squash_merge":true,"allow_update_branch":true,"delete_branch_on_merge":true,"merge_commit_title":"MERGE_MESSAGE","merge_commit_message":"PR_TITLE","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}}' > "${D}/merge-settings.json"
+  export MERGE_SETTINGS="${D}/merge-settings.json"
   put graphql '{"data":{"repository":{"autoMergeAllowed":true,"mergeCommitAllowed":false,"rebaseMergeAllowed":false,"squashMergeAllowed":true,"allowUpdateBranch":true,"deleteBranchOnMerge":true,"mergeCommitTitle":"MERGE_MESSAGE","mergeCommitMessage":"PR_TITLE","squashMergeCommitTitle":"PR_TITLE","squashMergeCommitMessage":"PR_BODY"}}}'
 
   put orgs_o '{"two_factor_requirement_enabled":true,"default_repository_permission":"none","members_can_change_repo_visibility":false,"members_can_delete_repositories":false}'
@@ -65,7 +66,7 @@ STUB
   local checks='{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"CI OK"},{"context":"PR title (Conventional Commits)"}]}}'
   for r in infra fullstack_template o.github.io; do
     put "repos_o_${r}_rulesets" '[{"id":1,"name":"main"}]'
-    put "repos_o_${r}_rulesets_1" "{\"name\":\"main\",\"bypass_actors\":[],\"rules\":[$checks]}"
+    put "repos_o_${r}_rulesets_1" "{\"name\":\"main\",\"bypass_actors\":[],\"rules\":[${checks}]}"
   done
   put repos_o_fullstack_template_rulesets '[{"id":1,"name":"main"},{"id":2,"name":"release-tags"}]'
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":424242,"actor_type":"Integration"}],"rules":[]}'
@@ -79,238 +80,239 @@ STUB
   done
 }
 
-put() { printf '%s\n' "$2" > "$A/$1"; }
+put() { printf '%s\n' "$2" > "${A}/$1"; }
 
-run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o; }
+run_check() { PATH="${D}/bin:${PATH}" run "${ROOT}/scripts/github-settings-check.sh" o; }
 
-@test "all good: exit 0, only OK lines, no run of six digits" {
+@test "all good: exit 0, only OK, SKIP and INFO lines, no run of six digits" {
   run_check
-  [ "$status" -eq 0 ]
-  ! grep -qv -e '^OK ' -e '^SKIP ' <<<"$output"
-  grep -q '^OK ' <<<"$output"
-  ! grep -qE '[0-9]{6,}' <<<"$output"
+  [ "${status}" -eq 0 ]
+  local out="${output}"
+  run ! grep -qv -e '^OK ' -e '^SKIP ' -e '^INFO ' <<<"${out}"
+  grep -q '^OK ' <<<"${out}"
+  run ! grep -qE '[0-9]{6,}' <<<"${out}"
 }
 
 @test "2FA off fails and names the setting" {
   put orgs_o '{"two_factor_requirement_enabled":false,"default_repository_permission":"none","members_can_change_repo_visibility":false,"members_can_delete_repositories":false}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*two_factor_requirement_enabled' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*two_factor_requirement_enabled' <<<"${output}"
 }
 
 @test "a required context no workflow reports fails with repository and context" {
   put repos_o_infra_rulesets_1 '{"name":"main","bypass_actors":[],"rules":[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"Ghost job"}]}}]}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*infra.*Ghost job' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*infra.*Ghost job' <<<"${output}"
 }
 
 @test "release-tags bypass that is not the release App fails, without printing IDs" {
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":555555,"actor_type":"Integration"}],"rules":[]}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*release-tags' <<<"$output"
-  ! grep -qE '[0-9]{6,}' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*release-tags' <<<"${output}"
+  run ! grep -qE '[0-9]{6,}' <<<"${output}"
 }
 
 @test "production without a required reviewer fails" {
   put repos_o_fullstack_template_environments '{"environments":[{"name":"production","protection_rules":[{"type":"wait_timer"}]}]}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*production' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*production' <<<"${output}"
 }
 
 @test "a missing variable name fails and names it" {
   put repos_o_fullstack_template_environments_qa_variables '{"variables":[{"name":"EDGE_MODE"}]}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*qa.*EDGE_API_HOST' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*qa.*EDGE_API_HOST' <<<"${output}"
 }
 
 @test "Pages in legacy mode fails" {
   put repos_o_o.github.io_pages '{"build_type":"legacy"}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*o.github.io' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*o.github.io' <<<"${output}"
 }
 
 @test "baseline not attached to a public repository fails" {
   put orgs_o_code-security_configurations_7_repositories '[{"status":"attached","repository":{"name":"infra"}},{"status":"attached","repository":{"name":"o.github.io"}}]'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL .*fullstack_template' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL .*fullstack_template' <<<"${output}"
 }
 
 @test "baseline with all six fields enabled is OK" {
   run_check
-  grep -q '^OK code-security' <<<"$output"
+  grep -q '^OK code-security' <<<"${output}"
 }
 
 @test "baseline field disabled fails and is named" {
   put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced","dependency_graph":"enabled","dependabot_alerts":"enabled","private_vulnerability_reporting":"enabled","secret_scanning":"enabled","secret_scanning_push_protection":"enabled","dependabot_security_updates":"disabled"}]'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL code-security: dependabot_security_updates is disabled in the lodestar baseline' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL code-security: dependabot_security_updates is disabled in the lodestar baseline' <<<"${output}"
 }
 
 @test "baseline field missing fails and is named" {
   put orgs_o_code-security_configurations '[{"id":7,"name":"lodestar baseline","enforcement":"enforced","dependency_graph":"enabled","dependabot_alerts":"enabled","private_vulnerability_reporting":"enabled","secret_scanning":"enabled","secret_scanning_push_protection":"enabled"}]'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL code-security: dependabot_security_updates is missing in the lodestar baseline' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL code-security: dependabot_security_updates is missing in the lodestar baseline' <<<"${output}"
 }
 
 @test "org Actions policy answering 403 is a SKIP, not a failure" {
-  : > "$A/orgs_o_actions_permissions.403"
+  : > "${A}/orgs_o_actions_permissions.403"
   run_check
-  [ "$status" -eq 0 ]
-  grep -q '^SKIP .*needs admin:org' <<<"$output"
+  [ "${status}" -eq 0 ]
+  grep -q '^SKIP .*needs admin:org' <<<"${output}"
 }
 
 @test "a 403 elsewhere is a failure" {
-  : > "$A/orgs_o.403"
+  : > "${A}/orgs_o.403"
   run_check
-  [ "$status" -eq 1 ]
+  [ "${status}" -eq 1 ]
 }
 
 @test "org workflow token permissions answering 403 is a SKIP" {
-  : > "$A/orgs_o_actions_permissions_workflow.403"
+  : > "${A}/orgs_o_actions_permissions_workflow.403"
   run_check
-  [ "$status" -eq 0 ]
-  grep -q '^SKIP org-workflow-token' <<<"$output"
+  [ "${status}" -eq 0 ]
+  grep -q '^SKIP org-workflow-token' <<<"${output}"
 }
 
 @test "merge settings that match the file are OK" {
   run_check
-  grep -q '^OK merge-settings' <<<"$output"
+  grep -q '^OK merge-settings' <<<"${output}"
 }
 
 @test "a merge setting that differs fails and names the repository and attribute" {
   put graphql '{"data":{"repository":{"autoMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":false,"squashMergeAllowed":true,"allowUpdateBranch":true,"deleteBranchOnMerge":true,"mergeCommitTitle":"MERGE_MESSAGE","mergeCommitMessage":"PR_TITLE","squashMergeCommitTitle":"PR_TITLE","squashMergeCommitMessage":"PR_BODY"}}}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL merge-settings: .*infra.*allow_merge_commit' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL merge-settings: .*infra.*allow_merge_commit' <<<"${output}"
 }
 
 @test "merge-settings-rest is informational: visible when the REST view has the field, hidden when null, and the exit code is unchanged" {
   put repos_o_infra '{"allow_squash_merge":false}'
-  PATH="$D/bin:$PATH" run bash -c "'$ROOT/scripts/github-settings-check.sh' o"
-  s1="$status"; grep -qx 'INFO merge-settings-rest: visible' <<<"$output"
+  PATH="${D}/bin:${PATH}" run bash -c "'${ROOT}/scripts/github-settings-check.sh' o"
+  s1="${status}"; grep -qx 'INFO merge-settings-rest: visible' <<<"${output}"
   put repos_o_infra '{"allow_squash_merge":null}'
-  PATH="$D/bin:$PATH" run bash -c "'$ROOT/scripts/github-settings-check.sh' o"
-  grep -qx 'INFO merge-settings-rest: hidden' <<<"$output"
-  [ "$status" -eq "$s1" ]
+  PATH="${D}/bin:${PATH}" run bash -c "'${ROOT}/scripts/github-settings-check.sh' o"
+  grep -qx 'INFO merge-settings-rest: hidden' <<<"${output}"
+  [ "${status}" -eq "${s1}" ]
 }
 
 @test "public-images: OK with a token, FAIL on an HTTP error or a response without a token, no credential and no token printed" {
   GH_TOKEN=ghp_x CURL_MODE=ok run_check
-  [ "$status" -eq 0 ]
-  grep -qx 'OK public-images' <<<"$output"
-  ! grep -q 'sekret-anon-token' <<<"$output"
-  ! grep -qiE 'authorization|credential in env' "$CURL_LOG"
-  grep -q 'scope=repository:lodestar-platform/fullstack_template/backend:pull' "$CURL_LOG"
+  [ "${status}" -eq 0 ]
+  grep -qx 'OK public-images' <<<"${output}"
+  run ! grep -q 'sekret-anon-token' <<<"${output}"
+  run ! grep -qiE 'authorization|credential in env' "${CURL_LOG}"
+  grep -q 'scope=repository:lodestar-platform/fullstack_template/backend:pull' "${CURL_LOG}"
   for m in http notoken; do
-    CURL_MODE=$m run_check
-    [ "$status" -eq 1 ]
-    grep -q '^FAIL public-images: lodestar-platform/fullstack_template/backend is not pullable anonymously (make the package public)' <<<"$output"
-    ! grep -q 'sekret-anon-token' <<<"$output"
+    CURL_MODE=${m} run_check
+    [ "${status}" -eq 1 ]
+    grep -q '^FAIL public-images: lodestar-platform/fullstack_template/backend is not pullable anonymously (make the package public)' <<<"${output}"
+    run ! grep -q 'sekret-anon-token' <<<"${output}"
   done
 }
 
 @test "public-images checks all four public template images by default" {
   CURL_MODE=ok run_check
   for i in backend frontend waf charts/your-service-name; do
-    grep -q "scope=repository:lodestar-platform/fullstack_template/${i}:pull" "$CURL_LOG"
+    grep -q "scope=repository:lodestar-platform/fullstack_template/${i}:pull" "${CURL_LOG}"
   done
-  [ "$(grep -c 'scope=repository' "$CURL_LOG")" -eq 4 ]
+  [ "$(grep -c 'scope=repository' "${CURL_LOG}")" -eq 4 ]
 }
 
 @test "release-tags-bypass: SKIP when the field is absent or null, and when it is empty under an App; the owner is verified" {
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","rules":[]}'
   run_check
-  [ "$status" -eq 0 ]
-  grep -q '^SKIP release-tags-bypass: bypass actors are returned only to callers with write access' <<<"$output"
+  [ "${status}" -eq 0 ]
+  grep -q '^SKIP release-tags-bypass: bypass actors are returned only to callers with write access' <<<"${output}"
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":null,"rules":[]}'
   run_check
-  grep -q '^SKIP release-tags-bypass' <<<"$output"
+  grep -q '^SKIP release-tags-bypass' <<<"${output}"
   # empty and no `gh api user` answer (an App installation): SKIP
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[],"rules":[]}'
   run_check
-  [ "$status" -eq 0 ]
-  grep -q '^SKIP release-tags-bypass' <<<"$output"
+  [ "${status}" -eq 0 ]
+  grep -q '^SKIP release-tags-bypass' <<<"${output}"
   # empty for a user (the owner): verified, and it fails
   put user '{"login":"owner"}'
   run_check
-  [ "$status" -eq 1 ]
-  grep -q '^FAIL release-tags-bypass' <<<"$output"
+  [ "${status}" -eq 1 ]
+  grep -q '^FAIL release-tags-bypass' <<<"${output}"
   # the owner with the right bypass: OK
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":424242,"actor_type":"Integration"}],"rules":[]}'
   run_check
-  grep -qx 'OK release-tags-bypass' <<<"$output"
+  grep -qx 'OK release-tags-bypass' <<<"${output}"
 }
 
 # Data-stream characterization: stdout is the product (drift.yml and plan.yml cat it into the step summary), so the
 # exact lines, their order and the exit code are pinned, and stderr is kept apart.
-run_split() { GH_TOKEN=SENTINEL-gh-token PATH="$D/bin:$PATH" run --separate-stderr "$ROOT/scripts/github-settings-check.sh" o; }
+run_split() { GH_TOKEN=SENTINEL-gh-token PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" o; }
 
 @test "stdout, healthy: exactly these lines in this order, exit 0, nothing on stderr" {
   run_split
-  [ "$status" -eq 0 ]
-  [ "$output" = "$(printf '%s\n' \
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf '%s\n' \
     'OK org-settings' 'OK org-workflow-token' 'OK org-actions-policy' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
     'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
     'INFO merge-settings-rest: hidden')" ]
-  [ -z "$stderr" ]
-  run ! grep -q SENTINEL <<<"$output$stderr"
+  [ -z "${stderr}" ]
+  run ! grep -q SENTINEL <<<"${output}${stderr}"
 }
 
 @test "stdout, failing: the FAIL line replaces the OK line in place, the rest is unchanged, exit 1" {
   put orgs_o '{"two_factor_requirement_enabled":false,"default_repository_permission":"none","members_can_change_repo_visibility":false,"members_can_delete_repositories":false}'
   run_split
-  [ "$status" -eq 1 ]
-  [ "$output" = "$(printf '%s\n' \
+  [ "${status}" -eq 1 ]
+  [ "${output}" = "$(printf '%s\n' \
     'FAIL org-settings: two_factor_requirement_enabled is off' \
     'OK org-workflow-token' 'OK org-actions-policy' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
     'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
     'INFO merge-settings-rest: hidden')" ]
-  run ! grep -q SENTINEL <<<"$output$stderr"
+  run ! grep -q SENTINEL <<<"${output}${stderr}"
 }
 
 @test "stdout, every line starts with OK, FAIL, SKIP or INFO, and a FAIL anywhere gives exit 1" {
   put repos_o_o.github.io_pages '{"build_type":"legacy"}'
   run_split
-  [ "$status" -eq 1 ]
-  out="$output"
-  grep -q '^FAIL ' <<<"$out"
-  run ! grep -vE '^(OK|FAIL|SKIP|INFO) ' <<<"$out"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  grep -q '^FAIL ' <<<"${out}"
+  run ! grep -vE '^(OK|FAIL|SKIP|INFO) ' <<<"${out}"
 }
 
 # I2a: a failed or empty repository list is a FAIL on the data stream, never an OK with nothing checked.
 repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
 
 @test "repository list rate-limited: each check that reads it fails closed, exit 1" {
-  : > "$A/orgs_o_repos.ratelimit"
+  : > "${A}/orgs_o_repos.ratelimit"
   run_check
-  [ "$status" -eq 1 ]
-  local c
+  [ "${status}" -eq 1 ]
+  local c out="${output}"
   for c in "${repo_list_checks[@]}"; do
-    grep -qxF "FAIL $c: cannot read the repository list" <<<"$output"
-    ! grep -qxF "OK $c" <<<"$output"
+    grep -qxF "FAIL ${c}: cannot read the repository list" <<<"${out}"
+    run ! grep -qxF "OK ${c}" <<<"${out}"
   done
 }
 
 @test "repository list empty: each check that reads it fails closed, exit 1" {
   put orgs_o_repos '[]'
   run_check
-  [ "$status" -eq 1 ]
+  [ "${status}" -eq 1 ]
   local c
   for c in "${repo_list_checks[@]}"; do
-    grep -qxF "FAIL $c: cannot read the repository list" <<<"$output"
+    grep -qxF "FAIL ${c}: cannot read the repository list" <<<"${output}"
   done
 }
 
 @test "repository list readable: the healthy stream has no list FAIL" {
   run_check
-  [ "$status" -eq 0 ]
-  ! grep -q 'cannot read the repository list' <<<"$output"
+  [ "${status}" -eq 0 ]
+  run ! grep -q 'cannot read the repository list' <<<"${output}"
 }

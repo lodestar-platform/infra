@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/names.sh, the names gate (NAMING.md section 17). Each test builds a throwaway git repository in BATS_TEST_TMPDIR, copies the
 # script and NAMING.md into it (so the toplevel is the scratch repository) and tracks only the files the test names: the gate reads git ls-files.
 # Per rule: one violating tree is reported with its rule id and one conforming tree is not; then the modes, the exceptions, the tree and the checksum.
@@ -6,63 +7,63 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  R="$BATS_TEST_TMPDIR/repo"
-  mkdir -p "$R/scripts" "$R/tools"
-  cp "$ROOT/scripts/names.sh" "$R/scripts/names.sh"
-  cp "$ROOT/NAMING.md" "$R/NAMING.md"
-  git -C "$R" init -q
-  git -C "$R" config user.name "names test"
-  git -C "$R" config user.email "names@example.invalid"
+  ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
+  R="${BATS_TEST_TMPDIR}/repo"
+  mkdir -p "${R}/scripts" "${R}/tools"
+  cp "${ROOT}/scripts/names.sh" "${R}/scripts/names.sh"
+  cp "${ROOT}/NAMING.md" "${R}/NAMING.md"
+  git -C "${R}" init -q
+  git -C "${R}" config user.name "names test"
+  git -C "${R}" config user.email "names@example.invalid"
   export NO_COLOR=1
 }
 
 # put FILE [TEXT]: write the file in the scratch repository and track it.
 put() {
-  mkdir -p "$(dirname "$R/$1")"
-  printf '%s\n' "${2:-x}" > "$R/$1"
-  git -C "$R" add -- "$1"
+  mkdir -p "$(dirname "${R}/$1")"
+  printf '%s\n' "${2:-x}" > "${R}/$1"
+  git -C "${R}" add -- "$1"
 }
-gate() { run --separate-stderr "$R/scripts/names.sh" check "$@"; }
-hit() { [[ $'\n'"$output" == *$'\n'"names: $1 $2: "* ]]; }
+gate() { run --separate-stderr "${R}/scripts/names.sh" check "$@"; }
+hit() { [[ $'\n'"${output}" == *$'\n'"names: $1 $2: "* ]]; }
 # violates RULE SUBJECT: blocking mode exits 1 and prints the line.
-violates() { gate; [ "$status" -eq 1 ]; hit "$1" "$2"; }
+violates() { gate; [ "${status}" -eq 1 ]; hit "$1" "$2"; }
 # conforms: blocking mode exits 0 with no violation.
-conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* ]]; }
+conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violations"* ]]; }
 
 # --- the modes ---------------------------------------------------------------------------------------------------------------------
 @test "--report exits 0 and blocking exits 1 on the same violation" {
   put scripts/probe-it.sh
   gate --report
-  [ "$status" -eq 0 ]
+  [ "${status}" -eq 0 ]
   hit N4.1 scripts/probe-it.sh
-  [[ "$output" == *"1 violations, 0 excepted (report only)"* ]]
+  [[ "${output}" == *"1 violations, 0 excepted (report only)"* ]]
   gate
-  [ "$status" -eq 1 ]
+  [ "${status}" -eq 1 ]
   hit N4.1 scripts/probe-it.sh
 }
 
 @test "-h prints the usage and exits 0; no verb or an unknown argument exits 2" {
-  run --separate-stderr "$R/scripts/names.sh" -h
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Usage: scripts/names.sh check"* ]]
-  run --separate-stderr "$R/scripts/names.sh"
-  [ "$status" -eq 2 ]
-  run --separate-stderr "$R/scripts/names.sh" check --nope
-  [ "$status" -eq 2 ]
+  run --separate-stderr "${R}/scripts/names.sh" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Usage: scripts/names.sh check"* ]]
+  run --separate-stderr "${R}/scripts/names.sh"
+  [ "${status}" -eq 2 ]
+  run --separate-stderr "${R}/scripts/names.sh" check --nope
+  [ "${status}" -eq 2 ]
 }
 
 # --- N4.1, N4.3, N4.5: make targets and script names -------------------------------------------------------------------------------
 @test "N4.1: a bare target that is not a whole-system verb is reported; an area-verb target is not" {
   put Makefile $'.PHONY: help names-check validate\nhelp:\n\t@printf \'%s\\n\' \\\n\t  names-check "x" \\\n\t  validate "x"\nnames-check:\n\t@true\nvalidate:\n\t@true'
   violates N4.1 Makefile:validate
-  [[ "$output" != *"Makefile:names-check"* ]]
+  [[ "${output}" != *"Makefile:names-check"* ]]
 }
 
 @test "N4.1: a script whose first segment is not an area word is reported; one that is, is not" {
   put scripts/probe-it.sh
   violates N4.1 scripts/probe-it.sh
-  git -C "$R" rm -q -f --cached scripts/probe-it.sh
+  git -C "${R}" rm -q -f --cached scripts/probe-it.sh
   put scripts/ci-probe.sh
   conforms
 }
@@ -169,7 +170,7 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
   gate
   hit N6.6 modules/gcp-probe/versions.tf
   hit N6.6 modules/gcp-probe/main.tf:variable.audit_enabled
-  git -C "$R" rm -q -f --cached modules/gcp-probe/versions.tf modules/gcp-probe/main.tf
+  git -C "${R}" rm -q -f --cached modules/gcp-probe/versions.tf modules/gcp-probe/main.tf
   put modules/gcp-probe/terraform.tf $'terraform {\n}'
   put modules/gcp-probe/variables.tf $'variable "audit_enabled" {\n}'
   conforms
@@ -181,7 +182,7 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
   gate
   hit N6.6 github/versions.tf
   hit N6.9 github/tests/main.tftest.hcl
-  git -C "$R" rm -q -f --cached github/versions.tf github/tests/main.tftest.hcl
+  git -C "${R}" rm -q -f --cached github/versions.tf github/tests/main.tftest.hcl
   put github/terraform.tf $'terraform {\n}'
   put github/tests/github.tftest.hcl
   conforms
@@ -190,7 +191,7 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
 @test "N6.9: a test file not named after its module or root is reported; the right name is not" {
   put modules/gcp-probe/tests/main.tftest.hcl
   violates N6.9 modules/gcp-probe/tests/main.tftest.hcl
-  git -C "$R" rm -q -f --cached modules/gcp-probe/tests/main.tftest.hcl
+  git -C "${R}" rm -q -f --cached modules/gcp-probe/tests/main.tftest.hcl
   put modules/gcp-probe/tests/gcp-probe.tftest.hcl
   conforms
 }
@@ -198,7 +199,7 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
 @test "N6.9: the envs tests are <suite directory>.tftest.hcl" {
   put tests/envs-apps/apps.tftest.hcl
   violates N6.9 tests/envs-apps/apps.tftest.hcl
-  git -C "$R" rm -q -f --cached tests/envs-apps/apps.tftest.hcl
+  git -C "${R}" rm -q -f --cached tests/envs-apps/apps.tftest.hcl
   put tests/envs-apps/envs-apps.tftest.hcl
   conforms
 }
@@ -216,16 +217,16 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
 # --- N17: the checksum -------------------------------------------------------------------------------------------------------------
 @test "N17: a hand-edited shared part is reported; the real file is not" {
   conforms
-  printf '\nan edit\n' >> "$R/NAMING.md"
-  sed -i 's/^## 0\. Case forms/## 0. Case forms (edited)/' "$R/NAMING.md"
+  printf '\nan edit\n' >> "${R}/NAMING.md"
+  sed -i 's/^## 0\. Case forms/## 0. Case forms (edited)/' "${R}/NAMING.md"
   violates N17 NAMING.md
 }
 
 @test "NAMING.md: the line-1 checksum matches the shared block" {
-  line1="$(head -n 1 "$ROOT/NAMING.md")"
-  [[ "$line1" =~ ^'<!-- lodestar-naming '[0-9]+\.[0-9]+\.[0-9]+' sha256='([0-9a-f]{64})' -->'$ ]]
-  got="$(awk '$0 == "<!-- naming:shared:end -->" { on = 0 } on { print } $0 == "<!-- naming:shared:start -->" { on = 1 }' "$ROOT/NAMING.md" | sha256sum | cut -d' ' -f1)"
-  [ "${BASH_REMATCH[1]}" = "$got" ]
+  line1="$(head -n 1 "${ROOT}/NAMING.md")"
+  [[ "${line1}" =~ ^'<!-- lodestar-naming '[0-9]+\.[0-9]+\.[0-9]+' sha256='([0-9a-f]{64})' -->'$ ]]
+  got="$(awk '$0 == "<!-- naming:shared:end -->" { on = 0 } on { print } $0 == "<!-- naming:shared:start -->" { on = 1 }' "${ROOT}/NAMING.md" | sha256sum | cut -d' ' -f1)"
+  [ "${BASH_REMATCH[1]}" = "${got}" ]
 }
 
 # --- the exceptions ----------------------------------------------------------------------------------------------------------------
@@ -233,32 +234,32 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
   put scripts/probe-it.sh
   put tools/naming-exceptions.txt $'N4.1 scripts/probe-it.sh  # class A, test: a probe name'
   gate
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"names: 0 violations, 1 excepted (blocking)"* ]]
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"names: 0 violations, 1 excepted (blocking)"* ]]
 }
 
 @test "a stale exception fails in both modes" {
   put tools/naming-exceptions.txt $'N4.1 scripts/gone.sh  # class A, test: a name that no longer exists'
   gate --report
-  [ "$status" -eq 1 ]
-  [[ "$stderr" == *"stale exception"* ]]
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"stale exception"* ]]
   gate
-  [ "$status" -eq 1 ]
+  [ "${status}" -eq 1 ]
 }
 
 @test "a malformed exception fails in both modes" {
   put tools/naming-exceptions.txt $'N4.1 scripts/probe-it.sh'
   gate --report
-  [ "$status" -eq 1 ]
-  [[ "$stderr" == *"malformed"* ]]
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"malformed"* ]]
   gate
-  [ "$status" -eq 1 ]
+  [ "${status}" -eq 1 ]
 }
 
 # --- the tree ----------------------------------------------------------------------------------------------------------------------
 @test "the tree in --report mode exits 0 and prints the count line" {
-  cd "$ROOT"
+  cd "${ROOT}"
   run --separate-stderr scripts/names.sh check --report
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"violations,"*"excepted (report only)"* ]]
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"violations,"*"excepted (report only)"* ]]
 }
