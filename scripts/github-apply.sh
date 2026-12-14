@@ -7,10 +7,15 @@
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
 # (every ALLOW_* false), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
 # Otherwise it asks `Type apply to apply this plan:` and applies only the saved plan file on exactly `apply`;
-# any other answer exits 0 and applies nothing. The plan files are removed on exit. No token or ID is printed.
+# any other answer exits 0 and applies nothing. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
 set -Eeuo pipefail
 
 : "${GITHUB_TOKEN:?export GITHUB_TOKEN (a short-lived, fine-grained write token limited to the organization; see github/README.md) first}"
+# The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
+if ! { : </dev/tty; } 2>/dev/null; then
+  echo "✗ Not applied: no terminal. Run \`make github-apply\` in a terminal." >&2
+  exit 2
+fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(dirname "$here")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
@@ -65,9 +70,14 @@ if [[ "$code" -ne 0 ]]; then
 fi
 echo "Policy: no hits."
 
-printf "Type apply to apply this plan: "
-read -r answer || answer=""
-echo
-if [[ "$answer" != apply ]]; then echo "Not applied."; exit 0; fi
+# confirm_word <prompt> <word>: asks on the terminal, never stdin; succeeds only when the answer is exactly <word>.
+confirm_word() {
+  local answer=""
+  printf '%s' "$1"
+  read -r answer </dev/tty || answer=""
+  echo
+  [[ "$answer" == "$2" ]]
+}
+if ! confirm_word "Type apply to apply this plan: " apply; then echo "Not applied."; exit 0; fi
 tofu -chdir="$root/github" apply -no-color -input=false "$work/plan" >/dev/null
 echo "Applied."
