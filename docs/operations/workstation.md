@@ -169,7 +169,7 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | --- | --- | --- |
 | `tools.sh` | a person, or `make tools` and `make tools DRY_RUN=1` | `scripts/tools.sh [--dry-run] install [name...]`, `scripts/tools.sh list` |
 | `policy.sh` | `make policy-check` (and `make lint`, `make check`) | `scripts/policy.sh check` |
-| `github-apply.sh` | the owner, through `make github-apply` | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
+| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
 | `github-import-ids.sh` | `make github-apply`; a person may run it | `scripts/github-import-ids.sh <org>` (read-only) |
 | `github-settings-check.sh` | a person; CI in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` (read-only) |
 | `ci-apply.sh` | CI only (`apply.yml`) | not run by hand |
