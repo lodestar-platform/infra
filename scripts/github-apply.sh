@@ -80,7 +80,10 @@ fi
 cat "${work}/policy.md"
 if [[ "${code}" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
-  echo "A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md)."
+  # Only a github-destroy hit can be let through, and only by the flag: never suggest it for another guard.
+  if [[ "${allow_github_destroy}" == false ]] && grep -q -e "- github-destroy:" "${work}/policy.md"; then
+    echo "A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md)."
+  fi
   exit "${code}"
 fi
 echo "Policy: no hits."

@@ -302,3 +302,11 @@ JSON
   grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
   run ! grep -q ' apply ' "${TOFU_LOG}"
 }
+
+@test "--allow-destroy hint only for a github-destroy hit: a privileged-IAM hit never suggests it" {
+  echo '{"format_version":"1.2","resource_changes":[{"address":"google_service_account_key.k","type":"google_service_account_key","change":{"actions":["create"]}}]}' > "${PLAN_JSON}"
+  run_apply_tty apply
+  [ "${status}" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
+  run ! grep -q 'allow-destroy' <<<"${output}"
+}
