@@ -1,14 +1,25 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
-# Static checks of docs/production-runbook.md: links resolve, code blocks parse in bash and zsh, and the
+# Static checks of the production runbook, which lives in four docs/operations/setup/production-*.md files plus
+# section 10 of teardown.md and section 11 of troubleshooting.md (DOC is their concatenation, in the runbook's
+# order; links are resolved per source file): links resolve, code blocks parse in bash and zsh, and the
 # style rules hold (no comments, braced variables, printf, an Expect line after every block, no real values).
 
 bats_require_minimum_version 1.5.0
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
-  DOC="${ROOT}/docs/production-runbook.md"
+  OPS="${ROOT}/docs/operations"
+  PARTS=("${OPS}/setup/production-project-and-state.md" "${OPS}/setup/production-envs-prod.md" "${OPS}/setup/production-add-ons-and-checks.md" "${OPS}/setup/production-secrets-and-variables.md")
+  # section 10 is the last section of teardown.md, section 11 the last of troubleshooting.md
+  awk '/^## 10\. /{on=1} on' "${OPS}/teardown.md" > "${BATS_TEST_TMPDIR}/10.md"
+  awk '/^## 11\. /{on=1} on' "${OPS}/troubleshooting.md" > "${BATS_TEST_TMPDIR}/11.md"
+  # the source file of each piece, to resolve its relative links from the right folder
+  PIECES=("${PARTS[@]}" "${BATS_TEST_TMPDIR}/10.md" "${BATS_TEST_TMPDIR}/11.md")
+  PIECEDIRS=("${OPS}/setup" "${OPS}/setup" "${OPS}/setup" "${OPS}/setup" "${OPS}" "${OPS}")
+  DOC="${BATS_TEST_TMPDIR}/production-runbook.md"
+  for f in "${PIECES[@]}"; do cat "${f}"; printf '\n'; done > "${DOC}"
 }
 
 # usage: blocks <dir>: writes every ```bash block of the runbook to <dir>/NNN.sh
@@ -31,22 +42,26 @@ slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-
 }
 
 @test "every relative link resolves, anchors included" {
-  while IFS= read -r link; do
-    path="${link%%#*}"
-    anchor=""
-    [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
-    target="${ROOT}/docs/${path}"
-    [ -z "${path}" ] && target="${DOC}"
-    [ -e "${target}" ] || { echo "broken link: ${link}"; return 1; }
-    if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
-      grep -E '^#{1,6} ' "${target}" | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
-        || { echo "missing anchor: ${link}"; return 1; }
-    fi
-  done < <(grep -oE '\]\([^)]+\)' "${DOC}" | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
+  [ -s "${BATS_TEST_TMPDIR}/10.md" ] && [ -s "${BATS_TEST_TMPDIR}/11.md" ]
+  for i in "${!PIECES[@]}"; do
+    while IFS= read -r link; do
+      path="${link%%#*}"
+      anchor=""
+      [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
+      target="${PIECEDIRS[i]}/${path}"
+      [ -z "${path}" ] && target="${PIECES[i]}"
+      [ -e "${target}" ] || { echo "broken link in ${PIECES[i]}: ${link}"; return 1; }
+      if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
+        grep -E '^#{1,6} ' "${target}" | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
+          || { echo "missing anchor in ${PIECES[i]}: ${link}"; return 1; }
+      fi
+    done < <(grep -oE '\]\([^)]+\)' "${PIECES[i]}" | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
+  done
 }
 
-@test "the operations runbook links to the production runbook" {
-  grep -qF '](../production-runbook.md)' "${ROOT}/docs/operations/README.md"
+@test "the operations README and the setup index link to the production runbook" {
+  grep -qF '](setup/production-project-and-state.md)' "${OPS}/README.md"
+  grep -qF '](production-project-and-state.md)' "${OPS}/setup/README.md"
 }
 
 @test "every code block passes bash -n" {

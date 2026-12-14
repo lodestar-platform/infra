@@ -1,6 +1,4 @@
-# Operations: workstation setup
-
-Part of the [operations runbook](README.md). Section numbers are the runbook's original ones, so references such as "section 5.1" keep working; the index maps each to its file.
+# Workstation setup
 
 ## 1. Workstation setup
 
@@ -161,7 +159,7 @@ make check
 
 Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`; `test` runs `tofu test` per root and `bats tests/`;
 `actions-check` is actionlint and zizmor (offline) over `.github/`; `secrets-check` is gitleaks over the git history; `names-check` reports the names that break `NAMING.md` (report-only for now); `check` runs
-`fmt`, `tofu-validate`, `lint`, `test`, `scripts-lint`, `secrets-check`, `actions-check` and `names-check`. The old names (`validate`, `tflint`, `checkov`, `shellcheck`, `secrets`, `actions`, `tools-dry-run`) still work until 2027-01-15; see [troubleshooting](troubleshooting.md). Run `make check` before every push.
+`fmt`, `tofu-validate`, `lint`, `test`, `scripts-lint`, `secrets-check`, `actions-check` and `names-check`. The old names (`validate`, `tflint`, `checkov`, `shellcheck`, `secrets`, `actions`, `tools-dry-run`) still work until 2027-01-15; see [troubleshooting](../troubleshooting.md). Run `make check` before every push.
 
 #### Every script in `scripts/`
 
@@ -169,7 +167,7 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | --- | --- | --- |
 | `tools.sh` | a person, or `make tools` and `make tools DRY_RUN=1` | `scripts/tools.sh [--dry-run] install [name...]`, `scripts/tools.sh list` |
 | `policy.sh` | `make policy-check` (and `make lint`, `make check`) | `scripts/policy.sh check` |
-| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
+| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings.md](github-settings-and-export.md#apply-and-check-the-settings-as-code) |
 | `github-import-ids.sh` | `make github-apply`; a person may run it | `scripts/github-import-ids.sh <org>` (read-only) |
 | `github-settings-check.sh` | a person; CI in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` (read-only) |
 | `ci-apply.sh` | CI only (`apply.yml`) | not run by hand |

@@ -8,7 +8,7 @@ Cloudflare edge in front of it, written in OpenTofu.
 CI validates, lints and runs mock-provider tests without cloud credentials. After a merge to `main`, `apply.yml`
 plans the changed env root, and applies exactly that plan only once the owner approves it in GitHub (see
 [Applying](#applying)). The agent that wrote this code never applies it. The bootstrap roots and imports stay by hand:
-see [`docs/import-runbook.md`](docs/import-runbook.md).
+see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 
 ## Layout
 
@@ -16,12 +16,12 @@ see [`docs/import-runbook.md`](docs/import-runbook.md).
 | --- | --- |
 | `bootstrap/` | The remote-state bucket and key and every CI identity (planner and applier) of the non-production project, with `bootstrap/prod/` for the production project; applied by hand only |
 | `modules/` | Reusable modules, each with a `tofu test` file using mock providers |
-| `modules/gcp-platform-secret` | Secret containers for non-app namespaces (the Cloudflare tunnel token) with one conditional access grant each; see [operations runbook 8.6](docs/operations/secrets.md#86-the-cloudflare-tunnel-token-cloudflared-namespace) |
+| `modules/gcp-platform-secret` | Secret containers for non-app namespaces (the Cloudflare tunnel token) with one conditional access grant each; see [operations runbook 8.6](docs/operations/setup/cluster-bootstrap-and-secrets.md#86-the-cloudflare-tunnel-token-cloudflared-namespace) |
 | `modules/gcp-state-backend` | The state bucket and its KMS key, used by `bootstrap/` and `bootstrap/prod/` |
 | `modules/gcp-gke-connect-role` | The custom role that lets a deployer reach the cluster's DNS endpoint, created once per project |
 | `envs/apps/` | The root for the apps cluster, composed from the modules |
-| `envs/prod/` | The root for the production project and its regional cluster; built by the [production runbook](docs/production-runbook.md) |
-| `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/ci-identity-runbook.md) and the [operations runbook](docs/operations/README.md) of every manual step |
+| `envs/prod/` | The root for the production project and its regional cluster; built by the [production runbook](docs/operations/setup/production-project-and-state.md) |
+| `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/operations/setup/ci-identity.md) and the [operations runbook](docs/operations/README.md) of every manual step |
 | `tools/` | `pins.tsv` (pinned, checksum-verified toolchain) and hash-pinned Python requirements |
 | `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks) |
 | `tests/` | Bats tests for the installer, the settings script, the CI scripts, the redaction library and the data-stream contracts (stdout and summary text) |
@@ -79,7 +79,7 @@ requests from this repository; `drift.yml` plans `main` every Monday and opens o
 per root with drift ("Drift detected in envs/apps", "Drift detected in envs/prod", "Drift detected in github") and
 closes it when a run finds no changes. Both use a read-only Workload Identity identity (`modules/gcp-ci-planner`),
 plan with `-lock=false`, never print or upload the plan, and succeed without planning until the owner
-has applied the identity and set the repository secrets: see [`docs/ci-identity-runbook.md`](docs/ci-identity-runbook.md).
+has applied the identity and set the repository secrets: see [`docs/ci-identity-runbook.md`](docs/operations/setup/ci-identity.md).
 They never apply anything; `apply.yml` (below) does, after the owner's approval.
 
 ### Provider updates
@@ -93,7 +93,7 @@ root and module.
 ## Applying
 
 `envs/apps` and `envs/prod` change through CI, once the rollout is done
-([`docs/operations/ci-applies.md`](docs/operations/ci-applies.md), section 9):
+([`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md), section 9):
 
 1. A pull request shows its plan summary (`plan.yml`). Review it and merge.
 2. On `main`, `apply.yml` plans the changed root again as the read-only planner, checks the plan against the policy
@@ -104,12 +104,12 @@ root and module.
    PR; a failure opens the issue "Apply failed in envs/<root>".
 
 Dry runs (`mode=plan`), the `allow_*` inputs, `APPLY_MODE`, failures and the rollout are in
-[`docs/operations/ci-applies.md`](docs/operations/ci-applies.md).
+[`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md).
 
 By hand, always: the `bootstrap/` and `bootstrap/prod/` roots (the state backend and every CI identity), imports and
-other one-off steps. [`docs/import-runbook.md`](docs/import-runbook.md) bootstraps the state bucket once, then plans,
+other one-off steps. [`docs/import-runbook.md`](docs/operations/deploy/first-import.md) bootstraps the state bucket once, then plans,
 reviews and applies the import of `envs/apps` (variables go in git-ignored `*.tfvars` files). Its later changes,
-such as the security baseline of [`docs/hardening-runbook.md`](docs/hardening-runbook.md), were applied by hand
+such as the security baseline of [`docs/hardening-runbook.md`](docs/operations/deploy/gke-hardening.md), were applied by hand
 before CI applies existed; those runbooks' by-hand commands stay valid until the rollout's step 4.
 
 ### Break-glass
@@ -127,7 +127,7 @@ gh variable set APPLY_MODE --body plan -R "${LODESTAR_REPO}"
 gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=apps -f mode=plan
 ```
 
-A lock left by an interrupted CI apply: [`docs/operations/ci-applies.md`](docs/operations/ci-applies.md),
+A lock left by an interrupted CI apply: [`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md),
 section 7.
 
 The step-by-step guides live in the fullstack template repository: `wiki/gke-cluster-setup.md` and

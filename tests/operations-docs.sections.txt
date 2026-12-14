@@ -1,0 +1,84 @@
+operations/workstation.md|1. Workstation setup|setup/workstation.md
+operations/gcp-foundation.md|2. Google Cloud project foundation|setup/gcp-foundation.md
+operations/gcp-foundation.md|3. Network|setup/gcp-foundation.md
+operations/gcp-foundation.md|4. Node service account|setup/gcp-foundation.md
+operations/gke.md|5. GKE cluster|setup/gke-cluster.md
+operations/github-identity.md|6. GitHub identity and Workload Identity Federation|setup/github-identity.md
+operations/gke.md|7. Cluster bootstrap|setup/cluster-bootstrap-and-secrets.md
+operations/secrets.md|8. Secrets|setup/cluster-bootstrap-and-secrets.md
+operations/github-settings.md|9. GitHub repository settings and the release App|setup/github-settings-and-export.md
+operations/opentofu.md|10. Read-only live-config export|setup/github-settings-and-export.md
+ci-identity-runbook.md|What the identity can and cannot do|setup/ci-identity.md
+ci-identity-runbook.md|1. This repository's IDs|setup/ci-identity.md
+ci-identity-runbook.md|2. Add the variables to the bootstrap|setup/ci-identity.md
+ci-identity-runbook.md|3. Plan|setup/ci-identity.md
+ci-identity-runbook.md|4. Acceptance|setup/ci-identity.md
+ci-identity-runbook.md|5. Apply|setup/ci-identity.md
+ci-identity-runbook.md|6. Set the secrets without printing them|setup/ci-identity.md
+ci-identity-runbook.md|7. First run|setup/ci-identity.md
+ci-identity-runbook.md|8. Rollback|setup/ci-identity.md
+ci-identity-runbook.md|9. Production planner|setup/ci-identity.md
+ci-identity-runbook.md|10. The CI applier: environment secrets|setup/ci-identity.md
+ci-identity-runbook.md|11. The owner's sitting after the rename merge|setup/ci-identity.md
+production-runbook.md|How to read this runbook|setup/production-project-and-state.md
+production-runbook.md|0. Prerequisites|setup/production-project-and-state.md
+production-runbook.md|1. Create the project and link billing|setup/production-project-and-state.md
+production-runbook.md|2. The production bootstrap: state bucket and key|setup/production-project-and-state.md
+production-runbook.md|3. `envs/prod`: plan, apply, "No changes"|setup/production-envs-prod.md
+production-runbook.md|4. The CI planner secrets and the first drift run|setup/production-envs-prod.md
+production-runbook.md|5. Cluster access|setup/production-envs-prod.md
+production-runbook.md|6. Add-ons|setup/production-add-ons-and-checks.md
+production-runbook.md|7. Verification|setup/production-add-ons-and-checks.md
+production-runbook.md|8. Production secret values|setup/production-secrets-and-variables.md
+production-runbook.md|9. The template's `production` environment variables|setup/production-secrets-and-variables.md
+operations/ci-applies.md|1. How it works|deploy/ci-apply-flow.md
+operations/ci-applies.md|2. Approving a run and reading the summary|deploy/ci-apply-flow.md
+operations/ci-applies.md|3. Dry runs and the allow inputs|deploy/ci-apply-flow.md
+operations/ci-applies.md|4. The three APPLY_MODE states|deploy/ci-apply-flow.md
+operations/ci-applies.md|5. Superseded and stale runs|deploy/ci-apply-flow.md
+operations/ci-applies.md|8. The bootstrap reminder|deploy/ci-apply-rollout.md
+operations/ci-applies.md|9. The rollout|deploy/ci-apply-rollout.md
+operations/ci-applies.md|10. Risks not enforced by IAM, and the owner follow-ups|deploy/ci-apply-rollout.md
+operations/opentofu.md|11. OpenTofu: state, import, apply|deploy/state-import-apply.md
+import-runbook.md|0. Prerequisites|deploy/first-import.md
+import-runbook.md|1. Bootstrap once: the state bucket and key|deploy/first-import.md
+import-runbook.md|2. The import plan|deploy/first-import.md
+import-runbook.md|3. Apply the saved plan, then plan again|deploy/first-import.md
+import-runbook.md|4. Three quick checks against the live setup|deploy/first-import.md
+import-runbook.md|5. Rollback|deploy/first-import.md
+import-runbook.md|6. Next: the hardening change|deploy/first-import.md
+operations/opentofu.md|12. OpenTofu: GKE hardening|deploy/gke-hardening.md
+hardening-runbook.md|0. Prerequisites|deploy/gke-hardening.md
+hardening-runbook.md|1. Plan|deploy/gke-hardening.md
+hardening-runbook.md|2. Acceptance|deploy/gke-hardening.md
+hardening-runbook.md|3. Apply the saved plan|deploy/gke-hardening.md
+hardening-runbook.md|4. Verify against the live setup|deploy/gke-hardening.md
+hardening-runbook.md|5. Clean up|deploy/gke-hardening.md
+hardening-runbook.md|6. Rollback|deploy/gke-hardening.md
+operations/ci-applies.md|Manual actions|operate.md
+operations/gke.md|16. Appendix: pausing the cluster and other one-off commands|operate.md
+operations/github-settings.md|13. Git and publishing|operate.md
+operations/moving-repositories.md|0. Preconditions|operate.md
+operations/moving-repositories.md|1. The organization's ID|operate.md
+operations/moving-repositories.md|2. The applies, before the transfer|operate.md
+operations/moving-repositories.md|3. Checks before the transfer|operate.md
+operations/moving-repositories.md|4. The organization's Actions allow-list|operate.md
+operations/moving-repositories.md|5. A rename test, before the transfer|operate.md
+operations/moving-repositories.md|6. The transfer|operate.md
+operations/moving-repositories.md|7. Checks after the transfer|operate.md
+operations/moving-repositories.md|8. The swap|operate.md
+operations/moving-repositories.md|9. Notes|operate.md
+operations/moving-repositories.md|10. After the transition is removed|operate.md
+operations/ci-applies.md|6. Failures|debug.md
+operations/ci-applies.md|7. Force-unlock (break-glass)|debug.md
+operations/teardown.md|0. Before you start|teardown.md
+operations/teardown.md|1. The order|teardown.md
+operations/teardown.md|2. `github/` (owner)|teardown.md
+operations/teardown.md|3. `envs/prod` (owner)|teardown.md
+operations/teardown.md|4. `bootstrap/prod/` (owner)|teardown.md
+operations/teardown.md|5. `envs/apps`, then `bootstrap/` (owner)|teardown.md
+operations/teardown.md|6. What cannot be deleted, and the protections you lift|teardown.md
+operations/teardown.md|7. After the teardown|teardown.md
+production-runbook.md|10. Rollback and teardown notes|teardown.md
+operations/troubleshooting.md|14. Troubleshooting index|troubleshooting.md
+production-runbook.md|11. Troubleshooting|troubleshooting.md

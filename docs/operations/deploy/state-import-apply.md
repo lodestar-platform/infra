@@ -1,45 +1,10 @@
-# Operations: OpenTofu, live-config export, state, import, hardening and the CI identity
-
-Part of the [operations runbook](README.md). Section numbers are the runbook's original ones, so references such as "section 5.1" keep working; the index maps each to its file.
-
-## 10. Read-only live-config export
-
-Run from: anywhere, env file sourced. Goal: a private snapshot of the hand-built setup, the input for writing
-and checking the OpenTofu code. Every command only reads; the files hold IDs, so the folder is private.
-
-🔍 ✏️ (writes files in `~/platform-config/live`, mode `600`)
-
-```bash
-source ~/gke-setup.env
-D="${HOME}/platform-config/live"; mkdir -p "${D}" && chmod 700 "${D}"
-
-gcloud container clusters describe "${CLUSTER}" --location="${ZONE}" --format=yaml > "${D}/cluster.yaml"
-gcloud container node-pools describe default-pool --cluster="${CLUSTER}" --location="${ZONE}" --format=yaml > "${D}/node-pool.yaml"
-gcloud compute networks describe "${NETWORK}" --format=yaml > "${D}/network.yaml"
-gcloud compute networks subnets describe "${SUBNET}" --region="${REGION}" --format=yaml > "${D}/subnet.yaml"
-gcloud compute routers describe apps-router --region="${REGION}" --format=yaml > "${D}/router.yaml"
-gcloud iam workload-identity-pools providers describe github-oidc --location=global \
-  --workload-identity-pool=github --format=yaml > "${D}/wif-provider.yaml"
-gcloud secrets describe "${SERVICE_NAME}-dev-db-user" --format=yaml > "${D}/secret-sample.yaml"
-
-BILLING_ACCOUNT="$(gcloud billing projects describe "${PROJECT_ID}" --format='value(billingAccountName)' | cut -d/ -f2)"
-gcloud billing budgets list --billing-account="${BILLING_ACCOUNT}" --format=yaml > "${D}/budget.yaml"
-
-chmod 600 "${D}"/*.yaml && ls -l "${D}"
-```
-
-Expect: eight files, each `-rw-------`. The secret export is metadata only (name, replication, labels), never a
-value. Run the whole block: a paste that leaves out the first lines leaves `D` undefined, and the
-`> "${D}/..."` redirects then fail. The budget file is also where section 11 reads the budget's ID.
-
-
----
+# OpenTofu: state, import and apply
 
 ## 11. OpenTofu: state, import, apply
 
 Run from: this repository's root. Needs: ADC and the quota project (2.5), the tools (1.2), and the live export
 (section 10). Every command here is run by hand. Since Phase 5, CI applies `envs/apps` and `envs/prod` after the
-owner's approval, as `tofu-applier` ([ci-applies.md](ci-applies.md)); `bootstrap/` and `bootstrap/prod/` are only
+owner's approval, as `tofu-applier` ([ci-applies.md](ci-apply-flow.md)); `bootstrap/` and `bootstrap/prod/` are only
 ever applied by hand, and the commands here stay valid for break-glass and for the bootstrap roots.
 
 Concepts:
@@ -401,7 +366,7 @@ whose key must be reissued) and the code is right. OpenTofu destroys it and crea
 use `state rm` for that: `state rm` only makes OpenTofu forget a resource, so the real one stays and the next plan
 tries to create a second one (or fails because the name exists). `state rm` is for a resource that must stay in the
 cloud but leave this root (the rollback in 11.8). A resource under `prevent_destroy`, or a cluster with deletion
-protection, cannot be replaced until the protection is lifted ([teardown.md](teardown.md#6-what-cannot-be-deleted-and-the-protections-you-lift)).
+protection, cannot be replaced until the protection is lifted ([teardown.md](../teardown.md#6-what-cannot-be-deleted-and-the-protections-you-lift)).
 
 🔍 Find the address.
 
@@ -424,7 +389,7 @@ tofu -chdir=envs/apps plan
 
 Expected: the plan says `Plan: 1 to add, 0 to change, 1 to destroy.` for the address, plus whatever depends on it, and
 nothing else. After the apply, the last plan says `No changes.` For `envs/apps` and `envs/prod` an apply from your
-terminal is break-glass: CI is the normal route ([ci-applies.md](ci-applies.md)). Do not use `-replace` on the state
+terminal is break-glass: CI is the normal route ([ci-applies.md](ci-apply-flow.md)). Do not use `-replace` on the state
 bucket, the KMS key or a cluster that holds data you cannot rebuild.
 
 ### Restore state from an earlier object version
@@ -477,249 +442,7 @@ tofu -chdir=envs/apps plan
 
 Expected: `init` reads the backend without a decryption error, and the plan says `No changes.` Anything else means the
 restored state is older or newer than the real infrastructure: read the plan, pick a different generation, or
-`import` what is missing ([import-runbook.md](../import-runbook.md)). Delete the `default.tfstate.damaged` copy only
+`import` what is missing ([import-runbook.md](first-import.md)). Delete the `default.tfstate.damaged` copy only
 when you are done with it: `gcloud storage rm "gs://<state-bucket>/<prefix>/default.tfstate.damaged"`.
 
 ---
-
-## 12. OpenTofu: GKE hardening
-
-Run from: this repository's root, in the terminal of section 11 (or re-source the env file and set the `PATH`).
-Goal: the first change to live resources after the import, all in place: Secrets encrypted with a Cloud KMS
-key, new RBAC bindings to the all-users groups (`system:authenticated`, `system:unauthenticated`) refused, VPC flow logs, and Data Access audit logs for the container
-API. The detail and the acceptance rules are in [`hardening-runbook.md`](../hardening-runbook.md); this is the
-command sequence as it was run.
-
-### 12.1 Plan, and the two checks
-
-✏️ (writes a saved plan; changes nothing in the cloud)
-
-```bash
-export PATH="${PWD}/.tools/bin:${PATH}"
-source ~/gke-setup.env
-tofu -chdir=envs/apps init
-tofu -chdir=envs/apps plan -out=hardening.tfplan
-```
-
-🔍
-
-```bash
-tofu -chdir=envs/apps show -no-color hardening.tfplan | grep -nE 'must be replaced|-/\+|will be destroyed|to destroy'
-tofu -chdir=envs/apps show -no-color hardening.tfplan | grep -nE '^ *[-~] |will be |^ *\+ (log_config|key_name)'
-```
-
-Expect: `Plan: 4 to add, 2 to change, 0 to destroy.` The 4 additions are the KMS key ring, the key, the
-key's grant to GKE's service agent, and the project's container audit config. The 2 in-place changes are the
-cluster (`database_encryption` `DECRYPTED` to `ENCRYPTED` with a known key name, and the two
-`rbac_binding_config` switches `true` to `false`) and the subnet (a `log_config` block added). The first check
-may match only the summary; anything else is a hard stop. No line may start with `-`.
-
-### 12.2 Apply, then plan again
-
-Once CI applies are live ([CI applies, rollout step 4](ci-applies.md#step-4-the-first-real-run)), a change like this
-one is a merge, then your approval of the run; until then the by-hand commands below stay valid.
-
-Before applying: enabling Secrets encryption **restarts the cluster control plane**. On a zonal cluster the
-control plane is unavailable meanwhile: running Pods keep serving, but `kubectl`, CI deploys, External Secrets
-syncs and the autoscaler pause until it is back (an estimate: 10 to 30 minutes, not a promise). Pick a quiet
-window and start no deploys.
-
-✏️ Changes the live cluster, subnet and project IAM.
-
-```bash
-tofu -chdir=envs/apps apply hardening.tfplan
-tofu -chdir=envs/apps plan
-```
-
-Expect: `Apply complete! Resources: 4 added, 2 changed, 0 destroyed.` then `No changes.`
-
-If the apply fails after the four creations (for example while the new KMS grant propagates), the saved plan
-is stale. Delete it, wait, and plan into a new file. Review with 12.1 (now `0 to add, 2 to change, 0 to
-destroy` with the same two changes) and apply that file:
-
-✏️
-
-```bash
-rm -f envs/apps/hardening.tfplan
-sleep 180
-tofu -chdir=envs/apps plan -out=hardening.tfplan
-```
-
-### 12.3 Verify against the live setup
-
-🔍
-
-```bash
-gcloud container clusters describe "${CLUSTER}" --zone "${ZONE}" --project "${PROJECT_ID}" \
-  --format='yaml(databaseEncryption,rbacBindingConfig,securityPostureConfig)'
-gcloud compute networks subnets describe apps-subnet --region "${REGION}" --project "${PROJECT_ID}" --format='yaml(logConfig)'
-gcloud projects get-iam-policy "${PROJECT_ID}" --format=json \
-  | python3 -c 'import json,sys; [print(c["service"], sorted(l["logType"] for l in c["auditLogConfigs"])) for c in json.load(sys.stdin).get("auditConfigs", []) if c["service"] == "container.googleapis.com"]'
-{ kubectl get clusterrolebindings -o json; kubectl get rolebindings -A -o json; } \
-  | jq -r '.items[] | select(any(.subjects[]?; .name == "system:authenticated" or .name == "system:unauthenticated" or .name == "system:anonymous")) | "\(.kind) \(.metadata.namespace // "-") \(.metadata.name)"'
-```
-
-Expect: `databaseEncryption.state: ENCRYPTED`, both RBAC switches `false`, posture `BASIC`; flow logs enabled
-(10-minute interval, sampling 0.1); `container.googleapis.com ['ADMIN_READ', 'DATA_WRITE']`; and only the
-three built-in bindings `system:basic-user`, `system:discovery`, `system:public-info-viewer`. The RBAC switches
-block only *new* bindings; they do not remove existing ones, which is why the last command lists them.
-
-✏️ Clean up.
-
-```bash
-rm -f envs/apps/hardening.tfplan
-```
-
-Rollback and the one allowed destroy (the audit config) are in the hardening runbook. Never destroy the KMS
-key or ring (`prevent_destroy`).
-
-### 12.4 The CI identity (L1.7), as run on 2026-11-27
-
-History: since task L5.3 the planner lives in `bootstrap/`, not in `envs/apps`, so this section is the record of the
-2026-11-27 run and no longer matches the code (`envs/apps` has no `ci_*` variables and no `CI_*` outputs). The live
-planner moves by [CI applies, rollout step 2](ci-applies.md#step-2-the-apps-project-by-hand); a new setup follows
-[`ci-identity-runbook.md`](../ci-identity-runbook.md).
-
-Run from: this repository's root, in the terminal of section 11. Goal: a read-only, keyless identity so that pull
-requests show a plan summary and a weekly run plans `main` against the live project. The reasons, the limits of
-the identity and the rollback are in [`ci-identity-runbook.md`](../ci-identity-runbook.md); this is the command
-sequence as it was run.
-
-**Cloud Billing pre-check.** The identity reads the billing account, and the provider bills such calls to the
-project (`user_project_override`), so the Cloud Billing API must be on in the project. The `ci_planner` module
-enables it (`google_project_service.this`); the first plan of the identity failed with `SERVICE_DISABLED`
-before that resource existed. Enabling an enabled API succeeds, so the pre-check only tells you what to expect.
-
-🔍
-
-```bash
-source ~/gke-setup.env
-gcloud services list --enabled --project "${PROJECT_ID}" --filter='config.name=cloudbilling.googleapis.com' --format='value(config.name)'
-```
-
-Expect: empty output (the plan enables it), or the name when it is already on. Both are fine.
-
-**The repository ID.**
-
-🔍
-
-```bash
-unset GH_REPO
-export LODESTAR_REPO="${GH_OWNER}/lodestar-infra"
-export LODESTAR_REPO_ID="$(gh api "repos/${LODESTAR_REPO}" --jq .id)"
-printf '%s\n' "${LODESTAR_REPO_ID}"
-```
-
-Expect: a number.
-
-**The tfvars lines, appended once.**
-
-✏️ Local files only.
-
-```bash
-grep -q '^ci_github_repo_id ' envs/apps/terraform.tfvars || printf 'ci_github_repo_id    = "%s"\n' "${LODESTAR_REPO_ID}" >> envs/apps/terraform.tfvars
-tofu fmt envs/apps/terraform.tfvars
-```
-
-Expect: `tofu fmt` prints the file name only when it changed it. A block run twice without the `grep -q` guards
-appends every key twice, and the next plan stops with `Attribute redefined`. To repair such a file, keep the
-first occurrence of each key:
-
-✏️ Local files only.
-
-```bash
-awk -F' *= *' 'NF < 2 || !seen[$1]++' envs/apps/terraform.tfvars > envs/apps/terraform.tfvars.new
-mv envs/apps/terraform.tfvars.new envs/apps/terraform.tfvars
-tofu fmt envs/apps/terraform.tfvars
-```
-
-Expect: no output from the `awk` and `mv` lines; each key once (`grep -c '^ci_' envs/apps/terraform.tfvars` prints 1).
-
-**Plan, apply, "No changes".**
-
-✏️ (writes a saved plan; changes nothing in the cloud)
-
-```bash
-tofu -chdir=envs/apps init
-tofu -chdir=envs/apps plan -out=ci-identity.tfplan
-```
-
-Expect: `Plan: 12 to add, 0 to change, 0 to destroy.` The 12 adds are listed, with the two mechanical checks, in the CI
-identity runbook (step 4). Anything else is a hard stop.
-
-✏️ Changes the live project, its IAM and the billing account's IAM.
-
-```bash
-tofu -chdir=envs/apps apply ci-identity.tfplan
-rm -f envs/apps/ci-identity.tfplan
-tofu -chdir=envs/apps plan
-```
-
-Expect: `Apply complete! Resources: 12 added, 0 changed, 0 destroyed.` then `No changes.`
-
-**The 12 secrets and the 2 variables.**
-
-As run, the first two lines read the `envs/apps` outputs `CI_WIF_PROVIDER` and `CI_SERVICE_ACCOUNT`. Phase 5 moved the
-planner to `bootstrap/` and removed those outputs, so the lines now read `bootstrap`'s `ci_workload_identity_provider`
-and `ci_service_account` ([ci-identity-runbook.md](../ci-identity-runbook.md)).
-
-🔐 Each value goes from OpenTofu's output or `terraform.tfvars` straight into `gh`; nothing is printed.
-
-```bash
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_workload_identity_provider)" | gh secret set GCP_APPS_PLANNER_WIF_PROVIDER --repo "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_service_account)" | gh secret set GCP_APPS_PLANNER_SA --repo "${LODESTAR_REPO}"
-set_secret() {
-  sed -n "s/^${2} *= *\"\(.*\)\"\$/\1/p" envs/apps/terraform.tfvars | head -n 1 | tr -d '\n' | gh secret set "${1}" --repo "${LODESTAR_REPO}"
-}
-set_secret GCP_APPS_PROJECT_ID project_id
-set_secret GCP_APPS_PROJECT_NUMBER project_number
-set_secret GCP_APPS_BILLING_ACCOUNT billing_account
-set_secret GCP_APPS_BUDGET_ID budget_id
-set_secret GCP_APPS_BUDGET_DISPLAY_NAME budget_display_name
-set_secret GCP_APPS_GITHUB_OWNER_ID github_owner_id
-set_secret GCP_APPS_GITHUB_REPO_ID github_repo_id
-set_secret GCP_APPS_STATE_BUCKET state_bucket
-set_secret GCP_APPS_STATE_KMS_KEY_ID state_kms_key_id
-gh variable set GCP_APPS_REGION --body "${REGION}" --repo "${LODESTAR_REPO}"
-gh variable set GCP_APPS_ZONE --body "${ZONE}" --repo "${LODESTAR_REPO}"
-```
-
-🔍
-
-```bash
-gh secret list --repo "${LODESTAR_REPO}" | cut -f1 | sort | wc -l
-gh variable list --repo "${LODESTAR_REPO}" | cut -f1 | sort
-```
-
-Expect: `12`, then `GCP_APPS_REGION` and `GCP_APPS_ZONE`.
-
-**The first drift run, and the scan of its public log.** The repository is public, so its Actions log is public.
-Before trusting the setup, count the occurrences of each identifying value in the log. The values are read from
-`terraform.tfvars` and never printed; only the count per key name is.
-
-✏️ Starts a workflow run (read-only against the project).
-
-```bash
-gh workflow run drift.yml --repo "${LODESTAR_REPO}"
-sleep 10
-gh run watch "$(gh run list --workflow drift.yml --limit 1 --json databaseId --jq '.[0].databaseId' --repo "${LODESTAR_REPO}")" --repo "${LODESTAR_REPO}"
-```
-
-Expect: the run succeeds with `Plan: 0 to add, 0 to change, 0 to destroy, 0 to replace.` and `No changes.` in its job
-summary, and no drift issue is opened.
-
-🔍
-
-```bash
-LOG="$(mktemp)"
-gh run view "$(gh run list --workflow drift.yml --limit 1 --json databaseId --jq '.[0].databaseId' --repo "${LODESTAR_REPO}")" --log --repo "${LODESTAR_REPO}" > "${LOG}"
-for key in project_id project_number billing_account budget_id state_bucket state_kms_key_id github_owner_id github_repo_id ci_github_repo_id; do
-  value="$(sed -n "s/^${key} *= *\"\(.*\)\"\$/\1/p" envs/apps/terraform.tfvars | head -n 1)"
-  printf '%s: %s\n' "${key}" "$(grep -cF -- "${value}" "${LOG}")"
-done
-rm -f "${LOG}"
-```
-
-Expect: `0` for every key (GitHub shows each secret as `***`). Any other number is a leak: delete the run
-(`gh run delete`), then find the step that printed it before running again.
-

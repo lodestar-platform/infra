@@ -6,8 +6,8 @@ the idea behind it. The stages follow the order the platform was built in.
 
 It does not replace the step-by-step guides (the template's `wiki/gke-cluster-setup.md`,
 `wiki/platform-setup.md`, `wiki/github-repository-settings.md`) or this repository's
-[`import-runbook.md`](../import-runbook.md), [`hardening-runbook.md`](../hardening-runbook.md) and
-[`production-runbook.md`](../production-runbook.md) (the separate production project and cluster). It collects the
+[`first-import.md`](deploy/first-import.md), [`gke-hardening.md`](deploy/gke-hardening.md) and
+[`production-project-and-state.md`](setup/production-project-and-state.md) (the separate production project and cluster). It collects the
 commands the owner ran or was told to run, with the corrections found on the way. A few items were added for
 completeness; each is marked "Added for completeness, not from the session". Where a guide command and the
 command that worked differ, this page gives the working one and says why.
@@ -17,50 +17,58 @@ variable from the env file or a placeholder such as `your-project-id` or `<billi
 
 ## Contents
 
-The runbook is split by stack. Section numbers are the original ones (prose such as "section 5.1" refers to
-them); this table says where each section lives.
+The runbook is split by what you are doing. Each category is one file under about 800 lines, or a folder with an index
+(`README.md`) and one file per subject.
+
+| Category | What it holds | Where |
+| --- | --- | --- |
+| Setup | build the platform once: workstation, project, cluster, identities, secrets, the CI identity, production | [setup/](setup/README.md) |
+| Deploy | a change reaches the cloud: the CI apply flow and its rollout, state, import, apply, hardening | [deploy/](deploy/README.md) |
+| Operate | manual actions, pausing the cluster, Git and publishing, moving the repositories | [operate.md](operate.md) |
+| Debug | failures of a CI apply, force-unlock | [debug.md](debug.md) |
+| Teardown | owner only: destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
+| Troubleshooting | symptom, cause, fix | [troubleshooting.md](troubleshooting.md) |
+
+Two reference pages are not runbooks and keep their files: [glossary.md](glossary.md#15-concepts-glossary) (the concepts)
+and [ci-applier-roles.md](ci-applier-roles.md) (the CI applier's roles, per root).
+
+### Section map
+
+Section numbers are the original ones (prose such as "section 5.1" refers to them); this table says where each section
+lives.
 
 | Section | File |
 | --- | --- |
 | [0. How to use this runbook](#0-how-to-use-this-runbook) | this page |
-| 1. Workstation setup | [workstation.md](workstation.md#1-workstation-setup) |
-| 2. Google Cloud project foundation | [gcp-foundation.md](gcp-foundation.md#2-google-cloud-project-foundation) |
-| 3. Network | [gcp-foundation.md](gcp-foundation.md#3-network) |
-| 4. Node service account | [gcp-foundation.md](gcp-foundation.md#4-node-service-account) |
-| 5. GKE cluster | [gke.md](gke.md#5-gke-cluster) |
-| 6. GitHub identity and Workload Identity Federation | [github-identity.md](github-identity.md#6-github-identity-and-workload-identity-federation) |
-| 7. Cluster bootstrap | [gke.md](gke.md#7-cluster-bootstrap) |
-| 8. Secrets | [secrets.md](secrets.md#8-secrets) |
-| 9. GitHub repository settings and the release App | [github-settings.md](github-settings.md#9-github-repository-settings-and-the-release-app) |
-| 10. Read-only live-config export | [opentofu.md](opentofu.md#10-read-only-live-config-export) |
-| 11. OpenTofu: state, import, apply | [opentofu.md](opentofu.md#11-opentofu-state-import-apply) |
-| 12. OpenTofu: GKE hardening (12.4: the CI identity) | [opentofu.md](opentofu.md#12-opentofu-gke-hardening) |
-| 13. Git and publishing | [github-settings.md](github-settings.md#13-git-and-publishing) |
+| 1. Workstation setup | [workstation.md](setup/workstation.md#1-workstation-setup) |
+| 2. Google Cloud project foundation | [gcp-foundation.md](setup/gcp-foundation.md#2-google-cloud-project-foundation) |
+| 3. Network | [gcp-foundation.md](setup/gcp-foundation.md#3-network) |
+| 4. Node service account | [gcp-foundation.md](setup/gcp-foundation.md#4-node-service-account) |
+| 5. GKE cluster | [gke-cluster.md](setup/gke-cluster.md#5-gke-cluster) |
+| 6. GitHub identity and Workload Identity Federation | [github-identity.md](setup/github-identity.md#6-github-identity-and-workload-identity-federation) |
+| 7. Cluster bootstrap | [cluster-bootstrap-and-secrets.md](setup/cluster-bootstrap-and-secrets.md#7-cluster-bootstrap) |
+| 8. Secrets | [cluster-bootstrap-and-secrets.md](setup/cluster-bootstrap-and-secrets.md#8-secrets) |
+| 9. GitHub repository settings and the release App | [github-settings-and-export.md](setup/github-settings-and-export.md#9-github-repository-settings-and-the-release-app) |
+| 10. Read-only live-config export | [github-settings-and-export.md](setup/github-settings-and-export.md#10-read-only-live-config-export) |
+| 11. OpenTofu: state, import, apply | [state-import-apply.md](deploy/state-import-apply.md#11-opentofu-state-import-apply) |
+| 12. OpenTofu: GKE hardening (12.4: the CI identity) | [gke-hardening.md](deploy/gke-hardening.md#12-opentofu-gke-hardening) |
+| 13. Git and publishing | [operate.md](operate.md#13-git-and-publishing) |
 | 14. Troubleshooting index | [troubleshooting.md](troubleshooting.md#14-troubleshooting-index) |
 | 15. Concepts glossary | [glossary.md](glossary.md#15-concepts-glossary) |
-| 16. Appendix: pausing the cluster and other one-off commands | [gke.md](gke.md#16-appendix-pausing-the-cluster-and-other-one-off-commands) |
-| CI applies: approve, dry runs, failures, the rollout (its own sections 1 to 10) | [ci-applies.md](ci-applies.md#1-how-it-works) |
-| The CI applier's roles, per root | [ci-applier-roles.md](ci-applier-roles.md) |
-| Moving the repositories into the organization (transfer, rename, the checks) | [moving-repositories.md](moving-repositories.md) |
+| 16. Appendix: pausing the cluster and other one-off commands | [operate.md](operate.md#16-appendix-pausing-the-cluster-and-other-one-off-commands) |
+| CI applies 1 to 5: how it works, approving, dry runs, the APPLY_MODE states, superseded runs | [ci-apply-flow.md](deploy/ci-apply-flow.md#1-how-it-works) |
+| CI applies 6 and 7: failures, force-unlock | [debug.md](debug.md#6-failures) |
+| CI applies 8 to 10: the bootstrap reminder, the rollout, risks | [ci-apply-rollout.md](deploy/ci-apply-rollout.md#8-the-bootstrap-reminder) |
+| CI applies: manual actions | [operate.md](operate.md#manual-actions) |
+| Moving the repositories into the organization (transfer, rename, the checks) | [operate.md](operate.md) |
 | Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
-
-### By category
-
-| Category | Pages |
-| --- | --- |
-| Setup | [workstation](workstation.md#1-workstation-setup) (tools, `make` targets, `gh` login), [gcp-foundation](gcp-foundation.md#2-google-cloud-project-foundation), [github-identity](github-identity.md#6-github-identity-and-workload-identity-federation), [import-runbook](../import-runbook.md), [ci-identity-runbook](../ci-identity-runbook.md), [production-runbook](../production-runbook.md) |
-| Apply | [ci-applies](ci-applies.md#1-how-it-works) (approve, dry runs, rollout), [github-settings](github-settings.md#apply-and-check-the-settings-as-code) (`make github-init`, `make github-apply`), [opentofu](opentofu.md#11-opentofu-state-import-apply) (state, import, apply) |
-| Operate | [ci-applies, manual actions](ci-applies.md#manual-actions) (start, follow, merge, drift triage), [gke](gke.md#16-appendix-pausing-the-cluster-and-other-one-off-commands) (pause and resume), [secrets](secrets.md#87-rotations) (rotations), [moving-repositories](moving-repositories.md) |
-| Troubleshooting | [troubleshooting](troubleshooting.md#14-troubleshooting-index), [ci-applies, failures](ci-applies.md#6-failures), [glossary](glossary.md#15-concepts-glossary) |
-| Recovery | [force-unlock](ci-applies.md#7-force-unlock-break-glass), [recreate one resource](opentofu.md#recreate-one-resource), [restore state](opentofu.md#restore-state-from-an-earlier-object-version), [rollback of an import](opentofu.md#118-rollback-of-the-import), [rotate a secret, the App key or a KMS key](secrets.md#87-rotations) |
-| Teardown | [teardown](teardown.md): owner only, root by root, never through CI |
 
 Cloudflare: to be written from the owner's setup run.
 
-The procedure runbooks: [`import-runbook.md`](../import-runbook.md), [`hardening-runbook.md`](../hardening-runbook.md),
-[`ci-identity-runbook.md`](../ci-identity-runbook.md) and [`production-runbook.md`](../production-runbook.md).
+The procedure runbooks: [`first-import.md`](deploy/first-import.md), [`gke-hardening.md`](deploy/gke-hardening.md),
+[`ci-identity.md`](setup/ci-identity.md) and [`production-project-and-state.md`](setup/production-project-and-state.md).
 
-The production project and its regional cluster are built by [`production-runbook.md`](../production-runbook.md),
+The production project and its regional cluster are built by [`production-project-and-state.md`](setup/production-project-and-state.md),
 which reuses the commands of sections 5, 7, 8 and 12 with production's names.
 
 ---

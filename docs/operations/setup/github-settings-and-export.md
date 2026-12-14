@@ -1,0 +1,301 @@
+# GitHub settings, the release App and the live-config export
+
+## 9. GitHub repository settings and the release App
+
+The organization's GitHub settings (repository settings, rulesets, environments, the Actions policy) are code in
+`github/`: see [`github/README.md`](../../../github/README.md). The owner applies them locally (`make github-init`
+once, then `make github-apply`; the commands are in [Apply and check the settings as code](#apply-and-check-the-settings-as-code)). CI plans them and runs `scripts/github-settings-check.sh` through the read-only
+App (`plan.yml` on pull requests, `drift.yml` weekly). The check only reads; it prints `OK`, `FAIL` or `SKIP` per
+check and verifies what OpenTofu does not manage:
+
+- organization: 2FA required, no default repository permission, members cannot change visibility or delete
+  repositories; the Actions policy and the workflow token permissions (a `SKIP` without `admin:org`)
+- the "lodestar baseline" code security configuration: enforced, attached to every public repository, the default
+  for new ones, and with the dependency graph, Dependabot alerts and security updates, private vulnerability
+  reporting, secret scanning and push protection enabled
+- Pages build type, the required check names of every ruleset against the workflow job names, the release-tags
+  bypass, the required reviewers of the environments, the template's variables, the public images, and the merge
+  settings against `github/merge-settings.json`
+
+Sections 9.1 to 9.5 set what `github/` does not manage: the template repository's variables, whose values are
+identifiers kept out of git, and the release GitHub App with its key. `scripts/github-settings-check.sh` verifies
+them. Run from: anywhere, with `gh` logged in as an organization owner and `GH_REPO` naming the template repository.
+Do not run the template's `scripts/github-settings.sh --apply` on the organization's repositories: it would overwrite
+settings that `github/` manages. The script itself refuses on repositories where `SETTINGS_AS_CODE=true`, which
+`github/` sets on every organization repository.
+
+### Apply and check the settings as code
+
+All commands run from this repository's root: `cd ~/Documents/projects/k8s/repo/lodestar-infra`. Applies are the
+owner's (owner); CI never applies `github/`.
+
+The state inputs are two variables, the bucket and the key of the state backend. Both are private: keep them in your
+shell or an untracked `github/*.local.tfvars`, never in a tracked file.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+export TF_VAR_state_bucket="<state-bucket>"
+export TF_VAR_state_kms_key_id="<kms-key-id>"
+gcloud auth application-default login
+export PATH="${PWD}/.tools/bin:${PATH}"
+```
+
+Expected: a browser login. The values are the ones the bootstrap printed (`tofu -chdir=bootstrap output`).
+
+**Once: `make github-init`** (owner). It creates the root's empty encrypted state (`tofu init`). The CI identity is
+read-only and cannot, so this is yours. It is safe to repeat.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+make github-init
+```
+
+Expected: `OpenTofu has been successfully initialized!`.
+
+**Each apply: `make github-apply`** (owner). The token is a fine-grained personal access token limited to the
+organization, with a 1-day expiry. Create it once as in [`github/README.md`](../../../github/README.md#applying-owner); for each
+later apply open it under Settings, Developer settings, Fine-grained tokens and click **Regenerate token** with a one-day
+expiry. Never use `gh auth token` for this, and never widen `gh`'s scopes: its default scopes cannot read the
+organization's Actions policies, and `admin:org` would apply in every organization the login reaches.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+read -rs GITHUB_TOKEN
+export GITHUB_TOKEN
+make github-apply
+unset GITHUB_TOKEN
+```
+
+Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
+printed), generates the import blocks (an environment that is new in `repositories.tf` sets `import_enabled = false`, so it is created, not imported; see [`github/README.md`](../../../github/README.md#imports)), plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
+result, then asks `Type apply to continue:`. Only `apply` applies the saved plan; anything else prints `✗ not confirmed (the answer was not apply); nothing was changed` on stderr, then `Not applied.`, exits 0 and applies
+nothing. The answer is read from the terminal only: a pipe (`yes apply | make github-apply`) no longer answers it, and with no
+terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](../teardown.md)). If you stop
+before `unset`, run it anyway; the token also expires by itself.
+
+**A planned destroy: `scripts/github-apply.sh --allow-destroy`.** By default `make github-apply` runs with every `ALLOW_*` off,
+so a plan that deletes any `github_*` object (a repository, a ruleset, an environment or its deployment policy, an Actions
+setting) prints `github-destroy` lines and `Policy: hit; nothing was applied.`, then the hint `A planned destroy needs --allow-destroy: ...`, and exits 3. When the delete is intended (a planned rename or removal of a GitHub object),
+read each `delete` line of the plan first, then run the script directly with the same token routine:
+
+```bash
+read -rs GITHUB_TOKEN
+export GITHUB_TOKEN
+scripts/github-apply.sh --allow-destroy
+unset GITHUB_TOKEN
+```
+
+The flag allows GitHub deletes only; a cloud destroy, a privileged-IAM change and an identity change still stop it. Expected: the
+policy result `Policy: no hits.`, then `This plan destroys N GitHub objects (listed above).` and the prompt `Type destroy to continue:`. Only `destroy` applies the saved plan; any other answer prints `Not applied.` and exits 0.
+A plan with no deletes still asks for `apply`, with or without the flag.
+
+If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
+admins: see [troubleshooting](../troubleshooting.md#14-troubleshooting-index).
+
+Two scripts are part of that flow, and you can run each by hand with your own `gh auth login` (they only read):
+
+| Script | What it does | Run by hand |
+| --- | --- | --- |
+| `scripts/github-import-ids.sh` | writes the untracked `github/imports.local.tf`: the import blocks that need a numeric ID (rulesets, deployment policies); `make github-apply` runs it for you | `scripts/github-import-ids.sh <org>` |
+| `scripts/github-settings-check.sh` | checks the settings OpenTofu does not manage and prints `OK`, `FAIL` or `SKIP` per check, never a value; CI runs it in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` |
+
+🔍 Run the check locally (read-only; a `SKIP` means your login lacks `admin:org`).
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh auth status
+scripts/github-settings-check.sh "<org>"
+```
+
+Expected: one line per check; no `FAIL`. A `FAIL` names the setting that differs: fix it in `github/` (or, for the
+template's variables, in 9.1 to 9.5) and apply.
+
+`FAIL <check>: cannot read the repository list` (for `code-security`, `pages`, `ruleset-contexts` or `environment-reviewers`)
+means the organization's repository list could not be read or came back empty, so nothing was checked for that
+check; the script exits 1. See the troubleshooting index (section 14).
+
+🔍 Generate the import blocks alone, to see what the apply will import.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+scripts/github-import-ids.sh "<org>"
+```
+
+Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.
+
+The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `error: ...` on stderr and exit 1 (see the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
+
+### 9.1 The vars-file
+
+The settings script sets repository and environment variables from a file kept **outside** the repository
+(it refuses a path under the repo root). The guide's table (`wiki/platform-setup.md`, Variables and
+secrets) is the single list of names.
+
+✏️ (writes a file of identifiers, not secrets, in the private folder; mode `600`). `RELEASE_APP_ID` is a placeholder until 9.3.
+
+The file has three groups: the repository variables (`GCP_PROJECT_ID` to `RELEASE_APP_ID`), the environment variables (the same provider, a different deployer each: the `ENV_*` lines), and a script input that is never sent as a variable (`REVIEWER_USER_ID`, the production reviewer, you).
+
+```bash
+source ~/gke-setup.env
+WIF="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/github-oidc"
+cat > ~/platform-config/github-vars.env <<EOF
+GCP_PROJECT_ID=${PROJECT_ID}
+GKE_CLUSTER=${CLUSTER}
+GKE_LOCATION=${ZONE}
+SERVICE_NAME=${SERVICE_NAME}
+RELEASE_APP_ID=<APP_ID>
+ENV_dev_GCP_WIF_PROVIDER=${WIF}
+ENV_qa_GCP_WIF_PROVIDER=${WIF}
+ENV_production_GCP_WIF_PROVIDER=${WIF}
+ENV_dev_GCP_DEPLOYER_SA=gh-deployer-dev@${PROJECT_ID}.iam.gserviceaccount.com
+ENV_qa_GCP_DEPLOYER_SA=gh-deployer-qa@${PROJECT_ID}.iam.gserviceaccount.com
+ENV_production_GCP_DEPLOYER_SA=gh-deployer-production@${PROJECT_ID}.iam.gserviceaccount.com
+REVIEWER_USER_ID=${GH_OWNER_ID}
+EOF
+chmod 600 ~/platform-config/github-vars.env
+cat ~/platform-config/github-vars.env
+```
+
+Expect: the file printed with your values; replace `<APP_ID>` with the number once you have the App (9.3).
+`DEPLOY_ENABLED` is left unset on purpose: deploys stay off until the platform rollout. Variables only
+carry names and IDs, never a secret. `REVIEWER_USER_ID` is no longer used here: the environments' reviewers are code
+in `github/`. The line stays in the example, and 9.4 skips it.
+
+### 9.2 What is set now
+
+🔍 Read-only: the repository variables, then the variables of each deploy environment.
+
+```bash
+gh variable list -R "${GH_REPO}"
+for e in dev qa production; do printf '== %s\n' "${e}"; gh variable list --env "${e}" -R "${GH_REPO}"; done
+```
+
+### 9.3 Create the release GitHub App, and install it on the repository
+
+By hand in the browser. Open **Settings → Developer settings → GitHub Apps → New GitHub App** and set:
+repository permissions Contents (read and write), Pull requests (read and write), Issues (read and write),
+Metadata (read), nothing else; webhooks off; a name of your choice. Save it. Put the **App ID** (shown on the
+App's page) into `RELEASE_APP_ID` in the vars-file.
+
+Then **install it on this repository only**: on the App's page choose **Install App**, pick your account and
+select only this repository. Do this **before** the next `make github-apply`: the `release-tags` ruleset names the App as its one
+actor (code in `github/`, taking the ID from the `RELEASE_APP_ID` variable), and GitHub refuses the ruleset with
+`HTTP 422 Actor ... integration must be part of the ruleset source or owner organization` while the App is not
+installed. The fix is to install the App and rerun `make github-apply`; it updates in place, so the rerun is safe.
+
+### 9.4 Set the variables
+
+✏️ Sets each variable of the vars-file, repository and environment ones, with `gh variable set`.
+
+```bash
+F=~/platform-config/github-vars.env
+while IFS='=' read -r k v; do
+  case "$k" in
+    ''|\#*|REVIEWER_USER_ID) continue ;;
+    ENV_*) e="${k#ENV_}"; gh variable set "${e#*_}" --env "${e%%_*}" --body "$v" -R "${GH_REPO}" ;;
+    *) gh variable set "$k" --body "$v" -R "${GH_REPO}" ;;
+  esac
+done < "$F"
+```
+
+Expect one `✓ Created/Updated variable …` line per name. Then the settings check's `variables` line is `OK`.
+Re-run 9.2 to see them.
+
+### 9.5 The App's private key 🔐
+
+Generate it on the App's page, in the **Private keys** section (**Credentials → Key pairs**; that location
+wording is added for completeness, not from the session): choose
+**Generate a private key**. The browser downloads a `.pem` file. The script never sets secrets; store it
+yourself, reading from the file so it never appears on screen, and then delete the local copy (a new key can be
+generated any time).
+
+✏️ 🔐 The `rm` runs only if the upload succeeded (`&&`), so a failed upload keeps the key and you can retry.
+
+```bash
+ls ~/Downloads/*.pem
+KEY_FILE="${HOME}/Downloads/paste-the-file-name.private-key.pem"
+gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < "${KEY_FILE}" \
+  && rm -f "${KEY_FILE}"
+gh secret list --env release --repo "${GH_REPO}"
+```
+
+Expect: the `ls` shows exactly the file you mean (the real file ended in `.private-key.pem`); the secret list
+then shows `RELEASE_APP_PRIVATE_KEY` with an update time. If `gh secret set` fails, the file is still there:
+fix the cause below and run it again. **Pitfalls hit here:**
+
+- `<the-file>` is a placeholder. Typing it literally, or leaving it, gives "No such file". Replace it with the
+  real name printed by `ls`.
+- `ls` says "No such file" (the key was never generated, or was saved elsewhere). Search with
+  `ls ~/Downloads/*.pem` and look in the browser's download list. Generate a key if there is none.
+- A shell glob in a redirect (`< ~/Downloads/name.*.pem`): in bash it fails when it matches nothing or more than
+  one file ("ambiguous redirect"); in zsh (with `MULTIOS`, the default) a glob that matches two files
+  concatenates both into the input, so you could upload two keys joined together. Use the full exact name.
+- `gh secret set` reports "Not Found" when `GH_REPO` does not name the real repository (a hyphen versus an
+  underscore). `printf '%s\n' "${GH_REPO}"` first; the owner's env file had the template default, and the
+  repository name had to be corrected there (and the command given the explicit repository once).
+### 9.6 The first check from GitHub: `deploy-ops` `check`
+
+The `check` operation logs in through WIF, gets the cluster credentials through the DNS endpoint, runs
+`kubectl version` and `kubectl auth can-i --list` in the namespace. It is read-only. It runs only for a
+workflow file that is on the default branch.
+
+✏️ (starts a workflow run; changes nothing in the cluster)
+
+```bash
+for e in dev qa; do
+  gh workflow run deploy-ops.yml --repo "${GH_REPO}" --ref main -f environment="${e}" -f operation=check
+done
+sleep 5; gh run list --repo "${GH_REPO}" --workflow deploy-ops.yml --limit 2
+```
+
+🔍 Follow the latest run, or open a finished one.
+
+```bash
+gh run watch --repo "${GH_REPO}" "$(gh run list --repo "${GH_REPO}" --workflow deploy-ops.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+RUN_ID="paste-a-run-id-here"
+gh run view "${RUN_ID}" --repo "${GH_REPO}"
+```
+
+Expect: green runs whose log shows a server version and a short `can-i --list` for the namespace (the
+deployer's Helm verbs). `production` runs only from a `v*` tag (its branch policy refuses `main`), so its
+first check waits for the first tag. If a run fails with `getAccessToken denied`, see 14: three separate
+causes, all met here (the immutable subject, the zsh-mangled member and the propagation wait), and the fix
+in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that environment.
+
+
+---
+
+## 10. Read-only live-config export
+
+Run from: anywhere, env file sourced. Goal: a private snapshot of the hand-built setup, the input for writing
+and checking the OpenTofu code. Every command only reads; the files hold IDs, so the folder is private.
+
+🔍 ✏️ (writes files in `~/platform-config/live`, mode `600`)
+
+```bash
+source ~/gke-setup.env
+D="${HOME}/platform-config/live"; mkdir -p "${D}" && chmod 700 "${D}"
+
+gcloud container clusters describe "${CLUSTER}" --location="${ZONE}" --format=yaml > "${D}/cluster.yaml"
+gcloud container node-pools describe default-pool --cluster="${CLUSTER}" --location="${ZONE}" --format=yaml > "${D}/node-pool.yaml"
+gcloud compute networks describe "${NETWORK}" --format=yaml > "${D}/network.yaml"
+gcloud compute networks subnets describe "${SUBNET}" --region="${REGION}" --format=yaml > "${D}/subnet.yaml"
+gcloud compute routers describe apps-router --region="${REGION}" --format=yaml > "${D}/router.yaml"
+gcloud iam workload-identity-pools providers describe github-oidc --location=global \
+  --workload-identity-pool=github --format=yaml > "${D}/wif-provider.yaml"
+gcloud secrets describe "${SERVICE_NAME}-dev-db-user" --format=yaml > "${D}/secret-sample.yaml"
+
+BILLING_ACCOUNT="$(gcloud billing projects describe "${PROJECT_ID}" --format='value(billingAccountName)' | cut -d/ -f2)"
+gcloud billing budgets list --billing-account="${BILLING_ACCOUNT}" --format=yaml > "${D}/budget.yaml"
+
+chmod 600 "${D}"/*.yaml && ls -l "${D}"
+```
+
+Expect: eight files, each `-rw-------`. The secret export is metadata only (name, replication, labels), never a
+value. Run the whole block: a paste that leaves out the first lines leaves `D` undefined, and the
+`> "${D}/..."` redirects then fail. The budget file is also where section 11 reads the budget's ID.
+
+
+---
