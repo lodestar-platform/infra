@@ -29,6 +29,12 @@ Set them in an untracked `*.local.tfvars` file (git-ignored) or as `TF_VAR_*`:
 `imports.tf` holds the import blocks keyed by name. Blocks that need a numeric ID (rulesets, deployment policies)
 are generated into the untracked `imports.local.tf` by `scripts/github-import-ids.sh` (read-only).
 
+The root adopts settings that already exist, so every environment of `repositories.tf` gets an import block, and a plan fails
+with `Cannot import non-existent remote object` for one that is not on GitHub yet. A new environment sets
+`import_enabled = false` (default `true`, read only by `imports.tf`) and is created instead of adopted. Its deployment
+policies need nothing: `scripts/github-import-ids.sh` generates their imports from the environments the API lists, and a new
+environment has none. Once the environment exists, the flag may be removed.
+
 ## CI
 
 - `plan.yml` plans this root on pull requests that touch it (job `plan-github`), and `drift.yml` plans it weekly on

@@ -1,10 +1,10 @@
 # Import blocks keyed by name only. The ones that need a numeric ID (rulesets, deployment policies) are generated
 # into the untracked imports.local.tf by scripts/github-import-ids.sh. The blocks do nothing once the resources
-# are in state; they may stay.
+# are in state; they may stay. A new environment sets `import_enabled = false` in repositories.tf to be created instead.
 
 locals {
   environment_imports = merge([
-    for repo, v in local.repositories : { for env in keys(try(v.environments, {})) : "${repo}:${env}" => { repo = repo, env = env } }
+    for repo, v in local.repositories : { for env, e in try(v.environments, {}) : "${repo}:${env}" => { repo = repo, env = env } if try(e.import_enabled, true) }
   ]...)
 }
 

@@ -64,8 +64,9 @@ locals {
         }
       }
       environments = {
-        apply-apps = { reviewers_owner = true, branch_patterns = ["main"] }
-        apply-prod = { reviewers_owner = true, wait_timer = 5, branch_patterns = ["main"] }
+        # New environments: import_enabled = false, because an import needs an object that already exists.
+        apply-apps = { reviewers_owner = true, branch_patterns = ["main"], import_enabled = false }
+        apply-prod = { reviewers_owner = true, wait_timer = 5, branch_patterns = ["main"], import_enabled = false }
       }
     }
 
