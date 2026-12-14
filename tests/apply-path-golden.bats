@@ -156,6 +156,7 @@ apply() {
 }
 
 @test "ci-apply exit 1: a missing summary argument is a usage error" {
+  # bug: recorded in OPEN (apply path, a later PR of its own; the golden changes then)
   apply_stub
   apply "$D/apps.tfplan" "$(printf '0%.0s' $(seq 1 64))"
   [ "$status" -eq 1 ]
@@ -239,6 +240,7 @@ apply() {
 }
 
 @test "ci-apply exit 5: tofu is missing (bash's own message goes to the unpublished log, so no clause is printed)" {
+  # bug: recorded in OPEN (apply path, a later PR of its own; the golden changes then)
   local c
   mkdir -p "$D/nobin"
   for c in bash env dirname mktemp chmod cp sha256sum cut rm grep jq sed tr sort head tail wc awk cat; do
