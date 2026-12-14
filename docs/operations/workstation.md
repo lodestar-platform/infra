@@ -155,12 +155,13 @@ make checkov
 make shellcheck
 make actions
 make secrets
+make names-check
 make check
 ```
 
 Expected: each ends without an error. `lint` is `tflint` then `checkov`; `test` runs `tofu test` per root and `bats tests/`;
-`actions` is actionlint and zizmor (offline) over `.github/`; `secrets` is gitleaks over the git history; `check` runs
-`fmt`, `validate`, `lint`, `test`, `shellcheck`, `secrets` and `actions`. Run `make check` before every push.
+`actions` is actionlint and zizmor (offline) over `.github/`; `secrets` is gitleaks over the git history; `names-check` reports the names that break `NAMING.md` (report-only for now); `check` runs
+`fmt`, `validate`, `lint`, `test`, `shellcheck`, `secrets`, `actions` and `names-check`. Run `make check` before every push.
 
 #### Every script in `scripts/`
 

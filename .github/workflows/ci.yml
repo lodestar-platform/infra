@@ -56,7 +56,7 @@ jobs:
         with:
           enable-cache: false
       - run: make tools
-      - run: make shellcheck secrets
+      - run: make shellcheck secrets names-check
 
   workflows:
     name: Workflows (actionlint, zizmor)
