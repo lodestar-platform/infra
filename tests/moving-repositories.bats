@@ -122,7 +122,7 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 
 @test "the planner's subject term is anchored: the same pattern in the module, the tests and the runbook" {
   p="^repo:[^:]+:(pull_request|ref:refs/heads/main)\$"
-  for f in modules/gcp-ci-planner/main.tf bootstrap/tests/bootstrap.tftest.hcl bootstrap/prod/tests/prod.tftest.hcl docs/operations/moving-repositories.md; do
+  for f in modules/gcp-ci-planner/main.tf bootstrap/tests/bootstrap.tftest.hcl bootstrap/prod/tests/bootstrap-prod.tftest.hcl docs/operations/moving-repositories.md; do
     grep -qF "matches('${p}')" "$ROOT/$f" || { echo "missing in $f"; return 1; }
   done
   run ! grep -rF "matches(':(pull_request" "$ROOT/modules" "$ROOT/bootstrap" "$ROOT/docs"

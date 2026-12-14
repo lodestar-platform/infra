@@ -22,7 +22,7 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
   find "$D" -name .terraform -prune -exec rm -rf {} +
   rm -f "$D/envs/prod/backend.tf"
   mkdir "$D/envs/prod/tests"
-  cp "$BATS_TEST_DIRNAME/envs-prod/prod.tftest.hcl" "$D/envs/prod/tests/"
+  cp "$BATS_TEST_DIRNAME/envs-prod/envs-prod.tftest.hcl" "$D/envs/prod/tests/"
   run tofu -chdir="$D/envs/prod" init -backend=false -input=false
   [ "$status" -eq 0 ]
   run tofu -chdir="$D/envs/prod" test
@@ -137,7 +137,7 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
 
 @test "the lock file carries both platforms' hashes and the same provider version as envs/apps" {
   diff "$P/.terraform.lock.hcl" "$ROOT/envs/apps/.terraform.lock.hcl"
-  diff "$P/versions.tf" "$ROOT/envs/apps/versions.tf"
+  diff "$P/terraform.tf" "$ROOT/envs/apps/terraform.tf"
 }
 
 @test "the example tfvars holds placeholders only" {
