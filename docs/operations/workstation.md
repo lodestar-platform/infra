@@ -179,6 +179,6 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | `ci-changed.sh` | CI only (`plan.yml`, `apply.yml`) | not run by hand |
 | `ci-superseded.sh` | CI only (`apply.yml`) | not run by hand |
 | `ci-github-inputs.sh` | CI (`plan.yml`, `drift.yml`); `github-apply.sh` calls it | not run by hand |
-| `lib-redact.sh` | sourced by the CI scripts | internal; not run by hand |
+| `lib/redaction.sh` | sourced by the CI scripts | internal; not run by hand |
 | `safe_extract.py` | called by `tools.sh` (extracts the downloaded tool archives safely) | internal; not run by hand |
 | `ci-privileged-roles.txt` | read by `ci-plan-policy.sh` | data, not a script |
