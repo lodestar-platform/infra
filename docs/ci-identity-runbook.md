@@ -409,10 +409,10 @@ The workflows read only the names `GCP_<ROOT>_<ROLE>_<THING>` and `APPLY_MODE`, 
 1. **bootstrap.** The applier's binding names the new environment, so it is replaced:
 
 ```bash
-tofu -chdir=bootstrap plan -input=false 2>&1 | grep -E '^Plan:|No changes'
+tofu -chdir=bootstrap plan -input=false -no-color 2>&1 | grep -E '^Plan:|No changes|^Error'
 ```
 
-Expect `Plan: 1 to add, 0 to change, 1 to destroy.` Then `tofu -chdir=bootstrap apply -input=false`, and answer `yes` only on that same line. Production, once built: the same with `bootstrap/prod`.
+Expect `Plan: 1 to add, 0 to change, 1 to destroy.` `-no-color` keeps the color code from hiding `Plan:` from `^Plan:`, and `^Error` shows a failed plan instead of nothing. Then `tofu -chdir=bootstrap apply -input=false`, and answer `yes` only on that same line. Production, once built: the same with `bootstrap/prod`.
 
 2. **github.** `scripts/github-apply.sh --allow-destroy` (not `make github-apply`: the plan deletes GitHub objects, which the default refuses), after the token routine of [the GitHub settings page](operations/github-settings.md#apply-and-check-the-settings-as-code). The two environments get new names, and a GitHub environment's name is its identity, so each old one is destroyed and a new one created (with its reviewer, wait timer and deployment policy). Expect the summary line `Plan: 0 to import, 4 to add, 0 to change, 4 to destroy, 0 to replace.` (the script's own format; it appends `, 8 to move` when the eight moves of [CI applies](operations/ci-applies.md) are still pending), the four lines `delete module.repository["infra"].github_repository_environment.this["infra-apply-apps"]`, the same for `infra-apply-prod`, and the two `delete ...github_repository_environment_deployment_policy.this["infra-apply-<root>/branch/main"]` lines (2 environments and 2 deployment policies), then `Policy: no hits.` and `This plan destroys 4 GitHub objects (listed above).` Type `destroy` only if exactly those 4 are listed. How that is derived: in `modules/github-repository/main.tf` each environment is one `github_repository_environment` and one `github_repository_environment_deployment_policy` per branch pattern; `github/repositories.tf` has two environments with one pattern (`main`) each, so 2 + 2 = 4 added under the new names and 4 destroyed under the old ones. The new environments carry `import_enabled = false` in `github/repositories.tf`, so they are created, not imported, and the line keeps `0 to import`. Nothing else in the plan depends on the environment names.
 
