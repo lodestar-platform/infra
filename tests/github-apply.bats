@@ -85,6 +85,25 @@ run_apply_tty() {
   run ! grep -q ' apply ' "$TOFU_LOG"
 }
 
+@test "a policy hit says Policy: hit; nothing was applied, exits 3, never prompts" {
+  echo '{"format_version":"1.2","resource_changes":[{"address":"github_repository.x","type":"github_repository","change":{"actions":["delete"]}}]}' > "$PLAN_JSON"
+  run_apply_tty apply
+  [ "$status" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"$output"
+  run ! grep -q 'Type apply' <<<"$output"
+  run ! grep -q ' apply ' "$TOFU_LOG"
+}
+
+@test "an unreadable plan JSON says the policy check failed, exits 1, never prompts" {
+  echo '{"resource_changes":[]}' > "$PLAN_JSON"
+  run_apply_tty apply
+  [ "$status" -eq 1 ]
+  grep -qx '✗ the policy check failed (unreadable plan JSON); nothing was applied' <<<"$output"
+  run ! grep -q 'Policy: hit' <<<"$output"
+  run ! grep -q 'Type apply' <<<"$output"
+  run ! grep -q ' apply ' "$TOFU_LOG"
+}
+
 @test "the plan files are removed on exit" {
   TMPDIR="$D/tmp" ; mkdir -p "$TMPDIR"
   TMPDIR="$TMPDIR" run_apply_tty no
