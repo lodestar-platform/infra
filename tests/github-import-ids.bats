@@ -50,7 +50,7 @@ STUB
 @test "a public repository whose environments call fails is an error" {
   sed -i \
     -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
-    -e 's|printf '"'"'infra false\\ndeploy true\\n'"'"'|printf '"'"'infra false\\ndeploy false\\n'"'"'|' \
+    -e "$PUBLIC_DEPLOY" -e 's|"api repos/o/deploy/rulesets") .*|"api repos/o/deploy/rulesets") echo "[]" ;;|' \
     "$D/bin/gh"
   PATH="$D/bin:$PATH" run "$D/s/github-import-ids.sh" o
   [ "$status" -ne 0 ]
@@ -74,7 +74,7 @@ sentinel_ids() { sed -i -e 's/"id":111/"id":"SENTINEL-111"/' -e 's/"id":222/"id"
   cmp "$D/expected.tf" "$D/github/imports.local.tf"
 }
 
-PUBLIC_DEPLOY="s|printf .infra false\\ndeploy true\\n.|printf 'infra false\\ndeploy false\\n'|"
+PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
 
 @test "a rulesets call that fails with 403 on a PUBLIC repository is an error, and no file is written" {
   sed -i -e "$PUBLIC_DEPLOY" "$D/bin/gh"
@@ -111,7 +111,7 @@ PUBLIC_DEPLOY="s|printf .infra false\\ndeploy true\\n.|printf 'infra false\\ndep
 @test "an error mid-loop keeps the old file, leaves no temp file, and exits 1" {
   printf 'SENTINEL-old\n' > "$D/github/imports.local.tf"
   sed -i -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
-    -e "$PUBLIC_DEPLOY" "$D/bin/gh"
+    -e "$PUBLIC_DEPLOY" -e 's|"api repos/o/deploy/rulesets") .*|"api repos/o/deploy/rulesets") echo "[]" ;;|' "$D/bin/gh"
   PATH="$D/bin:$PATH" run "$D/s/github-import-ids.sh" o
   [ "$status" -eq 1 ]
   [ "$(cat "$D/github/imports.local.tf")" = "SENTINEL-old" ]
