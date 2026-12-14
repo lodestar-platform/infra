@@ -522,11 +522,11 @@ can read production state. Follow [CI identity runbook, section 9](ci-identity-r
 in full, with `LODESTAR_REPO` from your env file and `GH_REPO` unset: the 8 secrets and 2 variables, the first
 drift run and the public-log identifier scan. Do not copy its commands here.
 
-In the same sitting, set the applier's two secrets of the environment `infra-apply-prod`
+In the same sitting, set the applier's two secrets of the environment `apply-prod`
 ([CI applies, rollout step 5](operations/ci-applies.md#step-5-production), item 3): once `APPLY_MODE` is `apply`,
 the next merge that touches production waits for your approval and needs them.
 
-Expect (from that section): `gh secret list` shows 8 `TF_PROD_*` secrets and `gh variable list` shows 2; the run
+Expect (from that section): `gh secret list` shows 8 `GCP_PROD_*` secrets and `gh variable list` shows 2; the run
 `Drift envs/prod` succeeds and its summary says `No changes.`; the log scan prints `0`. A permission error right after
 the apply is IAM propagation: wait and run the drift again. A scan count above `0` is a leak: delete the run first,
 then follow that section.

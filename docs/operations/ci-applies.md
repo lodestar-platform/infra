@@ -32,9 +32,9 @@ plan-<root>    as the read-only planner (tofu-planner), no approval needed
   changes + guards pass + mode=apply + APPLY_MODE=apply .... upload the encrypted plan (2 days) and its SHA-256
         |
         v
-apply-<root>   environment infra-apply-<root>: waits for your approval (prod: then a 5-minute timer)
+apply-<root>   environment apply-<root>: waits for your approval (prod: then a 5-minute timer)
   superseded by a later commit to this root? ................. skip with a notice
-  as the applier (tofu-applier), with the environment's secrets APPLY_WIF_PROVIDER and APPLY_SA:
+  as the applier (tofu-applier), with the environment's secrets GCP_<ROOT>_APPLIER_WIF_PROVIDER and GCP_<ROOT>_APPLIER_SA:
   download, check the digest and the encryption, tofu apply <exactly that file>
   verify: tofu plan -detailed-exitcode must report No changes
   delete the artifact, comment on the merged PR, close (or open) the issue "Apply failed in envs/<root>"
@@ -86,7 +86,7 @@ Before you approve, check:
    which only a manual run can set.
 3. On production: the same, and you have time for the 5-minute wait timer that follows the approval.
 
-✏️ Approve in the browser: the run's page, **Review deployments**, tick `infra-apply-<root>`, then **Approve and
+✏️ Approve in the browser: the run's page, **Review deployments**, tick `apply-<root>`, then **Approve and
 deploy** (or **Reject**). The same from the terminal: first the waiting environment's id.
 
 ```bash
@@ -95,7 +95,7 @@ RUN_ID="$(gh run list --workflow apply.yml -R "${LODESTAR_REPO}" --limit 1 --jso
 gh api "repos/${LODESTAR_REPO}/actions/runs/${RUN_ID}/pending_deployments" --jq '.[] | [.environment.id, .environment.name] | @tsv'
 ```
 
-Expect: one line, a number and `infra-apply-apps` (or `infra-apply-prod`). No line: nothing is waiting in that run
+Expect: one line, a number and `apply-apps` (or `apply-prod`). No line: nothing is waiting in that run
 (check `RUN_ID` is the run you mean, with `gh run list --workflow apply.yml -R "${LODESTAR_REPO}" --limit 5`).
 
 ✏️ Approve it (use `state=rejected` to reject; the comment is required and is stored with the approval record):
@@ -221,7 +221,7 @@ revert PR, through the same flow too.
 | Code | Meaning | What to do |
 | --- | --- | --- |
 | 0 | applied, and the verify plan reported `No changes` | nothing |
-| 1 | a usage error, or invalid JSON in a masked input (`TF_PROD_SERVICES`) | a workflow or secret problem: fix it, then start a new run |
+| 1 | a usage error, or invalid JSON in a masked input (`GCP_PROD_SERVICES`) | a workflow or secret problem: fix it, then start a new run |
 | 4 | nothing ran: no plan (`no plan: re-run the workflow`), a symlinked plan, a malformed or wrong digest, or a plan that isn't encrypted; `tofu` never started | start a new run; a wrong digest or an unencrypted plan twice in a row is a security event: stop and investigate |
 | 5 | the apply or the verify plan failed, including a stale plan (`stale: re-run the workflow ...`) and a failed `tofu init` | read the error headlines in the summary; for stale, start a new run; otherwise fix forward |
 | 6 | the apply finished, but the verify plan shows changes (`apply left changes`) | the summary lists the addresses still changing; a dry run (section 3) shows them again; fix the code (a perpetual diff) or start a new run |
@@ -249,7 +249,7 @@ to apply something, merge it or start a new run (section 3).
 
 The encrypted plan is kept for 2 days. An approval after that, or a re-run as above, fails at
 `Download the encrypted plan` with nothing applied. Start a new run with `mode=apply`: a plan that old is likely
-stale anyway. If the apply job says `not configured: ... (APPLY_* are secrets of the environment infra-apply-<root>)`,
+stale anyway. If the apply job says `not configured: ... (GCP_<ROOT>_APPLIER_* are secrets of the environment apply-<root>)`,
 the environment secrets are missing: set them (rollout step 2d, or 5 for prod), then start a new run.
 
 ## 7. Force-unlock (break-glass)
@@ -511,7 +511,7 @@ tofu -chdir=bootstrap plan
 Expect: `Apply complete! Resources: 16 added, 1 changed, 0 destroyed.`, then `No changes.` A `SERVICE_DISABLED` or a
 permission error right after: wait 2 to 3 minutes, plan into a new file and apply that.
 
-**2d. The environments and their secrets.** `infra-apply-apps` and `infra-apply-prod` (you as the required reviewer,
+**2d. The environments and their secrets.** `apply-apps` and `apply-prod` (you as the required reviewer,
 administrators can't bypass the rules (`can_admins_bypass: false`), `main` only, a 5-minute wait on prod) are code in
 `github/` ([its README](../../github/README.md)): the owner runs `make github-apply` locally. The secrets are never
 set by OpenTofu; `scripts/github-settings-check.sh` verifies that each environment has a required reviewer.
@@ -520,9 +520,9 @@ set by OpenTofu; `scripts/github-settings-check.sh` verifies that each environme
 
 ```bash
 unset GH_REPO
-printf '%s' "$(tofu -chdir=bootstrap output -raw applier_workload_identity_provider)" | gh secret set GCP_APPS_APPLIER_WIF_PROVIDER --env infra-apply-apps -R "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap output -raw applier_service_account)" | gh secret set GCP_APPS_APPLIER_SA --env infra-apply-apps -R "${LODESTAR_REPO}"
-gh secret list --env infra-apply-apps -R "${LODESTAR_REPO}" | cut -f1
+printf '%s' "$(tofu -chdir=bootstrap output -raw applier_workload_identity_provider)" | gh secret set GCP_APPS_APPLIER_WIF_PROVIDER --env apply-apps -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw applier_service_account)" | gh secret set GCP_APPS_APPLIER_SA --env apply-apps -R "${LODESTAR_REPO}"
+gh secret list --env apply-apps -R "${LODESTAR_REPO}" | cut -f1
 ```
 
 Expect: two `Set Actions secret` lines, then `GCP_APPS_APPLIER_SA` and `GCP_APPS_APPLIER_WIF_PROVIDER`. An error from `tofu output`
@@ -592,7 +592,7 @@ step 3 on this run too. From now on, every change to `envs/apps` goes through me
 ### Step 5: production
 
 When production is built ([production runbook](../production-runbook.md)): the same steps, on `bootstrap/prod` and
-`infra-apply-prod`. Production is new, so nothing is imported or released: `bootstrap/prod` creates its planner and
+`apply-prod`. Production is new, so nothing is imported or released: `bootstrap/prod` creates its planner and
 its applier from the start.
 
 **Prerequisite:** the owner follow-up 1 of section 10, a detection control for the CI identities' IAM, has landed
@@ -606,19 +606,19 @@ before production gets an applier. Don't start step 5 without it.
    expect 6 lines, each ending in `: 0`, and stop otherwise.
 2. **`envs/prod`**, the first build, by hand (production runbook step 3): `Plan: N to add, 0 to change, 0 to destroy.`
    with N from its step 3.3 (N = 23 + 10 * S + K, computed from the config, not yet observed in a real plan; if your plan differs, stop and compare the resource list with `tofu state list`/the plan's resource addresses), then `No changes.` Stop on any destroy or replace.
-3. **The secrets:** the planner's `TF_PROD_*` secrets (production runbook step 4), and the applier's, in the
+3. **The secrets:** the planner's `GCP_PROD_PLANNER_*` and `GCP_PROD_*` secrets (production runbook step 4), and the applier's, in the
    production terminal:
 
 🔐
 
 ```bash
 unset GH_REPO
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_workload_identity_provider)" | gh secret set GCP_PROD_APPLIER_WIF_PROVIDER --env infra-apply-prod -R "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_service_account)" | gh secret set GCP_PROD_APPLIER_SA --env infra-apply-prod -R "${LODESTAR_REPO}"
-gh secret list --env infra-apply-prod -R "${LODESTAR_REPO}" | cut -f1
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_workload_identity_provider)" | gh secret set GCP_PROD_APPLIER_WIF_PROVIDER --env apply-prod -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_service_account)" | gh secret set GCP_PROD_APPLIER_SA --env apply-prod -R "${LODESTAR_REPO}"
+gh secret list --env apply-prod -R "${LODESTAR_REPO}" | cut -f1
 ```
 
-Expect: `GCP_PROD_APPLIER_SA` and `GCP_PROD_APPLIER_WIF_PROVIDER`. Set them in the same sitting as the `TF_PROD_*` secrets: with
+Expect: `GCP_PROD_APPLIER_SA` and `GCP_PROD_APPLIER_WIF_PROVIDER`. Set them in the same sitting as the `GCP_PROD_*` secrets: with
 `APPLY_MODE=apply`, the next merge that touches prod waits for approval and needs them.
 
 4. **The dry run:** `gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=prod -f mode=plan`. Expect the job
@@ -768,7 +768,7 @@ non-zero exit if it failed. The summary of a run is on its page: `gh run view "$
 
 ### Approve an environment deployment
 
-The `Apply` run waits on the environment `infra-apply-apps` or `infra-apply-prod` (production adds a 5-minute wait
+The `Apply` run waits on the environment `apply-apps` or `apply-prod` (production adds a 5-minute wait
 after approval). The only reviewer is the owner, set in `github/repositories.tf` (an owner-only decision); the
 deployment is limited to `main`. Approve in the browser or from the terminal: [section 2](#2-approving-a-run-and-reading-the-summary).
 

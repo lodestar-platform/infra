@@ -99,7 +99,7 @@ root and module.
 2. On `main`, `apply.yml` plans the changed root again as the read-only planner, checks the plan against the policy
    guards (no destroy, privileged IAM or identity change without an explicit input on a manual run), and uploads the
    encrypted plan.
-3. The owner reviews the summary and approves the run in the GitHub environment `infra-apply-<root>`.
+3. The owner reviews the summary and approves the run in the GitHub environment `apply-<root>`.
 4. The applier applies exactly that plan, and a verify plan must report `No changes`. The run comments on the merged
    PR; a failure opens the issue "Apply failed in envs/<root>".
 

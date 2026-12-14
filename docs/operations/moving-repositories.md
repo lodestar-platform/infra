@@ -41,7 +41,7 @@ plan is a stop.
 - Until your approved applies of step 2, the merge's own push run of `apply.yml` ends red on the `identity` and
   `privileged-iam` guards for `envs/apps` (and `envs/prod` when built), and `drift.yml` reports changes. Both are
   expected: the code is ahead of the live identities.
-- `APPLY_ENABLED` is as you left it, and the two values decide how `envs/apps` and `envs/prod` are applied below. With
+- `APPLY_MODE` is as you left it, and the two values decide how `envs/apps` and `envs/prod` are applied below. With
   `true`, by the CI dispatches of 2c, 2d and 8b (a normal approved apply). With `plan` or unset, `apply.yml` uploads no
   plan to approve, so apply those roots locally, the way 2a does `bootstrap/` (the local block is in 2c). The note above
   about the red push run applies with `true` or `plan`.
@@ -200,7 +200,7 @@ gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=apps -f mode=plan
 gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=apps -f mode=apply -f allow_identity_change=true -f allow_privileged_iam=true
 ```
 
-With `APPLY_ENABLED` at `plan` or unset, skip the second dispatch and apply by hand, as in 2a (the same `rm -f` after):
+With `APPLY_MODE` at `plan` or unset, skip the second dispatch and apply by hand, as in 2a (the same `rm -f` after):
 
 ```bash
 tofu -chdir=envs/apps init
@@ -322,7 +322,7 @@ gh run watch "${RUN_ID}" -R "${SCRATCH_REPO}" --exit-status
 Expect: the run ends green (the planner's login by repository ID).
 
 🔍 A pull request whose plan job logs in, as in step 3, with `SCRATCH_REPO` in place of `LODESTAR_REPO`. Expect: `Plan
-envs/apps` is `pass`. If `APPLY_ENABLED` is on by now, also an approved `apply.yml` run, for the applier's by-ID member:
+envs/apps` is `pass`. If `APPLY_MODE` is `apply` by now, also an approved `apply.yml` run, for the applier's by-ID member:
 the harmless change of [ci-applies.md, step 4](ci-applies.md#step-4-the-first-real-run), approved as there. Expect: it
 ends with `Verify: No changes.`
 
@@ -409,8 +409,8 @@ gh variable list -R "${LODESTAR_REPO}" | cut -f1
 gh api "repos/${LODESTAR_REPO}/environments" --jq '.environments[].name'
 ```
 
-Expect: the same secrets (including `TF_GITHUB_TRANSFER_OWNER_ID`), variables and environments (`infra-apply-apps`,
-`infra-apply-prod` when built) as before. A missing one: stop and set it again.
+Expect: the same secrets (including `TF_GITHUB_TRANSFER_OWNER_ID`), variables and environments (`apply-apps`,
+`apply-prod` when built) as before. A missing one: stop and set it again.
 
 🔍 The template check of step 5 again, for each repository, with the new names. Expect: the same output.
 
