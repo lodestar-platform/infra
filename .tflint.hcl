@@ -6,3 +6,9 @@ plugin "google" {
   version = "0.41.0"
   source  = "github.com/terraform-linters/tflint-ruleset-google"
 }
+
+# N6.1: snake_case names. The UPPER_SNAKE outputs of envs/apps and envs/prod carry a `# tflint-ignore` comment
+# with their removal date (2027-01-15); the rule has no exclusion list.
+rule "terraform_naming_convention" {
+  enabled = true
+}
