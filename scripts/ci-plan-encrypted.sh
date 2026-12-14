@@ -30,10 +30,10 @@ EOF_USAGE
 esac
 
 f="${1:?usage: ci-plan-encrypted.sh <plan-file>}"
-if [[ -s "$f" ]] && jq -se '
+if [[ -s "${f}" ]] && jq -se '
     length == 1 and (.[0] | type == "object" and (keys == ["encrypted_data", "encryption_version", "meta"])
     and (.encrypted_data | type == "string" and length > 0)
-    and (.encryption_version | type == "string") and (.meta | type == "object"))' "$f" >/dev/null 2>&1; then
+    and (.encryption_version | type == "string") and (.meta | type == "object"))' "${f}" >/dev/null 2>&1; then
   exit 0
 fi
 echo "::error::the plan file is not an OpenTofu encrypted plan"

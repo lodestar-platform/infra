@@ -65,14 +65,14 @@ json="${1:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 summary="${2:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 here="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source-path=SCRIPTDIR source=lib-redact.sh
-. "$here/lib-redact.sh"
+. "${here}/lib-redact.sh"
 mask_json
 
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
   case "${!v:-false}" in true | false) ;; *) echo "::error::${v} must be true or false"; exit 1 ;; esac
 done
 
-hits="$(jq -sr --rawfile roles "$here/ci-privileged-roles.txt" "$SAFE_ADDR_JQ"'
+hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${SAFE_ADDR_JQ}"'
   if length == 1 and (.[0] | type == "object" and has("format_version")) then .[0] else error("not a plan") end
   | def strip: gsub("\\[(\"([^\"\\\\]|\\\\.)*\"|[0-9]+)\\]"; "");
   def calls($p): to_entries[] | ($p + "module." + .key) as $m
@@ -121,31 +121,31 @@ hits="$(jq -sr --rawfile roles "$here/ci-privileged-roles.txt" "$SAFE_ADDR_JQ"'
        else empty end)
     ] | unique[]
   | "\(.[0])\t- \(.[0]): \($addr | safe_addr) (\($a)\(if .[1] then ", " + .[1] else "" end))"
-' "$json" 2>/dev/null)" || { echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"; exit 1; }
+' "${json}" 2>/dev/null)" || { echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"; exit 1; }
 
 block=0
 while IFS=$'\t' read -r guard _; do
-  case "$guard" in
+  case "${guard}" in
     github-destroy) allow="${ALLOW_GITHUB_DESTROY:-false}" ;;
     destroy | deletion-protection) allow="${ALLOW_DESTROY:-false}" ;;
     privileged-iam) allow="${ALLOW_PRIVILEGED_IAM:-false}" ;;
     identity) allow="${ALLOW_IDENTITY_CHANGE:-false}" ;;
     *) continue ;;
   esac
-  [[ "$allow" == true ]] || block=1
-done <<<"$hits"
+  [[ "${allow}" == true ]] || block=1
+done <<<"${hits}"
 
 {
   for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
     if [[ "${!v:-false}" == true ]]; then echo "- \`${v,,}\` used"; fi
   done
-  if [[ -n "$hits" ]]; then printf '%s\n' '```text'; cut -f2- <<<"$hits"; printf '%s\n' '```'; fi
-} | redact >>"$summary"
+  if [[ -n "${hits}" ]]; then printf '%s\n' '```text'; cut -f2- <<<"${hits}"; printf '%s\n' '```'; fi
+} | redact >>"${summary}"
 
 n=0
-if [[ -n "$hits" ]]; then n="$(wc -l <<<"$hits")"; fi
+if [[ -n "${hits}" ]]; then n="$(wc -l <<<"${hits}")"; fi
 echo "policy: ${n} hits, see the summary"
-if [[ "$block" -eq 1 ]]; then
+if [[ "${block}" -eq 1 ]]; then
   echo "::error::the plan hits a policy guard that no allow_* input allows; see the summary"
   exit 3
 fi

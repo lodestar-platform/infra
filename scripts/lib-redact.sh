@@ -55,17 +55,17 @@ redact() {
 mask_json() {
   local name leaf out n=0
   for name in ${CI_MASK_JSON:-}; do
-    out="$(printenv "$name" | jq -r '
+    out="$(printenv "${name}" | jq -r '
       [.. | scalars | select(type == "string" or type == "number") | tostring | split("\n")[] | select(length > 0)] as $l
       | ($l + [$l[] | select(test("^[^/]+/[^/]+$")) | split("/")[]]) as $m
       | ($m + [$m[] | select(contains(".")) | (gsub("\\."; "\\."), gsub("\\."; "\\\\."))]) | unique | .[]' 2>/dev/null)" ||
       { echo "::error::${name} is not valid JSON"; exit 1; }
     while IFS= read -r leaf; do
-      [[ -n "$leaf" ]] || continue
+      [[ -n "${leaf}" ]] || continue
       echo "::add-mask::${leaf}"
       n=$((n + 1))
       export "REDACT_LEAF_${n}=${leaf}"
-    done <<<"$out"
+    done <<<"${out}"
   done
 }
 #
