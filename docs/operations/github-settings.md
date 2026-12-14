@@ -70,7 +70,7 @@ unset GITHUB_TOKEN
 ```
 
 Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
-printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...`, one line per change and the policy
+printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
 result, then asks `Type apply to continue:`. Only `apply` applies the saved plan; anything else prints `✗ not confirmed (the answer was not apply); nothing was changed` on stderr, then `Not applied.`, exits 0 and applies
 nothing. The answer is read from the terminal only: a pipe (`yes apply | make github-apply`) no longer answers it, and with no
 terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop

@@ -38,14 +38,16 @@ tofu -chdir="${root}/github" init -no-color -input=false >/dev/null
 tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
 tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
 
-# Counts and one line per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
+# Counts (plus ", N to move" only when a moved block applies) and one line per move and per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
 # that only sensitivity markers differ; never a value.
 jq -r '
   def imp: .change.importing != null;
   def act: .change.actions;
   [(.resource_changes // [])[]] as $c
-  | def n(f): [$c[] | select(f)] | length;
-  "Plan: \(n(imp)) to import, \(n(act == ["create"])) to add, \(n(act == ["update"])) to change, \(n(act == ["delete"])) to destroy, \(n(act == ["delete", "create"] or act == ["create", "delete"])) to replace.",
+  | def mv: .previous_address != null and .previous_address != .address;
+  def n(f): [$c[] | select(f)] | length;
+  "Plan: \(n(imp)) to import, \(n(act == ["create"])) to add, \(n(act == ["update"])) to change, \(n(act == ["delete"])) to destroy, \(n(act == ["delete", "create"] or act == ["create", "delete"])) to replace\(n(mv) as $m | if $m > 0 then ", \($m) to move" else "" end).",
+  ($c[] | select(mv) | "move \(.previous_address) -> \(.address)"),
   ($c[] | select((act != ["no-op"] and act != ["read"]) or imp)
     | (act | if . == ["create"] then "create" elif . == ["update"] then "update" elif . == ["delete"] then "delete"
         elif . == ["delete", "create"] or . == ["create", "delete"] then "replace" else "" end) as $a
