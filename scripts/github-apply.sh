@@ -8,18 +8,25 @@
 # (every ALLOW_* false), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
 # Otherwise it asks `Type apply to apply this plan:` and applies only the saved plan file on exactly `apply`;
 # any other answer exits 0 and applies nothing. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
-set -Eeuo pipefail
-
-: "${GITHUB_TOKEN:?export GITHUB_TOKEN (a short-lived, fine-grained write token limited to the organization; see github/README.md) first}"
-# The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
-if ! { : </dev/tty; } 2>/dev/null; then
-  echo "✗ Not applied: no terminal. Run \`make github-apply\` in a terminal." >&2
-  exit 2
-fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${here}/lib/common.sh"
+lib_init
+
+usage() { echo "Usage: GITHUB_TOKEN=<fine-grained write token> scripts/github-apply.sh   (or: make github-apply); -h prints this"; }
+case "${1:-}" in
+  -h | --help) usage && exit 0 ;;
+  '') ;;
+  *) usage_error "unexpected argument: $1" ;;
+esac
+
+need_env GITHUB_TOKEN
+# The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
+{ : </dev/tty; } 2>/dev/null || die "Not applied: no terminal. Run \`make github-apply\` in a terminal." 2
 root="$(dirname "${here}")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
+cleanup_add "${work}"
+# shellcheck disable=SC2154 # GITHUB_TOKEN comes from the caller; need_env checked it
 export GH_TOKEN="${GITHUB_TOKEN}"
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
 
@@ -64,8 +71,7 @@ fi
 code=0
 "${here}/ci-plan-policy.sh" "${work}/plan.json" "${work}/policy.md" >/dev/null || code=$?
 if [[ "${code}" -eq 1 ]]; then # no summary file is written on this path
-  echo "✗ the policy check failed (unreadable plan JSON); nothing was applied" >&2
-  exit 1
+  die "the policy check failed (unreadable plan JSON); nothing was applied"
 fi
 cat "${work}/policy.md"
 if [[ "${code}" -ne 0 ]]; then
@@ -74,15 +80,11 @@ if [[ "${code}" -ne 0 ]]; then
 fi
 echo "Policy: no hits."
 
-# confirm_word <prompt> <word>: asks on the terminal, never stdin; succeeds only when the answer is exactly <word>.
-confirm_word() {
-  local answer=""
-  printf '%s' "$1"
-  read -r answer </dev/tty || answer=""
-  echo
-  [[ "${answer}" == "$2" ]]
-}
-if ! confirm_word "Type apply to apply this plan: " apply; then
+# confirm_word dies on a wrong answer; a subshell keeps that to "Not applied." and exit 0 (the library's message is the reason, on stderr).
+confirmed=0
+(confirm_word apply) || confirmed=1
+echo # the line break after the answer, on stdout as before
+if [[ "${confirmed}" -ne 0 ]]; then
   echo "Not applied."
   exit 0
 fi
