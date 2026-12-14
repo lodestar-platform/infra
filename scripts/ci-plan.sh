@@ -52,11 +52,11 @@ summary="${1:?usage: ci-plan.sh <summary-file>}"
 dir="${CI_PLAN_DIR:-envs/apps}"
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-plan.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-log="$work/tofu.log"
-plan="${CI_PLAN_OUT:-$work/plan}"
-json="${CI_PLAN_JSON:-$work/plan.json}"
-for f in "$plan" "$json"; do
-  [[ "$f" == /* ]] || { echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"; exit 1; }
+log="${work}/tofu.log"
+plan="${CI_PLAN_OUT:-${work}/plan}"
+json="${CI_PLAN_JSON:-${work}/plan.json}"
+for f in "${plan}" "${json}"; do
+  [[ "${f}" == /* ]] || { echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"; exit 1; }
 done
 
 # shellcheck source-path=SCRIPTDIR source=lib-redact.sh
@@ -65,23 +65,23 @@ mask_json
 
 fail() {
   echo "::error::$1; the full log is not published, only its error lines follow"
-  error_clauses <"$log" || true
+  error_clauses <"${log}" || true
   exit 1
 }
 
-tofu -chdir="$dir" init -no-color -input=false >"$log" 2>&1 || fail "tofu init failed"
+tofu -chdir="${dir}" init -no-color -input=false >"${log}" 2>&1 || fail "tofu init failed"
 
 code=0
-tofu -chdir="$dir" plan -no-color -lock=false -input=false -detailed-exitcode -out="$plan" >>"$log" 2>&1 || code=$?
-if [[ "$code" -ne 0 && "$code" -ne 2 ]]; then fail "tofu plan failed"; fi
+tofu -chdir="${dir}" plan -no-color -lock=false -input=false -detailed-exitcode -out="${plan}" >>"${log}" 2>&1 || code=$?
+if [[ "${code}" -ne 0 && "${code}" -ne 2 ]]; then fail "tofu plan failed"; fi
 
-tofu -chdir="$dir" show -no-color -json "$plan" >"$json" 2>>"$log" || fail "tofu show failed"
+tofu -chdir="${dir}" show -no-color -json "${plan}" >"${json}" 2>>"${log}" || fail "tofu show failed"
 
 # A ruleset update whose only difference is its bypass list, with none visible before, is hidden: GitHub returns
 # bypass_actors only to callers with write access, so the read-only App always plans to add it. It is listed apart and
 # does not count as a change (nor does it make the exit code 2); the owner's token and applies enforce the list.
 # shellcheck disable=SC2016
-JQ_DEFS="$SAFE_ADDR_JQ"'
+JQ_DEFS="${SAFE_ADDR_JQ}"'
   def imp: .change.importing != null;
   def hidden: (.type == "github_repository_ruleset" or .type == "github_organization_ruleset")
     and .change.actions == ["update"] and (imp | not)
@@ -104,12 +104,12 @@ JQ_SUMMARY='
   (if ($c | length) == 0 then "No changes."
    else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"), "```" end)
 '
-jq -r "${JQ_DEFS}${JQ_SUMMARY}" "$json" | redact >"$summary"
+jq -r "${JQ_DEFS}${JQ_SUMMARY}" "${json}" | redact >"${summary}"
 
 # The effective exit code: 2 (changes) only when something other than a hidden bypass list changed.
-if [[ "$code" -eq 2 ]]; then
+if [[ "${code}" -eq 2 ]]; then
   jq -e "${JQ_DEFS}"'
-    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "$json" >/dev/null && code=0
+    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "${json}" >/dev/null && code=0
 fi
 
-echo "exitcode=$code" >>"${GITHUB_OUTPUT:-/dev/null}"
+echo "exitcode=${code}" >>"${GITHUB_OUTPUT:-/dev/null}"
