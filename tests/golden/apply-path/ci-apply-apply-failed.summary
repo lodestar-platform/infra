@@ -1,0 +1,6 @@
+tofu apply failed
+
+```text
+Error: creating instance (Error 403)
+Error: creating *** failed
+```

@@ -1,0 +1,2 @@
+policy: 1 hits, see the summary
+::error::the plan hits a policy guard that no allow_* input allows; see the summary

@@ -1,0 +1,3 @@
+Apply: 3 added, 1 changed, 2 destroyed.
+::error::tofu verify plan failed; the full log is not published, only its error clauses follow
+Error: verify *** broke

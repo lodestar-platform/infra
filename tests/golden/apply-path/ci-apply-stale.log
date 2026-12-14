@@ -1,0 +1,2 @@
+::error::stale: re-run the workflow (the state changed after the plan; nothing was applied); the full log is not published, only its error clauses follow
+Error: Saved plan is stale
