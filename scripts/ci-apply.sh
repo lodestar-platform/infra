@@ -53,7 +53,10 @@ want="${2:?${usage}}"
 summary="${3:?${usage}}"
 dir="${CI_PLAN_DIR:?CI_PLAN_DIR must name the env root}"
 for f in "${plan}" "${summary}"; do
-  [[ "${f}" == /* ]] || { echo "::error::the plan file and the summary file must be absolute paths"; exit 1; }
+  [[ "${f}" == /* ]] || {
+    echo "::error::the plan file and the summary file must be absolute paths"
+    exit 1
+  }
 done
 
 here="$(dirname "${BASH_SOURCE[0]}")"
@@ -80,7 +83,10 @@ cp -P -- "${plan}" "${copy}"
 [[ -f "${copy}" && ! -L "${copy}" ]] || refuse "the plan file is a symlink"
 [[ "${want}" =~ ^[0-9a-f]{64}$ ]] || refuse "the expected digest is not 64 lowercase hex characters"
 [[ "$(sha256sum "${copy}" | cut -d' ' -f1)" == "${want}" ]] || refuse "the plan digest does not match"
-"${here}/ci-plan-encrypted.sh" "${copy}" || { printf 'the plan file is not an OpenTofu encrypted plan\n' >"${summary}"; exit 4; }
+"${here}/ci-plan-encrypted.sh" "${copy}" || {
+  printf 'the plan file is not an OpenTofu encrypted plan\n' >"${summary}"
+  exit 4
+}
 
 fail() {
   local e
