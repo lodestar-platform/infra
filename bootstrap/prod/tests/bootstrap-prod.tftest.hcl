@@ -17,7 +17,7 @@ variables {
 }
 
 override_resource {
-  target = module.ci_planner.google_service_account.planner
+  target = module.ci_planner.google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-planner@my-project-id.iam.gserviceaccount.com"
     email = "tofu-planner@my-project-id.iam.gserviceaccount.com"
@@ -25,7 +25,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.applier[0].google_service_account.applier
+  target = module.applier[0].google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-applier@my-project-id.iam.gserviceaccount.com"
     email = "tofu-applier@my-project-id.iam.gserviceaccount.com"
@@ -36,15 +36,15 @@ run "apis_include_serviceusage" {
   command = plan
 
   assert {
-    condition     = contains(keys(google_project_service.apis), "serviceusage.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "serviceusage.googleapis.com")
     error_message = "Service Usage must be enabled (the production env root bills requests to the project)"
   }
   assert {
-    condition     = length(google_project_service.apis) == 7
+    condition     = length(google_project_service.this) == 7
     error_message = "cloudkms, storage, serviceusage, cloudresourcemanager, iam, iamcredentials and sts"
   }
   assert {
-    condition     = contains(keys(google_project_service.apis), "iamcredentials.googleapis.com") && contains(keys(google_project_service.apis), "sts.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "iamcredentials.googleapis.com") && contains(keys(google_project_service.this), "sts.googleapis.com")
     error_message = "CI exchanges tokens before envs/prod's first apply: IAM Credentials and STS are enabled here"
   }
 }

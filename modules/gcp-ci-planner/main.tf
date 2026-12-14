@@ -15,16 +15,16 @@ locals {
   ])
 }
 
-resource "google_iam_workload_identity_pool" "ci" {
+resource "google_iam_workload_identity_pool" "this" {
   project                   = var.project_id
   workload_identity_pool_id = var.pool_id
   display_name              = var.pool_display_name
 }
 
-resource "google_iam_workload_identity_pool_provider" "ci" {
+resource "google_iam_workload_identity_pool_provider" "this" {
   # checkov:skip=CKV_GCP_125:the condition pins the immutable owner ID and repository ID, a workflow file of the calling repository (startsWith on the repository claim) and the file and ref by pattern, which is stricter than the repository-name check
   project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.ci.workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
   workload_identity_pool_provider_id = var.provider_id
   display_name                       = var.provider_display_name
   attribute_condition                = local.attribute_condition
@@ -44,46 +44,46 @@ resource "google_iam_workload_identity_pool_provider" "ci" {
   }
 }
 
-resource "google_service_account" "planner" {
+resource "google_service_account" "this" {
   project      = var.project_id
   account_id   = "tofu-planner"
   display_name = "OpenTofu planner (CI, read-only)"
 }
 
 # One member: the condition already limits the contexts, and the applier provider does not map planner_repo.
-resource "google_service_account_iam_member" "wif_by_id" {
-  service_account_id = google_service_account.planner.name
+resource "google_service_account_iam_member" "this" {
+  service_account_id = google_service_account.this.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.planner_repo/${var.github_repo_id}"
 
-  depends_on = [google_iam_workload_identity_pool.ci]
+  depends_on = [google_iam_workload_identity_pool.this]
 }
 
-resource "google_project_iam_member" "planner" {
+resource "google_project_iam_member" "this" {
   # checkov:skip=CKV_GCP_117:roles/viewer is the read-only role `tofu plan` needs to refresh every resource; the identity has no write role (the module test fails on one)
   for_each = local.project_roles
 
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.planner.email}"
+  member  = "serviceAccount:${google_service_account.this.email}"
 }
 
 # The gcs backend only reads and lists objects with -lock=false (no bucket metadata call), so objectViewer on the bucket is enough.
-resource "google_storage_bucket_iam_member" "state" {
+resource "google_storage_bucket_iam_member" "this" {
   bucket = var.state_bucket
   role   = "roles/storage.objectViewer"
-  member = "serviceAccount:${google_service_account.planner.email}"
+  member = "serviceAccount:${google_service_account.this.email}"
 }
 
 # The gcp_kms key provider calls Encrypt (a new data key) on every Provide as well as Decrypt, so the decrypt-only role does not work.
-resource "google_kms_crypto_key_iam_member" "state" {
+resource "google_kms_crypto_key_iam_member" "this" {
   crypto_key_id = var.state_kms_key_id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:${google_service_account.planner.email}"
+  member        = "serviceAccount:${google_service_account.this.email}"
 }
 
 # user_project_override bills every call to the project, so the Cloud Billing API must be enabled there for the billing member below.
-resource "google_project_service" "cloudbilling" {
+resource "google_project_service" "this" {
   project                    = var.project_id
   service                    = "cloudbilling.googleapis.com"
   disable_on_destroy         = false
@@ -91,10 +91,10 @@ resource "google_project_service" "cloudbilling" {
 }
 
 # Includes cost data (the budget and spend are readable). Custom billing roles need an organization.
-resource "google_billing_account_iam_member" "viewer" {
-  depends_on = [google_project_service.cloudbilling]
+resource "google_billing_account_iam_member" "this" {
+  depends_on = [google_project_service.this]
 
   billing_account_id = var.billing_account
   role               = "roles/billing.viewer"
-  member             = "serviceAccount:${google_service_account.planner.email}"
+  member             = "serviceAccount:${google_service_account.this.email}"
 }

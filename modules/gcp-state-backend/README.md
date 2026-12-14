@@ -12,7 +12,7 @@ encryption (`aes_gcm` with the `gcp_kms` key provider). Used by `bootstrap/` and
 - `state_admins` get `roles/storage.objectAdmin` on the bucket and `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key.
 - Readers are not an input: a CI planner is granted by `modules/gcp-ci-planner` from the env root.
 - The project APIs (Cloud KMS, Cloud Storage, Service Usage) stay in the calling root. Call the module with
-  `depends_on = [google_project_service.apis]`.
+  `depends_on = [google_project_service.this]`.
 
 Outputs: `state_bucket`, `kms_key_id`. The provider's `project` is the project that holds the bucket and the key.
 

@@ -9,7 +9,7 @@ resource "google_project_service" "this" {
 
 # Authoritative for container.googleapis.com only. Writes to Kubernetes objects are already in the
 # always-on Admin Activity logs; the read data type is left out on purpose (every get, list and watch would be logged).
-resource "google_project_iam_audit_config" "container" {
+resource "google_project_iam_audit_config" "this" {
   count = var.enable_container_audit_logs ? 1 : 0
 
   project = var.project_id

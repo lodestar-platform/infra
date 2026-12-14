@@ -20,7 +20,7 @@ variables {
 }
 
 override_resource {
-  target = module.ci_planner.google_service_account.planner
+  target = module.ci_planner.google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-planner@my-project-id.iam.gserviceaccount.com"
     email = "tofu-planner@my-project-id.iam.gserviceaccount.com"
@@ -28,7 +28,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.applier[0].google_service_account.applier
+  target = module.applier[0].google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-applier@my-project-id.iam.gserviceaccount.com"
     email = "tofu-applier@my-project-id.iam.gserviceaccount.com"
@@ -39,11 +39,11 @@ run "apis_include_serviceusage" {
   command = plan
 
   assert {
-    condition     = contains(keys(google_project_service.apis), "serviceusage.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "serviceusage.googleapis.com")
     error_message = "Service Usage must be enabled (envs/apps bills requests to the project)"
   }
   assert {
-    condition     = length(google_project_service.apis) == 4
+    condition     = length(google_project_service.this) == 4
     error_message = "cloudkms, storage, serviceusage and secretmanager"
   }
 }
@@ -155,12 +155,12 @@ run "github_app_secrets_readable_only_by_the_planner" {
   command = plan
 
   assert {
-    condition     = toset(keys(google_secret_manager_secret.github_app)) == toset(["lodestar-github-app-id", "lodestar-github-key"])
+    condition     = toset(keys(google_secret_manager_secret.this)) == toset(["lodestar-github-app-id", "lodestar-github-key"])
     error_message = "exactly the two GitHub App secret containers"
   }
   assert {
-    condition = length(google_secret_manager_secret_iam_member.github_app_planner) == 2 && alltrue([
-      for _, b in google_secret_manager_secret_iam_member.github_app_planner :
+    condition = length(google_secret_manager_secret_iam_member.this) == 2 && alltrue([
+      for _, b in google_secret_manager_secret_iam_member.this :
       b.role == "roles/secretmanager.secretAccessor" && b.member == "serviceAccount:${module.ci_planner.ci_service_account}"
     ])
     error_message = "one secret-level secretAccessor member per secret, the planner only"

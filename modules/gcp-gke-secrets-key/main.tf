@@ -4,7 +4,7 @@ locals {
 }
 
 # Key rings and keys can never be deleted in Cloud KMS, and losing the key makes every Secret unreadable.
-resource "google_kms_key_ring" "gke" {
+resource "google_kms_key_ring" "this" {
   name     = var.key_ring_name
   project  = var.project_id
   location = var.region
@@ -14,9 +14,9 @@ resource "google_kms_key_ring" "gke" {
   }
 }
 
-resource "google_kms_crypto_key" "secrets" {
+resource "google_kms_crypto_key" "this" {
   name            = var.key_name
-  key_ring        = google_kms_key_ring.gke.id
+  key_ring        = google_kms_key_ring.this.id
   purpose         = "ENCRYPT_DECRYPT"
   rotation_period = var.rotation_period
 
@@ -25,8 +25,8 @@ resource "google_kms_crypto_key" "secrets" {
   }
 }
 
-resource "google_kms_crypto_key_iam_member" "gke_agent" {
-  crypto_key_id = google_kms_crypto_key.secrets.id
+resource "google_kms_crypto_key_iam_member" "this" {
+  crypto_key_id = google_kms_crypto_key.this.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
   member        = local.gke_agent
 }

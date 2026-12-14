@@ -12,8 +12,9 @@ setup() {
   SRC="$(cat "$B"/*.tf | tr -d ' \n\t')"
 }
 
-# The pre-refactor addresses of bootstrap/ (hard-coded on purpose).
-STAYS=('google_project_service.apis')
+# The pre-refactor addresses of bootstrap/ (hard-coded on purpose). The root's moved blocks stop at the module's old address;
+# the module's moved.tf carries them on to this (N6.2), and NEWNAME gives that name.
+STAYS=('google_project_service.this')
 MOVES=(
   'google_kms_key_ring.state'
   'google_kms_crypto_key.state'
@@ -21,6 +22,13 @@ MOVES=(
   'google_storage_bucket.state'
   'google_storage_bucket_iam_member.admins'
   'google_kms_crypto_key_iam_member.admins'
+)
+
+declare -gA NEWNAME=(
+  ['google_kms_key_ring.state']=this
+  ['google_kms_crypto_key.state']=this
+  ['google_storage_bucket.state']=this
+  ['google_storage_bucket_iam_member.admins']=this
 )
 
 @test "resources that stay keep their exact address" {
@@ -31,8 +39,9 @@ MOVES=(
 
 @test "every moved resource has a moved block into the module, and lives there, not in the root" {
   for a in "${MOVES[@]}"; do
+    b="${a%%.*}.${NEWNAME[$a]:-${a#*.}}"
     [[ "$SRC" == *"moved{from=${a}to=module.state.${a}}"* ]] || false
-    grep -qE "^resource \"${a%%.*}\" \"${a#*.}\" \{" "$M"
+    grep -qE "^resource \"${b%%.*}\" \"${b#*.}\" \{" "$M"
     run ! grep -qE "^resource \"${a%%.*}\" \"${a#*.}\" \{" "$B/main.tf"
   done
 }
@@ -50,8 +59,8 @@ MOVES=(
 PM="modules/gcp-ci-planner/main.tf"
 
 @test "planner imports: the addresses match the module's resources one to one" {
-  # wif_by_id is keyed on the repository ID: created, never imported.
-  want="$(sed -nE 's/^resource "([a-z_]+)" "([a-z_]+)" \{$/module.ci_planner.\1.\2/p' "$ROOT/$PM" | grep -v '\.wif_by_id$' | LC_ALL=C sort)"
+  # wif_by_id (now google_service_account_iam_member.this) is keyed on the repository ID: created, never imported.
+  want="$(sed -nE 's/^resource "([a-z_]+)" "([a-z_]+)" \{$/module.ci_planner.\1.\2/p' "$ROOT/$PM" | grep -v 'google_service_account_iam_member\.this$' | LC_ALL=C sort)"
   got="$(sed -nE 's/^[[:space:]]+to[[:space:]]*=[[:space:]]*(module\.ci_planner\.[a-z_]+\.[a-z_]+)(\[each\.key\])?$/\1/p' "$B/imports.tf" | LC_ALL=C sort)"
   [ -n "$want" ]
   [ "$got" = "$want" ] || { diff <(echo "$want") <(echo "$got"); false; }

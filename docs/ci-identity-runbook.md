@@ -111,15 +111,15 @@ Plan: 11 to add, 0 to change, 0 to destroy.
 
 The 11 adds, and nothing else:
 
-- `module.ci_planner.google_iam_workload_identity_pool.ci`
-- `module.ci_planner.google_iam_workload_identity_pool_provider.ci`
-- `module.ci_planner.google_service_account.planner`
-- `module.ci_planner.google_service_account_iam_member.wif_by_id` (keyed on the repository ID)
-- 3 x `module.ci_planner.google_project_iam_member.planner[...]` (`roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`)
-- `module.ci_planner.google_storage_bucket_iam_member.state`
-- `module.ci_planner.google_kms_crypto_key_iam_member.state`
-- `module.ci_planner.google_project_service.cloudbilling`
-- `module.ci_planner.google_billing_account_iam_member.viewer`
+- `module.ci_planner.google_iam_workload_identity_pool.this`
+- `module.ci_planner.google_iam_workload_identity_pool_provider.this`
+- `module.ci_planner.google_service_account.this`
+- `module.ci_planner.google_service_account_iam_member.this` (keyed on the repository ID)
+- 3 x `module.ci_planner.google_project_iam_member.this[...]` (`roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`)
+- `module.ci_planner.google_storage_bucket_iam_member.this`
+- `module.ci_planner.google_kms_crypto_key_iam_member.this`
+- `module.ci_planner.google_project_service.this`
+- `module.ci_planner.google_billing_account_iam_member.this`
 
 Two mechanical checks:
 

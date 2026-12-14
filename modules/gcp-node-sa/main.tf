@@ -7,17 +7,17 @@ locals {
   ]
 }
 
-resource "google_service_account" "nodes" {
+resource "google_service_account" "this" {
   project      = var.project_id
   account_id   = var.account_id
   display_name = var.display_name
   description  = "Identity of the GKE nodes, for node logging and monitoring only. Workloads use their own service accounts through Workload Identity."
 }
 
-resource "google_project_iam_member" "nodes" {
+resource "google_project_iam_member" "this" {
   for_each = toset(local.roles)
 
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.nodes.email}"
+  member  = "serviceAccount:${google_service_account.this.email}"
 }

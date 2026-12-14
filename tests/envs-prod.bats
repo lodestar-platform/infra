@@ -98,8 +98,8 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
 }
 
 @test "principal members wait for their pool" {
-  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "$ROOT/modules/gcp-github-wif/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.github]'
-  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "$ROOT/modules/gcp-ci-planner/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.ci]'
+  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "$ROOT/modules/gcp-github-wif/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.this]'
+  sed -n '/resource "google_service_account_iam_member" "this"/,/^}/p' "$ROOT/modules/gcp-ci-planner/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.this]'
 }
 
 @test "secrets: one call per service, production only" {
@@ -113,7 +113,7 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
   for m in secrets platform_secrets; do block "$m" | grep -E 'depends_on = \[.*module\.gke[],]' >/dev/null || { echo "$m lacks module.gke"; false; }; done
   # the secrets key's agent grant waits for the container API (module.project enables it), and the cluster waits for the grant
   has gke_secrets_key 'depends_on = [module.project]'
-  grep -B1 -A3 'depends_on = \[google_kms_crypto_key_iam_member.gke_agent\]' "$ROOT/modules/gcp-gke-secrets-key/outputs.tf" >/dev/null
+  grep -B1 -A3 'depends_on = \[google_kms_crypto_key_iam_member.this\]' "$ROOT/modules/gcp-gke-secrets-key/outputs.tf" >/dev/null
   [ "$(grep -c '^module "' "$P/main.tf")" -eq 9 ]
 }
 

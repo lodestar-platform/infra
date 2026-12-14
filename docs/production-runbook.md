@@ -244,7 +244,7 @@ Expect: `Plan: 38 to add, 0 to change, 0 to destroy.` The 38, all creates, are c
 
 | Address | Resources |
 | --- | --- |
-| `google_project_service.apis` | 7: Cloud KMS, Cloud Storage, Service Usage, Cloud Resource Manager, IAM, IAM Credentials, STS |
+| `google_project_service.this` | 7: Cloud KMS, Cloud Storage, Service Usage, Cloud Resource Manager, IAM, IAM Credentials, STS |
 | `module.state` | 3: the key ring, the key and the bucket |
 | `module.ci_planner` | 11: the pool `github-infra`, its provider, `tofu-planner`, 1 Workload Identity binding by repository ID, 3 project roles, the bucket and key grants, the Cloud Billing API and the billing viewer grant |
 | `module.connect_role` | 1: the custom role every deployer holds (defined here, so CI can grant it but never edit it) |

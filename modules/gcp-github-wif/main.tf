@@ -18,14 +18,14 @@ locals {
   # Only the main (deployer) provider takes the optional environment term; preview and drift pin their own.
   environment_term = var.allowed_environment == null ? "" : " && assertion.environment=='${var.allowed_environment}'"
 
-  cluster_role = var.create_custom_connect_role ? "projects/${var.project_id}/roles/${google_project_iam_custom_role.connect[0].role_id}" : var.deployer_cluster_role
+  cluster_role = var.create_custom_connect_role ? "projects/${var.project_id}/roles/${google_project_iam_custom_role.this[0].role_id}" : var.deployer_cluster_role
 
   pool_name  = "projects/${var.project_number}/locations/global/workloadIdentityPools/${var.pool_id}"
   envs       = toset(var.environments)
   drift_envs = var.enable_drift ? toset(coalesce(var.drift_environments, var.environments)) : toset([])
 }
 
-resource "google_iam_workload_identity_pool" "github" {
+resource "google_iam_workload_identity_pool" "this" {
   project                   = var.project_id
   workload_identity_pool_id = var.pool_id
   display_name              = var.pool_display_name
@@ -35,7 +35,7 @@ resource "google_iam_workload_identity_pool" "github" {
 resource "google_iam_workload_identity_pool_provider" "github" {
   # checkov:skip=CKV_GCP_125:the condition pins the immutable owner ID and repository ID, a workflow file of the calling repository (startsWith on the repository claim) and the file and ref by pattern, which is stricter than the repository-name check
   project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
   workload_identity_pool_provider_id = var.provider_id
   display_name                       = var.provider_display_name
   attribute_mapping                  = local.attribute_mapping
@@ -46,7 +46,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   }
 }
 
-resource "google_project_iam_custom_role" "connect" {
+resource "google_project_iam_custom_role" "this" {
   count = var.create_custom_connect_role ? 1 : 0
 
   project     = var.project_id
@@ -72,7 +72,7 @@ resource "google_service_account_iam_member" "wif_by_id" {
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/${each.key}"
 
-  depends_on = [google_iam_workload_identity_pool.github]
+  depends_on = [google_iam_workload_identity_pool.this]
 }
 
 resource "google_project_iam_member" "cluster" {
@@ -89,7 +89,7 @@ resource "google_iam_workload_identity_pool_provider" "preview" {
   count = var.enable_previews ? 1 : 0
 
   project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
   workload_identity_pool_provider_id = "github-oidc-preview"
   display_name                       = "GitHub OIDC (previews)"
   attribute_mapping                  = local.attribute_mapping
@@ -115,7 +115,7 @@ resource "google_service_account_iam_member" "preview_wif_by_id" {
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/preview"
 
-  depends_on = [google_iam_workload_identity_pool.github]
+  depends_on = [google_iam_workload_identity_pool.this]
 }
 
 resource "google_project_iam_member" "preview" {
@@ -132,7 +132,7 @@ resource "google_iam_workload_identity_pool_provider" "drift" {
   for_each = local.drift_envs
 
   project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.github.workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
   workload_identity_pool_provider_id = "github-oidc-drift-${each.key}"
   display_name                       = "GitHub OIDC (drift ${each.key})"
   attribute_mapping                  = local.attribute_mapping
@@ -158,7 +158,7 @@ resource "google_service_account_iam_member" "drift_wif_by_id" {
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/drift-${each.key}"
 
-  depends_on = [google_iam_workload_identity_pool.github]
+  depends_on = [google_iam_workload_identity_pool.this]
 }
 
 resource "google_project_iam_member" "drift" {

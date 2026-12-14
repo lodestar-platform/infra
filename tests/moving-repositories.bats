@@ -14,8 +14,8 @@ setup() {
 resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 
 @test "bootstrap counts: the planner's and the applier's member and provider" {
-  adds=$(( $(resources "$ROOT/modules/gcp-ci-planner/main.tf" google_service_account_iam_member wif_by_id) + $(resources "$ROOT/modules/gcp-ci-applier/main.tf" google_service_account_iam_member wif_by_id) ))
-  changes=$(( $(resources "$ROOT/modules/gcp-ci-planner/main.tf" google_iam_workload_identity_pool_provider ci) + $(resources "$ROOT/modules/gcp-ci-applier/main.tf" google_iam_workload_identity_pool_provider applier) ))
+  adds=$(( $(resources "$ROOT/modules/gcp-ci-planner/main.tf" google_service_account_iam_member this) + $(resources "$ROOT/modules/gcp-ci-applier/main.tf" google_service_account_iam_member this) ))
+  changes=$(( $(resources "$ROOT/modules/gcp-ci-planner/main.tf" google_iam_workload_identity_pool_provider this) + $(resources "$ROOT/modules/gcp-ci-applier/main.tf" google_iam_workload_identity_pool_provider this) ))
   [ "$adds" -eq 2 ]
   [ "$changes" -eq 2 ]
   grep -qF "Plan: ${adds} to add, ${changes} to change, 0 to destroy." "$DOC"

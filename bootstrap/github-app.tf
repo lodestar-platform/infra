@@ -5,7 +5,7 @@ locals {
   github_app_secrets = toset(["lodestar-github-app-id", "lodestar-github-key"])
 }
 
-resource "google_secret_manager_secret" "github_app" {
+resource "google_secret_manager_secret" "this" {
   # checkov:skip=CKV_GCP_82:deletion protection is not part of the hand-built secrets pattern
   # checkov:skip=CKV_GCP_83:Google-managed encryption, as the app secrets
   # checkov:skip=CKV2_GCP_20:rotation is done by hand by adding a version
@@ -22,12 +22,12 @@ resource "google_secret_manager_secret" "github_app" {
     }
   }
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 # Secret-level grants (not project-level): only the read-only planner, which plan and drift both use, reads them.
-resource "google_secret_manager_secret_iam_member" "github_app_planner" {
-  for_each = google_secret_manager_secret.github_app
+resource "google_secret_manager_secret_iam_member" "this" {
+  for_each = google_secret_manager_secret.this
 
   project   = var.project_id
   secret_id = each.value.secret_id

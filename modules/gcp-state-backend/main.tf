@@ -1,4 +1,4 @@
-resource "google_kms_key_ring" "state" {
+resource "google_kms_key_ring" "this" {
   name     = var.kms_key_ring_name
   location = var.region
 
@@ -7,9 +7,9 @@ resource "google_kms_key_ring" "state" {
   }
 }
 
-resource "google_kms_crypto_key" "state" {
+resource "google_kms_crypto_key" "this" {
   name            = var.kms_key_name
-  key_ring        = google_kms_key_ring.state.id
+  key_ring        = google_kms_key_ring.this.id
   purpose         = "ENCRYPT_DECRYPT"
   rotation_period = var.kms_rotation_period
 
@@ -18,20 +18,20 @@ resource "google_kms_crypto_key" "state" {
   }
 }
 
-data "google_storage_project_service_account" "gcs" {
+data "google_storage_project_service_account" "this" {
   count = var.bucket_cmek_enabled ? 1 : 0
 }
 
 resource "google_kms_crypto_key_iam_member" "gcs_agent" {
   count = var.bucket_cmek_enabled ? 1 : 0
 
-  crypto_key_id = google_kms_crypto_key.state.id
+  crypto_key_id = google_kms_crypto_key.this.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = data.google_storage_project_service_account.gcs[0].member
+  member        = data.google_storage_project_service_account.this[0].member
 }
 
 # Never add a retention_policy with is_locked = true: a locked policy cannot be undone.
-resource "google_storage_bucket" "state" {
+resource "google_storage_bucket" "this" {
   # checkov:skip=CKV_GCP_62: access logs need a second bucket (more to protect and pay for); Cloud Audit Logs data access can be enabled on the project instead.
   name                        = var.state_bucket_name
   location                    = var.region
@@ -62,7 +62,7 @@ resource "google_storage_bucket" "state" {
   dynamic "encryption" {
     for_each = var.bucket_cmek_enabled ? [1] : []
     content {
-      default_kms_key_name = google_kms_crypto_key.state.id
+      default_kms_key_name = google_kms_crypto_key.this.id
     }
   }
 
@@ -73,10 +73,10 @@ resource "google_storage_bucket" "state" {
   depends_on = [google_kms_crypto_key_iam_member.gcs_agent]
 }
 
-resource "google_storage_bucket_iam_member" "admins" {
+resource "google_storage_bucket_iam_member" "this" {
   for_each = toset(var.state_admins)
 
-  bucket = google_storage_bucket.state.name
+  bucket = google_storage_bucket.this.name
   role   = "roles/storage.objectAdmin"
   member = each.key
 }
@@ -84,7 +84,7 @@ resource "google_storage_bucket_iam_member" "admins" {
 resource "google_kms_crypto_key_iam_member" "admins" {
   for_each = toset(var.state_admins)
 
-  crypto_key_id = google_kms_crypto_key.state.id
+  crypto_key_id = google_kms_crypto_key.this.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
   member        = each.key
 }

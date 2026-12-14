@@ -29,7 +29,7 @@ resource "google_artifact_registry_repository" "this" {
   }
 }
 
-resource "google_artifact_registry_repository_iam_member" "reader" {
+resource "google_artifact_registry_repository_iam_member" "this" {
   for_each = var.enabled ? toset(var.reader_members) : toset([])
 
   project    = var.project_id

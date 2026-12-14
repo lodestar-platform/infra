@@ -26,7 +26,7 @@ module "ci_planner" {
   billing_account  = var.billing_account
   admits_apply     = var.planner_admits_apply
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 # envs/prod builds the role's full name from its project and this module's role id.
@@ -35,7 +35,7 @@ module "connect_role" {
 
   project_id = var.project_id
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 module "applier" {
@@ -57,5 +57,5 @@ module "applier" {
   billing_roles       = local.applier_roles.billing_roles
 
   # module.ci_planner enables cloudbilling.googleapis.com, which the billing grant needs.
-  depends_on = [google_project_service.apis, module.ci_planner]
+  depends_on = [google_project_service.this, module.ci_planner]
 }

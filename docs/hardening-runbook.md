@@ -44,8 +44,8 @@ The last line must read:
 Plan: 4 to add, 2 to change, 0 to destroy.
 ```
 
-- 4 to add: `module.gke_secrets_key.google_kms_key_ring.gke`, `...google_kms_crypto_key.secrets`,
-  `...google_kms_crypto_key_iam_member.gke_agent`, and `module.project.google_project_iam_audit_config.container[0]`.
+- 4 to add: `module.gke_secrets_key.google_kms_key_ring.this`, `...google_kms_crypto_key.this`,
+  `...google_kms_crypto_key_iam_member.this`, and `module.project.google_project_iam_audit_config.this[0]`.
 - 2 to change in place:
   - `module.gke.google_container_cluster.this`: `rbac_binding_config` both `true` to `false`, and
     `database_encryption` `DECRYPTED` to `ENCRYPTED` with the key (`key_name` is a known value, not `(known after apply)`);

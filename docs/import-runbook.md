@@ -55,7 +55,7 @@ rm -f bootstrap/bootstrap.tfplan
 ```
 
 If you applied the bootstrap before `serviceusage.googleapis.com` was added, `tofu -chdir=bootstrap plan -out=bootstrap.tfplan`
-now shows exactly `1 to add` (`google_project_service.apis["serviceusage.googleapis.com"]`). Apply that saved plan,
+now shows exactly `1 to add` (`google_project_service.this["serviceusage.googleapis.com"]`). Apply that saved plan,
 delete it, and wait 2-3 minutes for the API to propagate before step 2.
 
 If the apply fails with `SERVICE_DISABLED` right after the Cloud KMS API was enabled, wait a minute and

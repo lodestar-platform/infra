@@ -379,7 +379,7 @@ tofu -chdir=bootstrap show -no-color ci-move.tfplan | grep -E 'will be updated i
 ```
 
 Expect: `Plan: 10 to import, 0 to add, 1 to change, 0 to destroy.`, then `0`, then exactly one line,
-`# module.ci_planner.google_project_service.cloudbilling will be updated in-place` (it gains
+`# module.ci_planner.google_project_service.this will be updated in-place` (it gains
 `disable_on_destroy` and `disable_dependent_services`, which the importer leaves unset: state only, no API call).
 With the pinned google provider (8.12.0) the importer already reads both, so the plan may instead show
 `0 to change` and no in-place line (as it did on 2026-12-05); either is fine.
@@ -468,7 +468,7 @@ tofu -chdir=bootstrap show -no-color ci-applier.tfplan | grep -E 'will be (updat
 Expect: `Plan: 16 to add, 1 to change, 0 to destroy.`, then `0` (every create is under `module.applier[0]`: the pool,
 the provider, the service account, 1 Workload Identity binding, 3 project roles, 6 conditioned IAM-admin roles, the
 state bucket grant, the state key grant and 1 billing role), then exactly one line,
-`# module.ci_planner.google_iam_workload_identity_pool_provider.ci will be updated in-place`. Stop on anything else.
+`# module.ci_planner.google_iam_workload_identity_pool_provider.this will be updated in-place`. Stop on anything else.
 
 🔍 Lint each applier condition in the saved plan with Google's linter, `gcloud alpha iam policies lint-condition`
 ([Lint conditions in allow policies](https://cloud.google.com/iam/docs/linting-policies); it needs the `alpha`

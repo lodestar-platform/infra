@@ -41,7 +41,7 @@ run "plan_shape" {
     error_message = "permissions managed when patterns are given"
   }
   assert {
-    condition     = github_actions_variable.settings_as_code.variable_name == "SETTINGS_AS_CODE" && github_actions_variable.settings_as_code.value == "true"
+    condition     = github_actions_variable.this.variable_name == "SETTINGS_AS_CODE" && github_actions_variable.this.value == "true"
     error_message = "every repository is marked SETTINGS_AS_CODE=true"
   }
 }
@@ -58,7 +58,7 @@ run "private_free_repository_has_no_extras" {
     error_message = "no rulesets, no permissions by default"
   }
   assert {
-    condition     = github_actions_variable.settings_as_code.value == "true"
+    condition     = github_actions_variable.this.value == "true"
     error_message = "the marker variable is unconditional"
   }
 }

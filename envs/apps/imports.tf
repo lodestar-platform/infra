@@ -45,18 +45,18 @@ import {
 
 # --- node service account (2) ---
 import {
-  to = module.node_sa.google_service_account.nodes
+  to = module.node_sa.google_service_account.this
   id = "projects/${local.p}/serviceAccounts/${local.node_sa_email}"
 }
 
 import {
-  to = module.node_sa.google_project_iam_member.nodes["roles/container.defaultNodeServiceAccount"]
+  to = module.node_sa.google_project_iam_member.this["roles/container.defaultNodeServiceAccount"]
   id = "${local.p} roles/container.defaultNodeServiceAccount serviceAccount:${local.node_sa_email}"
 }
 
 # --- Workload Identity Federation (2 + 3 + 3) ---
 import {
-  to = module.github_wif.google_iam_workload_identity_pool.github
+  to = module.github_wif.google_iam_workload_identity_pool.this
   id = "projects/${local.p}/locations/global/workloadIdentityPools/github"
 }
 

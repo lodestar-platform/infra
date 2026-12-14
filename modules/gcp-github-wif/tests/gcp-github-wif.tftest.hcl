@@ -23,7 +23,7 @@ run "condition_is_exact_and_has_both_ids" {
     error_message = "attribute condition must be the exact stored text"
   }
   assert {
-    condition     = google_iam_workload_identity_pool.github.workload_identity_pool_id == "github" && google_iam_workload_identity_pool.github.display_name == "GitHub Actions"
+    condition     = google_iam_workload_identity_pool.this.workload_identity_pool_id == "github" && google_iam_workload_identity_pool.this.display_name == "GitHub Actions"
     error_message = "pool id and display name"
   }
   assert {
@@ -86,7 +86,7 @@ run "cluster_role_default_is_cluster_viewer" {
     error_message = "clusterViewer for each deployer"
   }
   assert {
-    condition     = length(google_project_iam_custom_role.connect) == 0
+    condition     = length(google_project_iam_custom_role.this) == 0
     error_message = "no custom role by default"
   }
 }
@@ -100,11 +100,11 @@ run "custom_connect_role_replaces_cluster_viewer" {
 
   assert {
     condition = (
-      google_project_iam_custom_role.connect[0].role_id == "gkeDnsConnect"
-      && google_project_iam_custom_role.connect[0].title == "GKE DNS endpoint connect"
-      && google_project_iam_custom_role.connect[0].stage == "GA"
-      && toset(google_project_iam_custom_role.connect[0].permissions) == toset(["container.clusters.get", "container.clusters.connect"])
-      && length(google_project_iam_custom_role.connect[0].permissions) == 2
+      google_project_iam_custom_role.this[0].role_id == "gkeDnsConnect"
+      && google_project_iam_custom_role.this[0].title == "GKE DNS endpoint connect"
+      && google_project_iam_custom_role.this[0].stage == "GA"
+      && toset(google_project_iam_custom_role.this[0].permissions) == toset(["container.clusters.get", "container.clusters.connect"])
+      && length(google_project_iam_custom_role.this[0].permissions) == 2
     )
     error_message = "custom role with exactly the two permissions"
   }
@@ -267,7 +267,7 @@ run "production_provider_admits_only_the_production_environment" {
     condition = (
       keys(google_service_account.deployer) == ["production"]
       && google_service_account.deployer["production"].account_id == "gh-example-repo-prod"
-      && google_iam_workload_identity_pool.github.workload_identity_pool_id == "github-example-repo"
+      && google_iam_workload_identity_pool.this.workload_identity_pool_id == "github-example-repo"
       && google_service_account_iam_member.wif_by_id["production"].member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-example-repo/attribute.repo_env/456/production"
     )
     error_message = "one production deployer bound to the repository ID in its own pool"

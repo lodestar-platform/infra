@@ -106,7 +106,7 @@ slug() { tr 'A-Z' 'a-z' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
 
 @test "the add-count awk groups a sample plan by module" {
   out="$(printf '%s\n' \
-    '  # module.project.google_project_service.apis["a.googleapis.com"] will be created' \
+    '  # module.project.google_project_service.this["a.googleapis.com"] will be created' \
     '  # module.github_wif["web"].google_iam_workload_identity_pool.this will be created' \
     '  # module.github_wif["web"].google_iam_workload_identity_pool_provider.this will be created' \
     '  # module.gke.google_container_cluster.this will be updated in-place' \

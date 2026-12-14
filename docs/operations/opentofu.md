@@ -281,7 +281,7 @@ tofu -chdir=bootstrap show -no-color bootstrap.tfplan | grep -E '# .* will be|^P
 ```
 
 Expect (for that older bootstrap only): exactly one addition,
-`google_project_service.apis["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
+`google_project_service.this["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
 Apply that saved plan, delete it, and wait for the API to propagate before planning `envs/apps` again:
 
 ✏️
@@ -587,7 +587,7 @@ sequence as it was run.
 
 **Cloud Billing pre-check.** The identity reads the billing account, and the provider bills such calls to the
 project (`user_project_override`), so the Cloud Billing API must be on in the project. The `ci_planner` module
-enables it (`google_project_service.cloudbilling`); the first plan of the identity failed with `SERVICE_DISABLED`
+enables it (`google_project_service.this`); the first plan of the identity failed with `SERVICE_DISABLED`
 before that resource existed. Enabling an enabled API succeeds, so the pre-check only tells you what to expect.
 
 🔍
