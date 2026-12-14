@@ -90,7 +90,7 @@ headings() { outside "$@" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//; s/^[0-9]+(\.
 @test "each folder's README is its index: every topic is linked once, and nothing else" {
   for dir in "${SETUP}" "${DEPLOY}"; do
     [ "$(head -1 "${dir}/README.md")" = "# $(basename "${dir}" | sed 's/^./\U&/')" ] || { echo "${dir}: the first heading is not the category name"; return 1; }
-    ls "${dir}" | grep -vx 'README.md' > "${BATS_TEST_TMPDIR}/files"
+    find "${dir}" -maxdepth 1 -name '*.md' ! -name README.md -printf '%f\n' > "${BATS_TEST_TMPDIR}/files"
     outside "${dir}/README.md" | sed -nE 's/^\|[^[]*\[[a-z0-9-]+\.md\]\(([a-z0-9-]+\.md)\).*/\1/p' > "${BATS_TEST_TMPDIR}/linked"
     [ "$(sort "${BATS_TEST_TMPDIR}/linked" | uniq -d | wc -l)" -eq 0 ] || { echo "${dir}: a topic is linked twice"; return 1; }
     run diff <(sort "${BATS_TEST_TMPDIR}/files") <(sort "${BATS_TEST_TMPDIR}/linked")
