@@ -15,7 +15,9 @@ mask_all() { while IFS= read -r v; do [[ -z "$v" ]] || echo "::add-mask::${v}"; 
 gh api "orgs/${org}" --jq .id | mask_all
 gh api "orgs/${org}/repos" --paginate --jq '.[].id' | mask_all
 
-owner_id="$(gh api "orgs/${org}/members?role=admin" --jq '.[0].id')"
+owner_id="$(gh api "orgs/${org}/members?role=admin" --jq '.[0].id')" || owner_id=""
+# an empty admin list prints the word null: refuse before it is masked across the job log
+[[ -n "$owner_id" && "$owner_id" != null ]] || { echo "::error::no organization admin id could be read (the list is empty, null or unreadable)"; exit 1; }
 echo "::add-mask::${owner_id}"
 release_app_id="$(gh api "repos/${org}/fullstack_template/actions/variables/RELEASE_APP_ID" --jq .value)"
 echo "::add-mask::${release_app_id}"
