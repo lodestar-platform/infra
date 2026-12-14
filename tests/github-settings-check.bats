@@ -20,6 +20,7 @@ while (($#)); do
 done
 path="${path%%\?*}"
 key="${path//[\/?=]/_}"
+if [[ -e "$A/$key.ratelimit" ]]; then echo "gh: HTTP 403: API rate limit exceeded" >&2; exit 1; fi
 if [[ -e "$A/$key.403" ]]; then echo "gh: HTTP 403" >&2; exit 1; fi
 if [[ -e "$A/$key" ]]; then cat "$A/$key"; exit 0; fi
 echo "gh: HTTP 404 $path" >&2
@@ -282,4 +283,34 @@ run_split() { GH_TOKEN=SENTINEL-gh-token PATH="$D/bin:$PATH" run --separate-stde
   out="$output"
   grep -q '^FAIL ' <<<"$out"
   run ! grep -vE '^(OK|FAIL|SKIP|INFO) ' <<<"$out"
+}
+
+# I2a: a failed or empty repository list is a FAIL on the data stream, never an OK with nothing checked.
+repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
+
+@test "repository list rate-limited: each check that reads it fails closed, exit 1" {
+  : > "$A/orgs_o_repos.ratelimit"
+  run_check
+  [ "$status" -eq 1 ]
+  local c
+  for c in "${repo_list_checks[@]}"; do
+    grep -qxF "FAIL $c: cannot read the repository list" <<<"$output"
+    ! grep -qxF "OK $c" <<<"$output"
+  done
+}
+
+@test "repository list empty: each check that reads it fails closed, exit 1" {
+  put orgs_o_repos '[]'
+  run_check
+  [ "$status" -eq 1 ]
+  local c
+  for c in "${repo_list_checks[@]}"; do
+    grep -qxF "FAIL $c: cannot read the repository list" <<<"$output"
+  done
+}
+
+@test "repository list readable: the healthy stream has no list FAIL" {
+  run_check
+  [ "$status" -eq 0 ]
+  ! grep -q 'cannot read the repository list' <<<"$output"
 }

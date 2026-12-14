@@ -44,7 +44,20 @@ report() {
     echo "FAIL $c: ${*}" | sed 's/;/; /g'
   fi
 }
-public_repos() { get "orgs/$org/repos?per_page=100" --paginate && jq -r '.[] | select(.visibility == "public") | .name' <<<"$RESP"; }
+# public_repos: the public repository names, one per line. Fails when the list cannot be read or is empty (nothing would be checked).
+public_repos() {
+  local out
+  get "orgs/$org/repos?per_page=100" --paginate || return 1
+  out="$(jq -r '.[] | select(.visibility == "public") | .name' <<<"$RESP")" || return 1
+  [[ -n "$out" ]] || return 1
+  printf '%s\n' "$out"
+}
+# pages_repos: the public repositories with Pages. Fails when the organization's list cannot be read or is empty; no Pages repository is fine.
+pages_repos() {
+  get "orgs/$org/repos?per_page=100" --paginate || return 1
+  jq -e -s 'add | length > 0' <<<"$RESP" >/dev/null || return 1
+  jq -r '.[] | select(.visibility == "public" and .has_pages == true) | .name' <<<"$RESP"
+}
 
 check_org() {
   local p=()
@@ -87,7 +100,11 @@ check_actions_policy() {
 }
 
 check_code_security() {
-  local p=() id r
+  local p=() id r repos
+  repos="$(public_repos)" || {
+    report code-security "cannot read the repository list"
+    return
+  }
   if ! get "orgs/$org/code-security/configurations?per_page=100" --paginate; then
     report code-security "cannot read the configurations"
     return
@@ -108,7 +125,7 @@ check_code_security() {
     attached="$(jq -r '.[] | select(.status == "attached" or .status == "enforced") | .repository.name' <<<"$RESP")"
     while read -r r; do
       grep -qxF -- "$r" <<<"$attached" || p+=("'$BASELINE' is not attached to $r")
-    done < <(public_repos)
+    done <<<"$repos"
   else
     p+=("cannot read the attached repositories")
   fi
@@ -122,14 +139,18 @@ check_code_security() {
 }
 
 check_pages() {
-  local p=() r
+  local p=() r repos
+  repos="$(pages_repos)" || {
+    report pages "cannot read the repository list"
+    return
+  }
   while read -r r; do
     if get "repos/$org/$r/pages" 2>/dev/null; then
       jq -e '.build_type == "workflow"' <<<"$RESP" >/dev/null || p+=("$r Pages build_type is not workflow")
     elif ! grep -q 'HTTP 404' "$ERRF"; then
       p+=("cannot read the Pages of $r")
     fi
-  done < <(get "orgs/$org/repos?per_page=100" --paginate && jq -r '.[] | select(.visibility == "public" and .has_pages == true) | .name' <<<"$RESP")
+  done <<<"$repos"
   report pages "${p[@]}"
 }
 
@@ -154,7 +175,11 @@ rulesets() {
 }
 
 check_ruleset_contexts() {
-  local p=() r jobs rs ctx
+  local p=() r jobs rs ctx repos
+  repos="$(public_repos)" || {
+    report ruleset-contexts "cannot read the repository list"
+    return
+  }
   while read -r r; do
     jobs="$(job_names "$r")"
     if ! rs="$(rulesets "$r")"; then
@@ -165,7 +190,7 @@ check_ruleset_contexts() {
       [[ -z "$ctx" ]] && continue
       grep -qxF -- "$ctx" <<<"$jobs" || p+=("$r requires '$ctx' but no workflow job has that name")
     done < <(jq -r '.rules[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' <<<"$rs" | sort -u)
-  done < <(public_repos)
+  done <<<"$repos"
   report ruleset-contexts "${p[@]}"
 }
 
@@ -192,7 +217,11 @@ check_release_bypass() {
 }
 
 check_environment_reviewers() {
-  local p=() r e
+  local p=() r e repos
+  repos="$(public_repos)" || {
+    report environment-reviewers "cannot read the repository list"
+    return
+  }
   while read -r r; do
     get "repos/$org/$r/environments" || { p+=("cannot read the environments of $r"); continue; }
     for e in "${REVIEWED_ENVIRONMENTS[@]}"; do
@@ -200,7 +229,7 @@ check_environment_reviewers() {
       jq -e --arg e "$e" 'any(.environments[] | select(.name == $e) | .protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' <<<"$RESP" >/dev/null ||
         p+=("$r environment $e has no required reviewer")
     done
-  done < <(public_repos)
+  done <<<"$repos"
   report environment-reviewers "${p[@]}"
 }
 
