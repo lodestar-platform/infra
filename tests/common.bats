@@ -125,7 +125,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 @test "run masks every registered secret in the printed line" {
   mk 'run true SENTINEL-tok'
   sc REDACT_T=SENTINEL-tok
-  [[ "${output}" == *"▶ true ***"* && "${output}" != *SENTINEL* ]]
+  [[ "${output}" == *"▶ true '***'"* && "${output}" != *SENTINEL* ]]
 }
 
 @test "run masks a secret with a special character before quoting it (space, \$, !, ', \", backslash), alone and inside a longer argument" {
@@ -311,7 +311,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   mk 'run false SENTINEL-tok'
   sc REDACT_T=SENTINEL-tok
   [ "${status}" -eq 1 ]
-  [[ "${output}" == *"▶ false ***"* && "${output}" == *'"$@"'* && "${output}" != *SENTINEL* ]]
+  [[ "${output}" == *"▶ false '***'"* && "${output}" == *'"$@"'* && "${output}" != *SENTINEL* ]]
 }
 
 @test "the ERR trap masks a registered secret that is written into the command text" {

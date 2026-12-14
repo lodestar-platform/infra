@@ -8,7 +8,7 @@
 # Provides: lib_init; info ok warn err die step pass fail summary run_banner; run dry is_on retry; need_cmd need_env need_file
 # need_secret_file refuse_root; org_default; confirm_word; cleanup_add; usage_error; display_path.
 # Environment: LIB_ASCII=1 (ASCII symbols), NO_COLOR, TERM, DRY_RUN (run only prints), LIB_BANNER=box|plain|group|off, LIB_SCRIPT (name shown),
-# GITHUB_ACTIONS (annotations), LIB_BASH_VERSION (test only: the version lib_init checks).
+# GITHUB_ACTIONS (annotations).
 #
 # standard S04, S05: no double-source guard and no refusal to run directly: sourcing only defines functions (and sources redaction.sh).
 # standard S10: sourcing sets no strict mode; lib_init sets -Eeuo pipefail.
@@ -44,9 +44,12 @@ _lib_ui() {
 }
 _lib_gha() { [[ "${GITHUB_ACTIONS:-}" == true ]]; }
 
+# _lib_bash_version: the running bash's version; a function so a test can redefine it (no environment variable overrides the check).
+_lib_bash_version() { printf '%s' "${BASH_VERSION}"; }
 # lib_init: bash 4.4 or newer (else exit 2), strict mode, the ERR trap, the cleanup registry on EXIT and the signal traps. Call it once.
 lib_init() {
-  local v="${LIB_BASH_VERSION:-${BASH_VERSION}}"
+  local v
+  v="$(_lib_bash_version)"
   _lib_ui
   if ! { [[ "${v}" =~ ^([0-9]+)\.([0-9]+) ]] && ((BASH_REMATCH[1] > 4 || (BASH_REMATCH[1] == 4 && BASH_REMATCH[2] >= 4))); }; then
     die "bash 4.4 or newer is needed (this is ${v}); on macOS: brew install bash" 2
@@ -125,8 +128,8 @@ run_banner() {
   src="${BASH_SOURCE[${#BASH_SOURCE[@]} - 1]}"
   src="$(display_path "$(cd "$(dirname "${src}")" && pwd)/$(basename "${src}")")"
   cmd="${src}"
-  [[ $# -eq 0 ]] || cmd+=" $(printf '%q ' "$@")"
-  cmd="command: $(printf '%s' "${cmd% }" | redaction::redact)"
+  [[ $# -eq 0 ]] || cmd+=" $(_lib_quote "$@")"
+  cmd="command: $(printf '%s' "${cmd}" | redaction::redact)"
   line="$(TZ=UTC printf '%(%Y-%m-%d %H:%M:%SZ)T' -1)"
   if [[ "${form}" == box ]]; then
     printf -v rule '%58s' ''
@@ -156,11 +159,22 @@ is_on() {
     *) die "$1=${!1}: use 1 or 0" 2 ;;
   esac
 }
+# _lib_quote ARG...: the arguments as one pasteable line, each masked raw first (one redaction::redact process per argument: a command has few
+# arguments and the cost is a few milliseconds); a changed argument is single-quoted (an embedded ' as '\''), any other is %q-quoted. Quoting first
+# would escape a secret's special characters and the mask, which matches the raw value, would miss it.
+_lib_quote() {
+  local a m out=''
+  for a in "$@"; do
+    m="$(printf '%s' "${a}" | redaction::redact)"
+    if [[ "${m}" != "${a}" ]]; then out+="'${m//\'/\'\\\'\'}' "; else out+="$(printf '%q' "${a}") "; fi
+  done
+  printf '%s' "${out% }"
+}
 # run CMD...: print "▶ CMD..." (%q-quoted so it can be pasted, masked by redaction::redact), then run it; DRY_RUN=1 prints without running.
 # Secrets travel by stdin or the environment, never in argv; the mask is the second line of defence.
 run() {
   _lib_ui
-  printf '%s%s%s %s\n' "${_LIB_DIM}" "${_LIB_RUN}" "${_LIB_OFF}" "$(printf '%q ' "$@" | redaction::redact | sed 's/ $//')" >&2
+  printf '%s%s%s %s\n' "${_LIB_DIM}" "${_LIB_RUN}" "${_LIB_OFF}" "$(_lib_quote "$@")" >&2
   is_on DRY_RUN || "$@"
 }
 dry() { is_on DRY_RUN; }
