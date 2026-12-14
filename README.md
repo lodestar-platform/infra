@@ -38,14 +38,14 @@ see [`docs/import-runbook.md`](docs/import-runbook.md).
 | --- | --- |
 | `make` / `make help` | List these commands; this is the default, it runs no gate |
 | `make tools` | Install the pinned toolchain into `./.tools` (each download checked against its sha256) |
-| `make tools-dry-run` | Show what `make tools` would do, install nothing |
+| `make tools DRY_RUN=1` | Show what `make tools` would do, install nothing |
 | `make fmt` | `tofu fmt -check` |
-| `make validate` | `tofu init -backend=false` and `tofu validate` per root |
-| `make lint` | tflint per root, then checkov |
+| `make tofu-validate` | `tofu init -backend=false` and `tofu validate` per root |
+| `make lint` | `tofu-lint` (tflint per root), then `policy-check` (checkov) |
 | `make test` | `tofu test` per root with a `tests/` directory, then `bats tests/` |
-| `make actions` | actionlint and zizmor (offline) over `.github/` |
+| `make actions-check` | actionlint and zizmor (offline) over `.github/` |
 | `make names-check` | Report the names that break [NAMING.md](NAMING.md) (report-only for now) |
-| `make check` | Run all the gates: all of the above, plus shellcheck and gitleaks over the git history |
+| `make check` | Run all the gates: all of the above, plus `scripts-lint` (shellcheck) and `secrets-check` (gitleaks over the git history) |
 
 With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succeeds.
 
@@ -58,7 +58,7 @@ applies anything. Its last job, **`CI OK`**, fails unless every other job passed
 together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `scorecard.yml` publishes an OpenSSF
 Scorecard weekly.
 
-The IaC security scan is its own step (`IaC security scan (checkov)`, `make checkov`): test files are excluded, and a failed check or a file checkov cannot parse fails the build.
+The IaC security scan is its own step (`IaC security scan (checkov)`, `make policy-check`): test files are excluded, and a failed check or a file checkov cannot parse fails the build.
 
 zizmor runs offline, so its online audits (impostor-commit, known-vulnerable-actions) are skipped: the
 action SHA pins are not network-verified in CI. zizmor also exits 0 on a workflow it cannot parse; actionlint, which
