@@ -1,4 +1,4 @@
-# Used by shellcheck over scripts/*.sh and scripts/lib/*.sh (make scripts-lint).
+# Used by shellcheck over scripts/*.sh, scripts/lib/*.sh and tests/*.bats (make scripts-lint).
 external-sources=true
 enable=require-variable-braces
 enable=check-unassigned-uppercase
