@@ -43,7 +43,7 @@ on:
       - "github/**"
       - "modules/**"
       - "scripts/ci-*.sh"
-      - "scripts/lib-redact.sh"
+      - "scripts/lib/redaction.sh"
       - ".github/workflows/plan.yml"
   workflow_dispatch:
     inputs:
@@ -653,7 +653,7 @@ jobs:
           PLAN_SHA256: ${{ needs.plan-apps.outputs.sha256 }}
         run: |
           # shellcheck source=/dev/null
-          . scripts/lib-redact.sh
+          . scripts/lib/redaction.sh
           mask_json
           log="${RUNNER_TEMP}/init.log"
           if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
@@ -913,7 +913,7 @@ jobs:
           PLAN_SHA256: ${{ needs.plan-prod.outputs.sha256 }}
         run: |
           # shellcheck source=/dev/null
-          . scripts/lib-redact.sh
+          . scripts/lib/redaction.sh
           mask_json
           log="${RUNNER_TEMP}/init.log"
           if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then

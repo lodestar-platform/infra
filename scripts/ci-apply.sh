@@ -3,7 +3,7 @@
 #
 # Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
 #        scripts/ci-apply.sh -h | --help   (usage on stdout, exit 0)
-# Env: CI_PLAN_DIR (the env root, already initialised); CI_MASK_JSON (mask_json in scripts/lib-redact.sh, run
+# Env: CI_PLAN_DIR (the env root, already initialised); CI_MASK_JSON (mask_json in scripts/lib/redaction.sh, run
 # before anything else: ::add-mask:: lasts only for its job, so this job registers the leaves itself).
 #
 # The plan file and the summary file must be absolute paths; the digest is 64 lowercase hex characters.
@@ -15,7 +15,7 @@
 # hashed, checked and applied. All tofu output goes to a file there too. The directory, and the original plan file
 # once it is known to be a regular file, are deleted on every exit, signals included.
 # The log gets one count line; the summary the counts and the verify result (the changed addresses, through
-# safe_addr, in a fenced text block). On a failure, only error_clauses (scripts/lib-redact.sh) are printed.
+# safe_addr, in a fenced text block). On a failure, only error_clauses (scripts/lib/redaction.sh) are printed.
 # Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP. Calls scripts/ci-plan-encrypted.sh.
 #
 # standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
@@ -60,8 +60,8 @@ for f in "${plan}" "${summary}"; do
 done
 
 here="$(dirname "${BASH_SOURCE[0]}")"
-# shellcheck source-path=SCRIPTDIR source=lib-redact.sh
-. "${here}/lib-redact.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
+. "${here}/lib/redaction.sh"
 mask_json
 
 # refuse <message>: the log gets it as an ::error:: annotation; the summary (and so the issue) the plain message.

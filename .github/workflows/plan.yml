@@ -21,7 +21,7 @@ on:
       - "scripts/ci-github-inputs.sh"
       - "scripts/ci-plan.sh"
       - "scripts/ci-changed.sh"
-      - "scripts/lib-redact.sh"
+      - "scripts/lib/redaction.sh"
       - "scripts/ci-plan-policy.sh"
       - "scripts/ci-plan-encrypted.sh"
       - ".github/workflows/plan.yml"

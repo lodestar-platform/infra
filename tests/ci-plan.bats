@@ -350,7 +350,7 @@ JSON
 }
 
 @test "redact() ignores an empty REDACT_* value" {
-  . "$ROOT/scripts/lib-redact.sh"
+  . "$ROOT/scripts/lib/redaction.sh"
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="" redact)" = 'repo:x@1/y@2 line' ]
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="2" redact)" = 'repo:x@1/y@*** line' ]
 }

@@ -5,7 +5,7 @@
 # task (the reason names that task, "until I3d"). Everything else stays a reported violation until its
 # rename lands (NAMING.md, "This repository").
 
-N5.3 scripts/lib-redact.sh:*  # class A, until I3d: apply.yml sources the file by name and calls redact, mask_json and error_clauses; the move to scripts/lib/redaction.sh renames them
+N5.3 scripts/lib/redaction.sh:*  # class A, until I3d: apply.yml sources the file by name and calls redact, mask_json and error_clauses; the move to scripts/lib/redaction.sh renames them
 N4.1 Makefile:validate  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
 N4.1 Makefile:tflint  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
 N4.1 Makefile:checkov  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working

@@ -5,7 +5,7 @@
 #        scripts/ci-plan-policy.sh -h | --help   (usage on stdout, exit 0)
 #
 # Reads `tofu show -json` with jq (exactly one object with format_version, else exit 1) and appends one line per hit
-# to the summary, inside a fenced text block; the address passes through safe_addr (scripts/lib-redact.sh):
+# to the summary, inside a fenced text block; the address passes through safe_addr (scripts/lib/redaction.sh):
 #   - <guard>: <address> (<actions>[, <role name>])
 # Stdout (the public log) gets the hit count only.
 # Guards:
@@ -33,8 +33,8 @@
 #                        defensively, gcp-ci-planner and gcp-ci-applier), by module_address or address, and any google_iam_workload_identity_pool or _provider anywhere (item 1).
 # A role that is unknown at plan time counts as privileged and is printed as "(unknown role)".
 # Only addresses, actions and role names from the list are written, never an attribute value; every line goes
-# through redact() (scripts/lib-redact.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
-# Env: CI_MASK_JSON (mask_json in scripts/lib-redact.sh: its leaves are masked in this step and redacted from every
+# through redact() (scripts/lib/redaction.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
+# Env: CI_MASK_JSON (mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
 # line), ALLOW_DESTROY (destroy, deletion-protection), ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE: true|false.
 # Exits 3 when a hit isn't allowed, 0 otherwise. Each allow_* set to true is printed in the summary.
 # Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
@@ -64,8 +64,8 @@ esac
 json="${1:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 summary="${2:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 here="$(dirname "${BASH_SOURCE[0]}")"
-# shellcheck source-path=SCRIPTDIR source=lib-redact.sh
-. "${here}/lib-redact.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
+. "${here}/lib/redaction.sh"
 mask_json
 
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
