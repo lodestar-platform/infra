@@ -43,17 +43,18 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == *"ERR"* && "${output}" == *"EXIT"* && "${output}" == *strict* ]]
 }
 
-@test "lib_init accepts bash 4.4 and 5.x, refuses 4.3 and 3.2 with exit 2" {
+@test "lib_init accepts bash 4.4 and 5.x, refuses 4.3 and 3.2 with exit 2; no environment variable overrides the check" {
+  for v in 4.4.0 5.2.15 4.3.48 3.2.57; do
+    printf '#!/usr/bin/env bash\nsource "%s"\n_lib_bash_version() { printf "%%s" "%s"; }\nlib_init\necho started\n' "${LIB}" "${v}" > "${T}"
+    sc
+    case "${v}" in
+      4.4.0 | 5.2.15) [ "${status}" -eq 0 ] && [[ "${output}" == *started* ]] ;;
+      *) [ "${status}" -eq 2 ] && [[ "${output}" == *"bash 4.4 or newer"* && "${output}" != *started* ]] ;;
+    esac
+  done
   mk 'echo started'
-  sc LIB_BASH_VERSION=4.4.0
-  [ "${status}" -eq 0 ]
-  sc LIB_BASH_VERSION=5.2.15
-  [ "${status}" -eq 0 ]
-  sc LIB_BASH_VERSION=4.3.48
-  [ "${status}" -eq 2 ]
-  [[ "${output}" == *"bash 4.4 or newer"* && "${output}" != *started* ]]
   sc LIB_BASH_VERSION=3.2.57
-  [ "${status}" -eq 2 ]
+  [ "${status}" -eq 0 ]
 }
 
 # --- output --------------------------------------------------------------------------------------------------------------------
@@ -125,6 +126,30 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   mk 'run true SENTINEL-tok'
   sc REDACT_T=SENTINEL-tok
   [[ "${output}" == *"▶ true ***"* && "${output}" != *SENTINEL* ]]
+}
+
+@test "run masks a secret with a special character before quoting it (space, \$, !, ', \", backslash), alone and inside a longer argument" {
+  mk 'run curl "${V}" "x: ${V}"'
+  for s in 'FAKE SENT' 'FAKE$SENT' 'FAKE!SENT' "FAKE'SENT" 'FAKE"SENT' 'FAKE\SENT'; do
+    sc DRY_RUN=1 REDACT_X="${s}" V="${s}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"${s}"* ]]
+    [[ "${output}" != *"$(printf '%q' "${s}")"* ]]
+    [[ "${output}" != *"SENT"* ]]
+    [[ "${output}" == *"***"* ]]
+  done
+}
+
+@test "run prints a changed argument in single quotes, an unchanged one with %q" {
+  mk 'run curl "x: ${V}" "a b"'
+  sc DRY_RUN=1 REDACT_X="FAKE SENT" V="FAKE SENT"
+  [[ "${output}" == *"'x: ***' a\\ b"* ]]
+}
+
+@test "run_banner masks a secret with a special character in its arguments" {
+  mk 'run_banner Title "x: ${V}"'
+  sc REDACT_X='FAKE$SENT inel' V='FAKE$SENT inel'
+  [[ "${output}" != *SENT* && "${output}" == *"***"* ]]
 }
 
 @test "DRY_RUN=1 prints the command and does not run it; DRY_RUN=0 runs it; dry reports it" {
