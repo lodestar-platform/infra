@@ -96,6 +96,15 @@ conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violation
   conforms
 }
 
+@test "N5.3: scripts/lib/common.sh stays flat (not reported), but N5.2 still applies to it" {
+  put scripts/lib/common.sh $'flat_fn() { :; }\n_private_fn() { :; }'
+  conforms
+  put scripts/lib/common.sh $'flat_fn() { :; }\ndoThing() { :; }'
+  violates N5.2 scripts/lib/common.sh:doThing
+  run grep -c "N5.3 scripts/lib/common.sh" <<< "${output}"
+  [ "${output}" = 0 ]
+}
+
 @test "N5.5: a global assigned twice and a one-letter global are reported; a single constant is not" {
   put scripts/ci-probe.sh $'count=1\ncount=2\nX=1'
   gate

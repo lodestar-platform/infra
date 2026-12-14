@@ -388,7 +388,7 @@ check_shell() {
   declare -A count=() seen_var=()
   for f in "${SH_FILES[@]}" "${LIB_FILES[@]}"; do
     lib=""
-    if [[ "${f}" == scripts/lib/*.sh || "${f}" == scripts/lib-*.sh ]]; then
+    if [[ "${f}" == scripts/lib/*.sh && "${f}" != scripts/lib/common.sh || "${f}" == scripts/lib-*.sh ]]; then
       lib="${f##*/}"
       lib="${lib%.sh}"
       lib="${lib#lib-}"
