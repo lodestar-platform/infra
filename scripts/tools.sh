@@ -17,7 +17,10 @@ TOOLS_DIR="${TOOLS_DIR:-${ROOT}/.tools}"
 DRY_RUN=false # only --dry-run sets it
 TMP="" PART=""
 
-die() { echo "tools: $*" >&2; exit 1; }
+die() {
+  echo "tools: $*" >&2
+  exit 1
+}
 cleanup() { rm -rf "${TMP:-}" "${PART:-}"; }
 trap cleanup EXIT
 
@@ -60,8 +63,8 @@ safe_python() {
   if python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then
     command -v python3
   else
-    uv python find --managed-python "$(pin_version python)" 2>/dev/null \
-      || die "${NAME}: needs python >= 3.12 (system python3 too old; run 'scripts/tools.sh install python')"
+    uv python find --managed-python "$(pin_version python)" 2>/dev/null ||
+      die "${NAME}: needs python >= 3.12 (system python3 too old; run 'scripts/tools.sh install python')"
   fi
 }
 
@@ -75,7 +78,8 @@ safe_extract() { # archive dest
 link_exes() { # dir of the unpacked artifact
   local pair rel name
   for pair in $(exes_for "${NAME}"); do
-    rel="${pair%%:*}"; name="${pair##*:}"
+    rel="${pair%%:*}"
+    name="${pair##*:}"
     [[ "${DRY_RUN}" == "true" || -f "$1/${rel}" ]] || die "${NAME}: '${rel}' not found in the artifact"
     run chmod +x "$1/${rel}"
     run ln -sfn "$1/${rel}" "${TOOLS_DIR}/bin/${name}"
@@ -118,8 +122,13 @@ install_pin() { # uses NAME VER URL SHA
   local dest file plug
   case "${URL}" in
     uv:python)
-      run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"; return ;;
-    uv:*) install_uv "${URL#uv:}"; return ;;
+      run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"
+      return
+      ;;
+    uv:*)
+      install_uv "${URL#uv:}"
+      return
+      ;;
   esac
   dest="${TOOLS_DIR}/opt/${NAME}-${VER}"
   if [[ -d "${dest}" && "${DRY_RUN}" != "true" ]]; then
@@ -165,10 +174,14 @@ split_row() {
   local line="$1" rest tabs
   tabs="${line//[^$'\t']/}"
   [[ ${#tabs} -eq 4 ]] || die "malformed pin (need exactly 5 tab-separated fields): ${line}"
-  NAME="${line%%$'\t'*}"; rest="${line#*$'\t'}"
-  VER="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
-  PLAT="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
-  URL="${rest%%$'\t'*}"; SHA="${rest#*$'\t'}"
+  NAME="${line%%$'\t'*}"
+  rest="${line#*$'\t'}"
+  VER="${rest%%$'\t'*}"
+  rest="${rest#*$'\t'}"
+  PLAT="${rest%%$'\t'*}"
+  rest="${rest#*$'\t'}"
+  URL="${rest%%$'\t'*}"
+  SHA="${rest#*$'\t'}"
   [[ -n "${NAME}" && -n "${VER}" && -n "${PLAT}" && -n "${URL}" && -n "${SHA}" ]] || die "malformed pin (empty field): ${line}"
 }
 
@@ -183,7 +196,7 @@ cmd_install() {
     found+="${NAME} "
     [[ "${URL}" == uv:* || "${SHA}" =~ ^[0-9a-f]{64}$ ]] || die "${NAME}: pin has no sha256"
     install_pin
-  done < "${PINS}"
+  done <"${PINS}"
   for n in "$@"; do [[ "${found}" == *" ${n} "* ]] || die "no pin named '${n}' for ${PLATFORM}"; done
   if [[ "${DRY_RUN}" == "true" ]]; then echo "dry-run: nothing was installed"; else echo "done: tools in ${TOOLS_DIR}/bin"; fi
 }
@@ -198,7 +211,10 @@ for a in "$@"; do
 done
 set -- "${args[@]:-}"
 case "${1:-}" in
-  install) shift; cmd_install "$@" ;;
+  install)
+    shift
+    cmd_install "$@"
+    ;;
   list) cmd_list ;;
   *) die "usage: tools.sh [--dry-run] install [name...] | list" ;;
 esac

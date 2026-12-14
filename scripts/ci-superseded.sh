@@ -20,8 +20,15 @@ usage="usage: ci-superseded.sh <apps|prod> <sha> <main-ref>"
 root="${1:-}"
 sha="${2:-}"
 ref="${3:-}"
-case "${root}" in apps | prod) ;; *) echo "${usage}" >&2; exit 2 ;; esac
-[[ -n "${sha}" && -n "${ref}" ]] || { echo "${usage}" >&2; exit 2; }
+case "${root}" in apps | prod) ;; *)
+  echo "${usage}" >&2
+  exit 2
+  ;;
+esac
+[[ -n "${sha}" && -n "${ref}" ]] || {
+  echo "${usage}" >&2
+  exit 2
+}
 here="$(dirname "${BASH_SOURCE[0]}")"
 out="${GITHUB_OUTPUT:-/dev/null}"
 
