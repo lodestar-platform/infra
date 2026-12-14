@@ -28,8 +28,8 @@ plan-<root>    as the read-only planner (tofu-planner), no approval needed
   tofu plan -out (the file is encrypted with the state key), redacted summary, policy guards
   no changes ................................................. stop: nothing to approve
   guard hit without its allow_* input ........................ stop: the job is red
-  mode=plan, or APPLY_ENABLED=plan ........................... stop: summary only
-  changes + guards pass + mode=apply + APPLY_ENABLED=true .... upload the encrypted plan (2 days) and its SHA-256
+  mode=plan, or APPLY_MODE=plan ........................... stop: summary only
+  changes + guards pass + mode=apply + APPLY_MODE=apply .... upload the encrypted plan (2 days) and its SHA-256
         |
         v
 apply-<root>   environment infra-apply-<root>: waits for your approval (prod: then a 5-minute timer)
@@ -62,7 +62,7 @@ that a deployment is waiting for review.
 
 The summary of `Plan envs/<root>` reads, top to bottom:
 
-- `### Plan for envs/<root>` and `Mode: apply; APPLY_ENABLED: true.`;
+- `### Plan for envs/<root>` and `Mode: apply; APPLY_MODE: apply.`;
 - `Plan: N to add, M to change, K to destroy, R to replace.` (from the plan JSON; imports and forgets aren't counted
   in it, but they are listed);
 - one line per changed resource, `- <address>: <actions>`, in a text block;
@@ -147,27 +147,27 @@ of section 2. An input lets every hit of its guard through, so pass only the one
 of its service-account IAM, so it needs `allow_destroy=true`, `allow_identity_change=true` and
 `allow_privileged_iam=true`.
 
-## 4. The three APPLY_ENABLED states
+## 4. The three APPLY_MODE states
 
-`APPLY_ENABLED` is a repository variable. It switches the whole workflow, for both roots:
+`APPLY_MODE` is a repository variable. It switches the whole workflow, for both roots:
 
 | Value | What a merge or a manual run does |
 | --- | --- |
-| unset (or any other value) | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_ENABLED to plan or true (docs/operations/ci-applies.md)` |
+| unset, `off` or any other value | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/ci-applies.md)` |
 | `plan` | the plan jobs plan, check and summarise; nothing is uploaded and no apply job runs, even with `mode=apply` |
-| `true` | the full flow of section 1 |
+| `apply` | the full flow of section 1 |
 
-✏️ Set it (`plan` or `true`), or remove it:
+✏️ Set it (`plan` or `apply`), or remove it:
 
 ```bash
 unset GH_REPO
-gh variable set APPLY_ENABLED --body plan -R "${LODESTAR_REPO}"
-gh variable list -R "${LODESTAR_REPO}" | cut -f1,2 | grep '^APPLY_ENABLED'
+gh variable set APPLY_MODE --body plan -R "${LODESTAR_REPO}"
+gh variable list -R "${LODESTAR_REPO}" | cut -f1,2 | grep '^APPLY_MODE'
 ```
 
-Expect: `Created variable APPLY_ENABLED` (or `Updated`), then `APPLY_ENABLED` and `plan`. To stop CI applies while
+Expect: `Created variable APPLY_MODE` (or `Updated`), then `APPLY_MODE` and `plan`. To stop CI applies while
 keeping dry runs, for example while you apply by hand (README, "Break-glass"), set it to `plan` as above: merges then
-only plan. Deleting it (`gh variable delete APPLY_ENABLED -R "${LODESTAR_REPO}"`) stops dry runs too. A run that is
+only plan. Deleting it (`gh variable delete APPLY_MODE -R "${LODESTAR_REPO}"`) stops dry runs too. A run that is
 already waiting for approval keeps waiting: reject it as well.
 
 ## 5. Superseded and stale runs
@@ -328,9 +328,9 @@ saved plan, apply nothing, and paste the output. Until step 4 is done, the by-ha
 runbooks stay valid; after it, an env root changes through merge and approval only. Tick each step in the plan
 (task L5.9) as you finish it.
 
-### Step 1: merge, with APPLY_ENABLED unset
+### Step 1: merge, with APPLY_MODE unset
 
-The Phase 5 pull request merges with `APPLY_ENABLED` unset, so `apply.yml` runs only `Apply disabled`.
+The Phase 5 pull request merges with `APPLY_MODE` unset, so `apply.yml` runs only `Apply disabled`.
 
 🔍 Before merging, read the PR's `Plan envs/apps` summary (the `Plan` workflow). Expect:
 `Plan: 0 to add, 0 to change, 0 to destroy, 0 to replace.` and 10 lines `- module.ci_planner.<...>: forget` (the
@@ -343,7 +343,7 @@ After the merge, the weekly drift run may open "Drift detected in envs/apps" for
 ### Step 2: the apps project, by hand
 
 A normal runbook step, not break-glass: each part is its own reviewed plan and apply, in the `apps` terminal. No env
-apply may run between 2a and 2b (`APPLY_ENABLED` stays unset).
+apply may run between 2a and 2b (`APPLY_MODE` stays unset).
 
 **2a. `bootstrap/`, the move.** The planner is imported into `bootstrap/` as it is (`bootstrap/imports.tf`). The
 bootstrap needs the planner's inputs, copied once from `envs/apps/terraform.tfvars`; `ci_github_owner_id` is the
@@ -439,14 +439,14 @@ Removed secrets: `TF_CI_GITHUB_REPOSITORY`, `TF_CI_SUB_CLAIM_PREFIX`, `TF_PROD_C
 `main`. If either flag is already in `bootstrap/terraform.tfvars` as `false`, set it to `true` by hand first: the
 block below only appends a missing key.
 
-🔍 The applier's KMS condition is filled from bootstrap's `region`, while the GKE key ring is built in `TF_REGION`
+🔍 The applier's KMS condition is filled from bootstrap's `region`, while the GKE key ring is built in `GCP_APPS_REGION`
 (the variable `apply.yml` passes to `envs/apps`). They must be the same; no value is printed:
 
 ```bash
 unset GH_REPO
 b_region="$(sed -n 's/^region *= *"\(.*\)"$/\1/p' bootstrap/terraform.tfvars | head -n 1)"
 [ -n "${b_region}" ] || b_region="$(sed -n '/^variable "region"/,/^}/s/^ *default *= *"\(.*\)"$/\1/p' bootstrap/variables.tf)"
-e_region="$(gh variable get TF_REGION -R "${LODESTAR_REPO}")"
+e_region="$(gh variable get GCP_APPS_REGION -R "${LODESTAR_REPO}")"
 if [ -n "${b_region}" ] && [ "${b_region}" = "${e_region}" ]; then printf 'region: same\n'; else printf 'region: DIFFERENT\n'; fi
 unset b_region e_region
 ```
@@ -512,12 +512,12 @@ set by OpenTofu; `scripts/github-settings-check.sh` verifies that each environme
 
 ```bash
 unset GH_REPO
-printf '%s' "$(tofu -chdir=bootstrap output -raw applier_workload_identity_provider)" | gh secret set APPLY_WIF_PROVIDER --env infra-apply-apps -R "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap output -raw applier_service_account)" | gh secret set APPLY_SA --env infra-apply-apps -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw applier_workload_identity_provider)" | gh secret set GCP_APPS_APPLIER_WIF_PROVIDER --env infra-apply-apps -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw applier_service_account)" | gh secret set GCP_APPS_APPLIER_SA --env infra-apply-apps -R "${LODESTAR_REPO}"
 gh secret list --env infra-apply-apps -R "${LODESTAR_REPO}" | cut -f1
 ```
 
-Expect: two `Set Actions secret` lines, then `APPLY_SA` and `APPLY_WIF_PROVIDER`. An error from `tofu output`
+Expect: two `Set Actions secret` lines, then `GCP_APPS_APPLIER_SA` and `GCP_APPS_APPLIER_WIF_PROVIDER`. An error from `tofu output`
 (the output is null) means 2c wasn't applied: apply it, then run the block again.
 
 ### Step 3: the dry run
@@ -526,13 +526,13 @@ Expect: two `Set Actions secret` lines, then `APPLY_SA` and `APPLY_WIF_PROVIDER`
 
 ```bash
 unset GH_REPO
-gh variable set APPLY_ENABLED --body plan -R "${LODESTAR_REPO}"
+gh variable set APPLY_MODE --body plan -R "${LODESTAR_REPO}"
 gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=apps -f mode=plan
 sleep 10
 gh run watch "$(gh run list --workflow apply.yml -R "${LODESTAR_REPO}" --limit 1 --json databaseId --jq '.[0].databaseId')" -R "${LODESTAR_REPO}"
 ```
 
-Expect: the job `Plan envs/apps` succeeds, its summary says `Mode: plan; APPLY_ENABLED: plan.`,
+Expect: the job `Plan envs/apps` succeeds, its summary says `Mode: plan; APPLY_MODE: plan.`,
 `Plan: 0 to add, 0 to change, 0 to destroy, 0 to replace.` and `No changes.`, and no approval is requested. Stop on
 any change (something is pending in `envs/apps`: find out why before going on). A login error
 (`The given credential is rejected by the attribute condition` or `getAccessToken denied`) means 2c's condition
@@ -568,10 +568,10 @@ Expect: `0` for every key, then `0` tracked tfvars files. Any other count in the
 
 ```bash
 unset GH_REPO
-gh variable set APPLY_ENABLED --body true -R "${LODESTAR_REPO}"
+gh variable set APPLY_MODE --body apply -R "${LODESTAR_REPO}"
 ```
 
-Expect: `Updated variable APPLY_ENABLED`. Then open a PR with a small, harmless change to `envs/apps` or a module it
+Expect: `Updated variable APPLY_MODE`. Then open a PR with a small, harmless change to `envs/apps` or a module it
 uses: one resource changed in place, for example a description or a label. Its PR plan must read
 `Plan: 0 to add, 1 to change, 0 to destroy, 0 to replace.` and name that one resource. Merge it.
 
@@ -592,7 +592,7 @@ before production gets an applier. Don't start step 5 without it.
 
 1. **`bootstrap/prod`** (production runbook step 2.1, with `enable_applier` and `planner_admits_apply` already `true`
    in its tfvars): first the region check of step 2c, in the production terminal, with `bootstrap/prod` in place of
-   `bootstrap` and `TF_PROD_REGION` in place of `TF_REGION` (expect `region: same`; stop otherwise). Then
+   `bootstrap` and `GCP_PROD_REGION` in place of `GCP_APPS_REGION` (expect `region: same`; stop otherwise). Then
    `Plan: 38 to add, 0 to change, 0 to destroy.`, all creates (computed from the config, not yet observed in a real plan; if your plan differs, stop and compare the resource list with `tofu state list`/the plan's resource addresses). Stop on anything else.
    Before the apply, lint its applier conditions as in step 2c (`-chdir=bootstrap/prod`, the saved plan's name);
    expect 6 lines, each ending in `: 0`, and stop otherwise.
@@ -605,13 +605,13 @@ before production gets an applier. Don't start step 5 without it.
 
 ```bash
 unset GH_REPO
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_workload_identity_provider)" | gh secret set APPLY_WIF_PROVIDER --env infra-apply-prod -R "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_service_account)" | gh secret set APPLY_SA --env infra-apply-prod -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_workload_identity_provider)" | gh secret set GCP_PROD_APPLIER_WIF_PROVIDER --env infra-apply-prod -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw applier_service_account)" | gh secret set GCP_PROD_APPLIER_SA --env infra-apply-prod -R "${LODESTAR_REPO}"
 gh secret list --env infra-apply-prod -R "${LODESTAR_REPO}" | cut -f1
 ```
 
-Expect: `APPLY_SA` and `APPLY_WIF_PROVIDER`. Set them in the same sitting as the `TF_PROD_*` secrets: with
-`APPLY_ENABLED=true`, the next merge that touches prod waits for approval and needs them.
+Expect: `GCP_PROD_APPLIER_SA` and `GCP_PROD_APPLIER_WIF_PROVIDER`. Set them in the same sitting as the `TF_PROD_*` secrets: with
+`APPLY_MODE=apply`, the next merge that touches prod waits for approval and needs them.
 
 4. **The dry run:** `gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=prod -f mode=plan`. Expect the job
    `Plan envs/prod` with `Plan: 0 to add, 0 to change, 0 to destroy, 0 to replace.` and `No changes.` Stop on any
