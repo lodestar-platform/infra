@@ -18,7 +18,8 @@ case "$*" in
   "api orgs/lodestar-platform/repos --paginate --jq .[].name") echo repo1 ;;
   "api orgs/lodestar-platform/members?role=admin --jq .[0].id") echo 9003 ;;
   "api repos/lodestar-platform/fullstack_template/actions/variables/RELEASE_APP_ID --jq .value") echo 9004 ;;
-  "api repos/lodestar-platform/repo1/rulesets") exit 1 ;;
+  "api orgs/lodestar-platform/repos --paginate --jq .[] |"*) echo "repo1 false" ;;
+  "api repos/lodestar-platform/repo1/rulesets") echo "[]" ;;
   "api repos/lodestar-platform/repo1/environments --jq"*) ;;
   *) echo "unexpected gh: $*" >&2; exit 1 ;;
 esac
