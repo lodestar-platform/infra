@@ -369,3 +369,17 @@ apply() {
   [ "$status" -eq 1 ]
   golden ci-plan-encrypted plain
 }
+
+# --- -h / --help (task I3a) ----------------------------------------------------------------------------------------
+
+@test "-h and --help: usage on stdout, exit 0, before any argument or tool is needed" {
+  local s
+  for s in ci-plan ci-apply ci-plan-policy ci-plan-encrypted; do
+    run "$ROOT/scripts/$s.sh" -h
+    [ "$status" -eq 0 ]
+    golden "$s" help
+    run "$ROOT/scripts/$s.sh" --help
+    [ "$status" -eq 0 ]
+    golden "$s" help
+  done
+}
