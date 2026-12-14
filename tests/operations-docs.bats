@@ -385,3 +385,46 @@ para() { awk -v a="$2" -v b="$3" 'index($0, b) == 1 && on {exit} index($0, a) ==
   grep -qF "Plan: ${prod} to add, 0 to change, 0 to destroy." "${ROOT}/docs/production-runbook.md"
   grep -qF "Resources: ${prod} added, 0 changed, 0 destroyed." "${ROOT}/docs/production-runbook.md"
 }
+
+# A grep on tofu's output breaks when a color code sits before the text (bold "Plan:" hides it from '^Plan:'), so a piped
+# tofu command that prints a plan, state or log carries -no-color. state list, output and state show print no color.
+# In a table row the cell separator is a bare |, and a pipe inside a code span is written \|, so a table row counts
+# only \| as a pipe; any other line counts |.
+tofu_pipes_without_no_color() {
+  local cmd='(tofu|terraform)( +-[^ ]+)* +(plan|apply|destroy|show|import|refresh|init)( |$|\\|\|)'
+  grep -nHE "${cmd}" "$@" | grep -v -- '-no-color' | while IFS= read -r hit; do
+    local text="${hit#*:*:}"
+    if [[ "${text}" == '|'* ]]; then
+      grep -qE "${cmd}.*\\\\\|" <<<"${text}" || continue
+    else
+      grep -qE "${cmd}.*\|" <<<"${text}" || continue
+    fi
+    printf '%s\n' "${hit}"
+  done
+}
+
+@test "the -no-color scan flags piped plan commands, in prose and in tables, and nothing else" {
+  f="${BATS_TEST_TMPDIR}/d.md"
+  cat >"${f}" <<'MD'
+tofu -chdir=bootstrap plan -input=false 2>&1 | grep -E '^Plan:'
+tofu -chdir=bootstrap plan -input=false -no-color 2>&1 | grep -E '^Plan:'
+tofu -chdir=envs/apps state list | grep x
+| step | `tofu plan -input=false 2>&1 \| grep '^Plan:'` |
+| step | `tofu plan -input=false -no-color 2>&1 \| grep '^Plan:'` |
+| a local `tofu plan` piped to `tail` prints nothing | cause | fix |
+MD
+  run tofu_pipes_without_no_color "${f}"
+  [ "${status}" -eq 0 ]
+  [ "${#lines[@]}" -eq 2 ]
+  [[ "${lines[0]}" == *":1:tofu -chdir=bootstrap plan -input=false 2>&1"* ]]
+  [[ "${lines[1]}" == *":4:| step | \`tofu plan -input=false 2>&1"* ]]
+}
+
+@test "piped tofu commands in the docs use -no-color" {
+  cd "${ROOT}"
+  local files=() f
+  shopt -s globstar nullglob
+  for f in docs/**/*.md README.md bootstrap/**/*.md github/**/*.md modules/**/*.md; do files+=("${f}"); done
+  run tofu_pipes_without_no_color "${files[@]}"
+  [ -z "${output}" ] || { printf 'piped tofu command without -no-color:\n%s\n' "${output}" >&2; return 1; }
+}
