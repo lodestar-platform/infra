@@ -175,6 +175,18 @@ conforms() { gate; [ "$status" -eq 0 ]; [[ "$output" == *"names: 0 violations"* 
   conforms
 }
 
+@test "N6.6 and N6.9: the github/ root is checked: versions.tf and a misnamed test file are reported" {
+  put github/versions.tf $'terraform {\n}'
+  put github/tests/main.tftest.hcl
+  gate
+  hit N6.6 github/versions.tf
+  hit N6.9 github/tests/main.tftest.hcl
+  git -C "$R" rm -q -f --cached github/versions.tf github/tests/main.tftest.hcl
+  put github/terraform.tf $'terraform {\n}'
+  put github/tests/github.tftest.hcl
+  conforms
+}
+
 @test "N6.9: a test file not named after its module or root is reported; the right name is not" {
   put modules/gcp-probe/tests/main.tftest.hcl
   violates N6.9 modules/gcp-probe/tests/main.tftest.hcl

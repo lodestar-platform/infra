@@ -103,7 +103,7 @@ for f in "${FILES[@]}"; do
   case "${f}" in
     scripts/lib-*.sh) LIB_FILES+=("${f}") ;;
     scripts/*.sh) SH_FILES+=("${f}") ;;
-    modules/*.tf | envs/*.tf | bootstrap/*.tf) TF_FILES+=("${f}") ;;
+    modules/*.tf | envs/*.tf | bootstrap/*.tf | github/*.tf) TF_FILES+=("${f}") ;;
     .github/workflows/*.yml | .github/workflows/*.yaml) WF_FILES+=("${f}") ;;
   esac
 done
