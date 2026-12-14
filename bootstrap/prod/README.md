@@ -14,8 +14,8 @@ It also holds every CI identity of production (`ci.tf`), with their grants on th
 can change them: the read-only planner `tofu-planner`, the applier `tofu-applier` (with `applier_enabled = true`) and
 the custom role `gkeDnsConnect` the deployers hold (defined here, so the applier can grant it but never edit it).
 Production is new, so these are plain creates; nothing is imported. The secrets:
-[`docs/ci-identity-runbook.md`](../../docs/ci-identity-runbook.md#9-production-planner); the CI apply flow:
-[`docs/operations/ci-applies.md`](../../docs/operations/ci-applies.md#step-5-production).
+[`docs/ci-identity-runbook.md`](../../docs/operations/setup/ci-identity.md#9-production-planner); the CI apply flow:
+[`docs/operations/ci-applies.md`](../../docs/operations/deploy/ci-apply-rollout.md#step-5-production).
 
 CI never applies this root. You run every command below yourself, from the repository root.
 
@@ -35,7 +35,7 @@ cp bootstrap/prod/terraform.tfvars.example bootstrap/prod/terraform.tfvars
 
 The copy is git-ignored; never commit it. Set `project_id` to the production project and a globally unique
 `state_bucket_name` (not the one of `bootstrap/`), plus `project_number`, `billing_account` and the four `ci_*`
-values; the [production runbook](../../docs/production-runbook.md#1-create-the-project-and-link-billing), step 1,
+values; the [production runbook](../../docs/operations/setup/production-project-and-state.md#1-create-the-project-and-link-billing), step 1,
 writes the whole file, with `applier_enabled` and `planner_admits_apply` set to `true`.
 
 ## 2. First apply (local state)

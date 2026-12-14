@@ -1,6 +1,4 @@
-# Operations: Google Cloud project, network and node service account
-
-Part of the [operations runbook](README.md). Section numbers are the runbook's original ones, so references such as "section 5.1" keep working; the index maps each to its file.
+# Google Cloud project, network and node service account
 
 ## 2. Google Cloud project foundation
 
@@ -280,4 +278,3 @@ gcloud projects get-iam-policy "${PROJECT_ID}" --flatten='bindings[].members' \
 Expect: the node role (or the four classic ones) and nothing else: no editor, no owner.
 
 Now managed by OpenTofu in `envs/apps` (module `gcp-node-sa`, imported). Do not change by hand.
-

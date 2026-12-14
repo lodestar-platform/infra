@@ -1,6 +1,4 @@
-# Operations: GitHub identity and Workload Identity Federation
-
-Part of the [operations runbook](README.md). Section numbers are the runbook's original ones, so references such as "section 5.1" keep working; the index maps each to its file.
+# GitHub identity and Workload Identity Federation
 
 ## 6. GitHub identity and Workload Identity Federation
 
@@ -45,12 +43,12 @@ first.
 
 ### 6.2 The immutable OIDC subject prefix
 
-A rename or a transfer changes the subject, so a member written on it stops matching. The by-ID members (keyed on the repository ID, which a rename and a transfer keep) survive both: see [moving-repositories.md](moving-repositories.md).
+A rename or a transfer changes the subject, so a member written on it stops matching. The by-ID members (keyed on the repository ID, which a rename and a transfer keep) survive both: see [moving-repositories.md](../operate.md).
 
 The owner-transfer transition was removed after the December 2026 move: OpenTofu manages only the by-ID members now, and the
 conditions name the owner ID alone. The subject members below are the hand-built ones of the first setup; they are not
 managed, so once section 11 has created the by-ID members, remove them. A future transfer to a new owner needs the
-transition back temporarily; [moving-repositories.md](moving-repositories.md) says how to restore it.
+transition back temporarily; [moving-repositories.md](../operate.md) says how to restore it.
 
 GitHub repositories created after 2026-07-15 use **immutable subjects** by default, and so do repositories
 **renamed or transferred** after that date ([GitHub changelog, 2026-04-23](https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens)). The prefix contains the names, so a rename changes it: read it again and rebind. The token's `sub` claim is
@@ -282,14 +280,14 @@ repository ID and that environment, and the cluster-connect role the deployer ho
 per service in `envs/prod` (production runbook, step 9).
 
 **The env file's variables.** The blocks below read `PROJECT_ID`, `PROJECT_NUMBER` and `GH_REPO` from
-`~/gke-setup.env`; [the env file table](README.md#the-env-file-and-the-private-folder) lists each one and the section
+`~/gke-setup.env`; [the env file table](../README.md#the-env-file-and-the-private-folder) lists each one and the section
 that sets it. Check them with `printf '%s\n' "${PROJECT_ID}" "${PROJECT_NUMBER}" "${GH_REPO}"` after
 `source ~/gke-setup.env`: three non-empty lines.
 
 **Applying it.** The imports below stay by hand. Once CI applies are live
-([CI applies, rollout step 4](ci-applies.md#step-4-the-first-real-run)), the plan and apply of these identities are a
+([CI applies, rollout step 4](../deploy/ci-apply-rollout.md#step-4-the-first-real-run)), the plan and apply of these identities are a
 merge, then your approval of the run; it changes `gcp-github-wif`, so the run needs `allow_identity_change` and
-`allow_privileged_iam` ([CI applies, section 3](ci-applies.md#3-dry-runs-and-the-allow-inputs)). Until then the
+`allow_privileged_iam` ([CI applies, section 3](../deploy/ci-apply-flow.md#3-dry-runs-and-the-allow-inputs)). Until then the
 by-hand commands below stay valid.
 
 🔍 First, look for drift identities made by hand (template guide 12.6, parts 1 and 2). Names only, nothing changes.
@@ -416,7 +414,7 @@ them in code: `drift_enabled = false` (or drop an environment from `drift_enviro
 plan must show only the 4 destroys per environment listed above (`Plan: 0 to add, 0 to change, 8 to destroy.` for
 both), the one destroy this step allows; it goes by hand like the apply above, or, once CI applies are live, by a
 manual run with `allow_destroy`, `allow_identity_change` and `allow_privileged_iam`
-([CI applies, section 3](ci-applies.md#3-dry-runs-and-the-allow-inputs)). A destroyed provider ID stays reserved for
+([CI applies, section 3](../deploy/ci-apply-flow.md#3-dry-runs-and-the-allow-inputs)). A destroyed provider ID stays reserved for
 about 30 days, so a later re-create needs an undelete and an import (above). Last, delete the GitHub environments:
 
 ✏️ Deletes `drift-dev` and `drift-qa` in the template repository, with their variables.

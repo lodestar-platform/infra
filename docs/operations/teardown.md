@@ -1,4 +1,4 @@
-# Operations: teardown
+# Teardown
 
 Part of the [operations runbook](README.md). How to take the platform down, root by root.
 
@@ -84,7 +84,7 @@ this repository. If you do:
 
 1. Lift the protection on a local branch (never merged): remove the two `lifecycle { prevent_destroy = true }` blocks
    in `modules/github-repository/main.tf`.
-2. Export the token as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) and the state inputs, then
+2. Export the token as in [github-settings.md](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code) and the state inputs, then
    run the destroy sequence for `github/` (all `tofu -chdir=github`).
 3. `unset GITHUB_TOKEN`, then throw the branch away without merging it.
 
@@ -200,7 +200,7 @@ gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
 
   Expected: every object and noncurrent version is listed and removed. Then destroy the bucket with the destroy
   sequence. Without that, `Error 409: bucket not empty`. This deletes the history you would use to restore state
-  ([opentofu.md, restore state](opentofu.md#restore-state-from-an-earlier-object-version)); do it last, or never.
+  ([opentofu.md, restore state](deploy/state-import-apply.md#restore-state-from-an-earlier-object-version)); do it last, or never.
   Never add a retention policy with `is_locked = true`: a locked policy cannot be undone.
 - **KMS key rings and keys.** Cloud KMS never deletes them (section 6).
 - **The project.** Not managed here. Deleting it is a Google Cloud action
@@ -251,5 +251,28 @@ the destroy sequence, and throw the branch away. Every lift is its own deliberat
 - (owner) Delete the local files that point at the old platform: `~/gke-setup.env`, `~/prod-setup.env` and the
   untracked `terraform.tfvars` and `override.tf` files of the roots you destroyed. Do not paste them anywhere.
 - (owner) In GitHub, delete the Actions secrets and variables of this repository that name the destroyed project
-  ([ci-identity-runbook.md](../ci-identity-runbook.md)); the weekly drift and plan jobs fail until you do, or until
+  ([ci-identity-runbook.md](setup/ci-identity.md)); the weekly drift and plan jobs fail until you do, or until
   the roots exist again.
+
+## 10. Rollback and teardown notes
+
+A short list; nothing here has been run.
+
+- **`deletion_protection`** on the cluster: a destroy of `module.gke` is refused until `envs/prod/main.tf` passes
+  `deletion_protection = false` to the module and that change is applied. Nothing but a deliberate edit turns it off.
+- **`prevent_destroy`** on the production state key ring, key and bucket (`bootstrap/prod`), and on the secrets key
+  ring and key (`envs/prod`): a plan that would destroy them fails. Cloud KMS keeps key names and never fully
+  deletes a ring. Never remove the protection to "clean up".
+- **To undo a bad `envs/prod` apply** that has not served traffic: fix the code and apply a reviewed plan (once CI
+  applies production, a revert PR, merged and approved). A destroy
+  of anything is a hard stop that needs your explicit review.
+- **Teardown order, if it is ever needed:**
+  1. Remove the workloads and the Cloudflare routes and tunnel (no traffic first).
+  2. Delete the production secrets only after their values are saved elsewhere: they are not recoverable.
+  3. Set `deletion_protection = false` for the cluster, apply, then `tofu -chdir=envs/prod destroy` (the key ring and
+     key stop it; remove them from state with `tofu -chdir=envs/prod state rm` rather than lifting `prevent_destroy`).
+  4. Delete the 8 secrets and 2 variables of the production planner (the rollback of
+     [CI identity runbook section 9](setup/ci-identity.md#rollback-of-the-production-planner)) and the
+     `production` environment variables of step 9.
+  5. The state bucket and its key come last, and are removed by deleting the project
+     (`gcloud projects delete "${PROD_PROJECT_ID}"`), which Google keeps recoverable for 30 days.
