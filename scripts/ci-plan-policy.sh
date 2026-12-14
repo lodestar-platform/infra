@@ -33,8 +33,8 @@
 #                        defensively, gcp-ci-planner and gcp-ci-applier), by module_address or address, and any google_iam_workload_identity_pool or _provider anywhere (item 1).
 # A role that is unknown at plan time counts as privileged and is printed as "(unknown role)".
 # Only addresses, actions and role names from the list are written, never an attribute value; every line goes
-# through redact() (scripts/lib/redaction.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
-# Env: CI_MASK_JSON (mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
+# through redaction::redact() (scripts/lib/redaction.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
+# Env: CI_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
 # line), ALLOW_DESTROY (destroy, deletion-protection), ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE: true|false.
 # Exits 3 when a hit isn't allowed, 0 otherwise. Each allow_* set to true is printed in the summary.
 # Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
@@ -66,7 +66,7 @@ summary="${2:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 here="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
 . "${here}/lib/redaction.sh"
-mask_json
+redaction::mask_json
 
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
   case "${!v:-false}" in true | false) ;; *)
@@ -76,7 +76,7 @@ for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_
   esac
 done
 
-hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${SAFE_ADDR_JQ}"'
+hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${REDACTION_SAFE_ADDR_JQ}"'
   if length == 1 and (.[0] | type == "object" and has("format_version")) then .[0] else error("not a plan") end
   | def strip: gsub("\\[(\"([^\"\\\\]|\\\\.)*\"|[0-9]+)\\]"; "");
   def calls($p): to_entries[] | ($p + "module." + .key) as $m
@@ -151,7 +151,7 @@ done <<<"${hits}"
     cut -f2- <<<"${hits}"
     printf '%s\n' '```'
   fi
-} | redact >>"${summary}"
+} | redaction::redact >>"${summary}"
 
 n=0
 if [[ -n "${hits}" ]]; then n="$(wc -l <<<"${hits}")"; fi

@@ -8,7 +8,7 @@
 # them, so GitHub masks every value). Runs init and `plan -lock=false -detailed-exitcode -out`, with all
 # tofu output going to a runner-local log. The summary is built from `tofu show -json` with jq and holds
 # only the counts (imports included) and, per changed or imported resource, its address and actions: never an attribute value.
-# On a failure it prints only the clause of each log line that starts with "Error: " (at most 20; error_clauses in
+# On a failure it prints only the clause of each log line that starts with "Error: " (at most 20; redaction::error_clauses in
 # scripts/lib/redaction.sh), after replacing every TF_VAR_* value (except region and zone) and every REDACT_* value
 # with *** by literal match. GitHub masks
 # only a whole registered value, so a line is never cut; the redaction is a second layer.
@@ -18,7 +18,7 @@
 # its addresses pass through safe_addr (scripts/lib/redaction.sh) inside a fenced text block.
 # Writes `exitcode=0` (no changes) or `exitcode=2` (changes) to $GITHUB_OUTPUT.
 # Structured inputs: CI_MASK_JSON names environment variables (space-separated) that hold JSON, such as
-# TF_VAR_services. Before any tofu command (mask_json, scripts/lib/redaction.sh), every string and number leaf in
+# TF_VAR_services. Before any tofu command (redaction::mask_json, scripts/lib/redaction.sh), every string and number leaf in
 # them, and the owner and the repo of every leaf shaped <owner>/<repo>, is registered with ::add-mask:: and exported as REDACT_LEAF_<n> for the literal
 # redaction (longest first). The value is read from the environment and never echoed; a parse failure prints no value.
 # Keeping the plan: with CI_PLAN_OUT set, the plan file is written there (and not removed on exit), and with
@@ -64,11 +64,11 @@ done
 
 # shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/redaction.sh"
-mask_json
+redaction::mask_json
 
 fail() {
   echo "::error::$1; the full log is not published, only its error lines follow"
-  error_clauses <"${log}" || true
+  redaction::error_clauses <"${log}" || true
   exit 1
 }
 
@@ -84,7 +84,7 @@ tofu -chdir="${dir}" show -no-color -json "${plan}" >"${json}" 2>>"${log}" || fa
 # bypass_actors only to callers with write access, so the read-only App always plans to add it. It is listed apart and
 # does not count as a change (nor does it make the exit code 2); the owner's token and applies enforce the list.
 # shellcheck disable=SC2016
-JQ_DEFS="${SAFE_ADDR_JQ}"'
+jq_defs="${REDACTION_SAFE_ADDR_JQ}"'
   def imp: .change.importing != null;
   def hidden: (.type == "github_repository_ruleset" or .type == "github_organization_ruleset")
     and .change.actions == ["update"] and (imp | not)
@@ -97,7 +97,7 @@ JQ_DEFS="${SAFE_ADDR_JQ}"'
     | if imp then (if $a == "no-op" then "import" else "import+\($a)" end) else $a end end;
 '
 # shellcheck disable=SC2016
-JQ_SUMMARY='
+jq_summary='
   [(.resource_changes // [])[] | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] as $c
   | def n(f): [$c[] | select(f)] | length;
   n(hidden) as $h
@@ -107,11 +107,11 @@ JQ_SUMMARY='
   (if ($c | length) == 0 then "No changes."
    else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"), "```" end)
 '
-jq -r "${JQ_DEFS}${JQ_SUMMARY}" "${json}" | redact >"${summary}"
+jq -r "${jq_defs}${jq_summary}" "${json}" | redaction::redact >"${summary}"
 
 # The effective exit code: 2 (changes) only when something other than a hidden bypass list changed.
 if [[ "${code}" -eq 2 ]]; then
-  jq -e "${JQ_DEFS}"'
+  jq -e "${jq_defs}"'
     [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "${json}" >/dev/null && code=0
 fi
 

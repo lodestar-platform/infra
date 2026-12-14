@@ -654,11 +654,11 @@ jobs:
         run: |
           # shellcheck source=/dev/null
           . scripts/lib/redaction.sh
-          mask_json
+          redaction::mask_json
           log="${RUNNER_TEMP}/init.log"
           if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
             echo "::error::tofu init failed; the full log is not published, only its error clauses follow"
-            error_clauses < "${log}" || true
+            redaction::error_clauses < "${log}" || true
             echo "tofu init failed" > "${RUNNER_TEMP}/summary.md"
             rm -f "${log}"
             exit 5
@@ -914,11 +914,11 @@ jobs:
         run: |
           # shellcheck source=/dev/null
           . scripts/lib/redaction.sh
-          mask_json
+          redaction::mask_json
           log="${RUNNER_TEMP}/init.log"
           if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
             echo "::error::tofu init failed; the full log is not published, only its error clauses follow"
-            error_clauses < "${log}" || true
+            redaction::error_clauses < "${log}" || true
             echo "tofu init failed" > "${RUNNER_TEMP}/summary.md"
             rm -f "${log}"
             exit 5

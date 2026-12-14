@@ -691,13 +691,13 @@ STUB
   done
 }
 
-@test "apply.yml calls exactly mask_json and error_clauses from lib/redaction.sh, sourced in two steps" {
+@test "apply.yml calls exactly redaction::mask_json and redaction::error_clauses from lib/redaction.sh, sourced in two steps" {
   f="$ROOT/.github/workflows/apply.yml"
   [ "$(grep -c '^ *\. scripts/lib/redaction\.sh$' "$f")" -eq 2 ]
   used=""
-  for fn in $(grep -oE '^[a-z_]+\(\)' "$ROOT/scripts/lib/redaction.sh" | tr -d '()'); do
+  for fn in $(grep -oE '^[a-z_:]+\(\)' "$ROOT/scripts/lib/redaction.sh" | tr -d '()'); do
     if grep -qE "^ *(${fn}( |\$)|[^#]*[ |;(]${fn}( |$))" <(grep -v '^ *#' "$f"); then used="$used $fn"; fi
   done
-  [ "$used" = " mask_json error_clauses" ]
-  run ! grep -E 'SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "$f"
+  [ "$used" = " redaction::mask_json redaction::error_clauses" ]
+  run ! grep -E 'REDACTION_SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "$f"
 }
