@@ -6,3 +6,16 @@
 # rename lands (NAMING.md, "This repository").
 
 N5.3 scripts/lib-redact.sh:*  # class A, until I3d: apply.yml sources the file by name and calls redact, mask_json and error_clauses; the move to scripts/lib/redaction.sh renames them
+N4.1 Makefile:validate  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.1 Makefile:tflint  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.1 Makefile:checkov  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.1 Makefile:shellcheck  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.1 Makefile:secrets  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.1 Makefile:actions  # class A, until 2027-01-15: a deprecated alias of the new target, kept so apply.yml, plan.yml and drift.yml and people keep working
+N4.5 Makefile:validate  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:tflint  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:checkov  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:shellcheck  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:secrets  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:actions  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N4.5 Makefile:tools-dry-run  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only

@@ -13,33 +13,30 @@ ROOTS := $(sort $(patsubst %/,%,$(dir $(shell find bootstrap modules envs github
 TF_DIRS := $(wildcard bootstrap modules envs github)
 NO_ROOTS = echo "no OpenTofu roots yet"
 
-.PHONY: help tools tools-dry-run fmt validate tflint checkov lint test shellcheck secrets actions names-check github-init github-apply check
+.PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check github-init github-apply check
 
 help:
 	@printf 'Available Makefile commands:\n'
 	@printf '  %-14s %s\n' \
 	  help "List these commands (the default)" \
-	  tools "Install the pinned toolchain into ./.tools" \
-	  tools-dry-run "Show what make tools would do, install nothing" \
+	  tools "Install the pinned toolchain into ./.tools (DRY_RUN=1: show what it would do, install nothing)" \
 	  fmt "tofu fmt -check" \
-	  validate "tofu init -backend=false and tofu validate per root" \
-	  tflint "tflint per root" \
-	  checkov "checkov over the roots; tests excluded, a parse failure fails" \
-	  lint "tflint, then checkov" \
+	  tofu-validate "tofu init -backend=false and tofu validate per root" \
+	  tofu-lint "tflint per root" \
+	  policy-check "checkov over the roots; tests excluded, a parse failure fails" \
+	  lint "tofu-lint, then policy-check" \
 	  test "tofu test per root with a tests/ directory, then bats tests/" \
-	  shellcheck "shellcheck over scripts/*.sh" \
-	  secrets "gitleaks over the git history" \
-	  actions "actionlint and zizmor (offline) over .github/" \
+	  scripts-lint "shellcheck over scripts/*.sh" \
+	  secrets-check "gitleaks over the git history" \
+	  actions-check "actionlint and zizmor (offline) over .github/" \
 	  names-check "Report the names that break NAMING.md (report-only for now)" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
 	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN)" \
-	  check "Run all the gates: fmt, validate, lint, test, shellcheck, secrets, actions, names-check"
+	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check"
 
+# make tools DRY_RUN=1 passes --dry-run to scripts/tools.sh.
 tools:
-	@scripts/tools.sh install
-
-tools-dry-run:
-	@scripts/tools.sh --dry-run install
+	@scripts/tools.sh $(if $(filter 1,$(DRY_RUN)),--dry-run )install
 
 fmt:
 ifeq ($(ROOTS),)
@@ -48,16 +45,16 @@ else
 	@git ls-files -z -- $(TF_DIRS) | grep -zE '\.(tf|tftest\.hcl|tfmock\.hcl)$$' | xargs -0 tofu fmt -check
 endif
 
-validate:
+tofu-validate:
 ifeq ($(ROOTS),)
 	@$(NO_ROOTS)
 else
 	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
-	@set -e; for d in $(ROOTS); do echo "==> validate $$d"; \
+	@set -e; for d in $(ROOTS); do echo "==> tofu-validate $$d"; \
 	  tofu -chdir="$$d" init -backend=false -input=false; tofu -chdir="$$d" validate; done
 endif
 
-tflint:
+tofu-lint:
 ifeq ($(ROOTS),)
 	@$(NO_ROOTS)
 else
@@ -66,15 +63,15 @@ else
 	  tflint --config="$(CURDIR)/.tflint.hcl" --chdir="$$d"; done
 endif
 
-# checkov: tests are excluded; a failed check or a file it cannot parse fails the build.
-checkov:
+# policy-check: tests are excluded; a failed check or a file it cannot parse fails the build.
+policy-check:
 ifeq ($(ROOTS),)
 	@$(NO_ROOTS)
 else
-	@scripts/checkov-gate.sh
+	@scripts/policy.sh check
 endif
 
-lint: tflint checkov
+lint: tofu-lint policy-check
 
 test:
 ifeq ($(ROOTS),)
@@ -88,14 +85,14 @@ endif
 	  echo "secret values must never go through OpenTofu"; exit 1; fi
 	@bats tests/
 
-shellcheck:
+scripts-lint:
 	@shellcheck scripts/*.sh
 
-secrets:
+secrets-check:
 	@gitleaks git --redact --no-banner .
 
 # Workflow gates. zizmor runs offline so it needs no token and gives the same result locally and in CI.
-actions:
+actions-check:
 	@actionlint
 	@zizmor --offline --no-progress .github
 
@@ -109,4 +106,25 @@ github-init:
 github-apply:
 	@scripts/github-apply.sh
 
-check: fmt validate lint test shellcheck secrets actions names-check
+check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check
+
+# Old target names, kept as aliases until 2027-01-15: warn on stderr, then run the new target.
+define alias
+	@echo '⚠ make $@ is now make $(1) (the old name goes on 2027-01-15)' >&2
+	@$(MAKE) --no-print-directory $(1)
+endef
+.PHONY: validate tflint checkov shellcheck secrets actions tools-dry-run
+validate:
+	$(call alias,tofu-validate)
+tflint:
+	$(call alias,tofu-lint)
+checkov:
+	$(call alias,policy-check)
+shellcheck:
+	$(call alias,scripts-lint)
+secrets:
+	$(call alias,secrets-check)
+actions:
+	$(call alias,actions-check)
+tools-dry-run:
+	$(call alias,tools DRY_RUN=1)

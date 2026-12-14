@@ -255,13 +255,13 @@ repository protection.
 
 ```bash
 make check
-make secrets
+make secrets-check
 git status --short
 git log --oneline origin/main..HEAD
 ```
 
 Expect: `make check` ends without an error (fmt, validate, tflint, checkov, `tofu test`, bats, shellcheck,
-gitleaks, actionlint, zizmor); `make secrets` runs gitleaks over the history and reports `no leaks found`.
+gitleaks, actionlint, zizmor); `make secrets-check` runs gitleaks over the history and reports `no leaks found`.
 Then scan the *added lines* for anything identifying (this repository and its docs are public). Added for
 completeness, not from the session:
 

@@ -21,7 +21,7 @@ The shared part is copied word for word from lodestar-platform/.github; the name
   - `modules`: the `modules/` library
   - `names`: the names gate
   - `naming`: this convention's file
-  - `policy`: the Checkov policy gate (`scripts/checkov-gate.sh` today)
+  - `policy`: the Checkov policy gate (`scripts/policy.sh`)
   - `scripts`: the scripts as a whole
   - `secrets`: the secrets checks (gitleaks) and the secret modules
   - `tofu`: the OpenTofu code as a whole (validate, lint, test)

@@ -87,6 +87,7 @@ oldblocks() {
     -e "s/export LODESTAR_SUB_PREFIX=[^[:cntrl:]]*\f//" \
     -e 's/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}" "${LODESTAR_SUB_PREFIX}"/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}"/' \
     -e "s/tofu -chdir=envs\/apps import 'module.github_wif.google_service_account_iam_member.drift[^[:cntrl:]]*\f//" \
+    -e 's/make secrets\f/make secrets-check\f/' \
     -e 's/# Repository variables\f//' \
     -e 's/# Environment variables (the same provider, a different deployer each)\f//' \
     -e 's/# Script input, never sent as a variable: the production reviewer (you)\f//' \
@@ -99,7 +100,7 @@ oldblocks() {
     -e 's|gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < ~/Downloads/<the-file>.private-key.pem \\\f  \&\& rm -f ~/Downloads/<the-file>.private-key.pem|KEY_FILE="${HOME}/Downloads/paste-the-file-name.private-key.pem"\fgh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < "${KEY_FILE}" \\\f  \&\& rm -f "${KEY_FILE}"|'
 }
 
-@test "every fenced block of the old file (with the 7 documented edits) is still in the new set, verbatim, once" {
+@test "every fenced block of the old file (with the 8 documented edits) is still in the new set, verbatim, once" {
   oldblocks | LC_ALL=C sort > "$BATS_TEST_TMPDIR/old"
   blocks "${NEW[@]}" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/new"
   [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 100 ]

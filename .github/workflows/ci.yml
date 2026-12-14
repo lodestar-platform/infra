@@ -33,11 +33,11 @@ jobs:
       - name: Format (tofu fmt)
         run: make fmt
       - name: Validate (tofu validate)
-        run: make validate
+        run: make tofu-validate
       - name: Lint (tflint)
-        run: make tflint
+        run: make tofu-lint
       - name: IaC security scan (checkov)
-        run: make checkov
+        run: make policy-check
       - name: Tests (tofu test, bats)
         run: make test
 
@@ -56,7 +56,7 @@ jobs:
         with:
           enable-cache: false
       - run: make tools
-      - run: make shellcheck secrets names-check
+      - run: make scripts-lint secrets-check names-check
 
   workflows:
     name: Workflows (actionlint, zizmor)
@@ -74,7 +74,7 @@ jobs:
       # Installs the full toolset (not just actionlint and zizmor) on purpose: the same `make tools` as the
       # other jobs keeps this job on the same pinned, checksum-verified install path (parity with local runs).
       - run: make tools
-      - run: make actions
+      - run: make actions-check
 
   # The single required check: it fails unless every job above succeeded (a skipped or cancelled job fails it).
   ci-ok:
