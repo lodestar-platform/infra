@@ -324,3 +324,13 @@ one_change() {
   grep -qF 'module.github_wif["***"]' "${S}"
   run ! grep -q leafsecret "${S}"
 }
+
+@test "moves and output changes raise no hit, and print no value" {
+  for f in moves outputs moves-outputs hidden-moved; do
+    : > "${S}"
+    policy "${f}"
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "policy: 0 hits, see the summary" ]
+    [ ! -s "${S}" ]
+  done
+}

@@ -1,0 +1,37 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "module.repo[\"b\"].github_repository.this",
+      "previous_address": "module.repo[\"a\"].github_repository.this",
+      "type": "github_repository",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "SENTINEL-VALUE-DO-NOT-PRINT"
+        },
+        "after": {
+          "name": "SENTINEL-VALUE-DO-NOT-PRINT"
+        }
+      }
+    },
+    {
+      "address": "google_x.new",
+      "previous_address": "google_x.old",
+      "type": "google_x",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "name": "SENTINEL-VALUE-DO-NOT-PRINT"
+        },
+        "after": {
+          "name": "SENTINEL-VALUE-DO-NOT-PRINT"
+        }
+      }
+    }
+  ]
+}

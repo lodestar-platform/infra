@@ -40,6 +40,14 @@ apply-<root>   environment infra-apply-<root>: waits for your approval (prod: th
   delete the artifact, comment on the merged PR, close (or open) the issue "Apply failed in envs/<root>"
 ```
 
+- **What counts as a change:** a create, update, delete or replace, an import, a **move** (a `moved` block that renames
+  an address in state) and an **output change** (a new, changed or removed output). A plan of moves and outputs only
+  has changes: it is uploaded and waits for your approval, because until it is applied the moves stay pending in the
+  state and a new output is not in it. Only a ruleset bypass list that the read-only App cannot see is ignored. The
+  summary lists each move as `- <from> → <to>: move` and each changed output as `- output <name>: create|update|delete`
+  (a name only, never a value), and the count line gains `N to move` and `N output changes`.
+- **Drift:** the weekly `drift.yml` uses the same rule, so a pending move or output change opens "Drift detected in
+  envs/<root>" until it is applied. Approve the waiting `apply.yml` run; the next drift run closes the issue.
 - **Triggers:** a push to `main` (a squash merge) and `workflow_dispatch` only. Never a pull request: the planner's
   and the applier's Workload Identity conditions admit `apply.yml` only on `main`, and the applier only through its
   environment (its repository ID and its name).
@@ -709,8 +717,10 @@ Expected: `No changes.` Repeat both blocks for `bootstrap/prod` (replace `bootst
 For `github`, run `make github-apply` as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code):
 the plan shows the two moves; type `apply`.
 
-For `envs/apps` and `envs/prod`, merge the pull request and open the `apply.yml` run: its summary lists the moves and the
-output change. Approve only when it matches the table. After the apply, read the new output with the loop of the
+For `envs/apps` and `envs/prod`, the apply comes with the next push to `main` after the fix that makes a plan of moves
+and outputs a plan with changes (before it, the runs skipped both applies: see the troubleshooting index). Open that
+`apply.yml` run: its summary lists the moves and the output change, and you approve it. Approve only when it matches
+the table. After the apply, read the new output with the loop of the
 production runbook (step 9): `tofu -chdir=envs/prod output -json github_variables | jq .`.
 
 ### Start a workflow by hand

@@ -12,6 +12,7 @@
 #               api: a Google API headline with a resource path, an email, an IP and a numeric id after its first ": "
 #   TOFU_CODE   exit code of plan (default 2)
 #   TOFU_EMPTY  show answers a plan with no resource changes
+#   TOFU_PLAN_JSON  show answers with this file (a tests/fixtures/plans/*.json plan)
 # Without -no-color the stub colours its error lines, so a missing flag shows up as an escape character.
 # Every negative assertion uses `run !` (a bare `! cmd` in the middle of a test never fails it).
 
@@ -53,6 +54,7 @@ if [[ "$args" == *" plan "* ]]; then
 fi
 if [[ "$args" == *" show "* ]]; then
   if [[ "${TOFU_FAIL:-}" == show ]]; then echo "  + name = SENTINEL-SHOW" >&2; err 'show failed' >&2; exit 1; fi
+  if [[ -n "${TOFU_PLAN_JSON:-}" ]]; then cat "${TOFU_PLAN_JSON}"; exit 0; fi
   if [[ -n "${TOFU_ADDR:-}" ]]; then
     printf '{"resource_changes":[{"address":"module.x.this[\\"%s:pull_request\\"]","change":{"actions":["create"]}},{"address":"module.x.that[\\"%s\\"]","change":{"actions":["update"]}}]}\n' "${TF_VAR_project_id}" "${REDACT_LEAF_1}"; exit 0
   fi
@@ -359,4 +361,60 @@ JSON
   . "${ROOT}/scripts/lib/redaction.sh"
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="" redaction::redact)" = 'repo:x@1/y@2 line' ]
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="2" redaction::redact)" = 'repo:x@1/y@*** line' ]
+}
+
+# Moves and output changes (fixtures in tests/fixtures/plans): a plan holding only these is a plan with changes.
+FXP() { echo "${ROOT}/tests/fixtures/plans/$1.json"; }
+
+@test "moves only: exitcode 2, every move listed, no value printed" {
+  TOFU_PLAN_JSON="$(FXP moves)" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=2' "${GITHUB_OUTPUT}"
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace, 2 to move." ]
+  grep -qxF -- '- module.repo["a"].github_repository.this → module.repo["b"].github_repository.this: move' "${D}/summary.md"
+  grep -qxF -- '- google_x.old → google_x.new: move' "${D}/summary.md"
+  run ! grep -q SENTINEL "${D}/summary.md"
+  run ! grep -q SENTINEL <<<"${output}"
+}
+
+@test "outputs only: exitcode 2, changed outputs listed, no-op ones and every value left out" {
+  TOFU_PLAN_JSON="$(FXP outputs)" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=2' "${GITHUB_OUTPUT}"
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace, 2 output changes." ]
+  grep -qxF -- '- output github_variables: create' "${D}/summary.md"
+  grep -qxF -- '- output secret_one: update' "${D}/summary.md"
+  run ! grep -q 'kept\|SENTINEL' "${D}/summary.md"
+  run ! grep -q SENTINEL <<<"${output}"
+}
+
+@test "moves and outputs: exitcode 2, both counted and listed" {
+  TOFU_PLAN_JSON="$(FXP moves-outputs)" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=2' "${GITHUB_OUTPUT}"
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace, 2 to move, 2 output changes." ]
+  grep -qxF -- '- google_x.old → google_x.new: move' "${D}/summary.md"
+  grep -qxF -- '- output github_variables: create' "${D}/summary.md"
+  [ "$(grep -c '```' "${D}/summary.md")" -eq 2 ]
+}
+
+@test "a hidden ruleset address that was moved still does not count: exitcode 0" {
+  TOFU_PLAN_JSON="$(FXP hidden-moved)" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=0' "${GITHUB_OUTPUT}"
+  run ! grep -q 'move' "${D}/summary.md"
+}
+
+@test "no-op and read only (outputs unchanged): exitcode 0 and No changes" {
+  TOFU_PLAN_JSON="$(FXP noop-read)" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=0' "${GITHUB_OUTPUT}"
+  [ "$(cat "${D}/summary.md")" = "$(printf 'Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace.\n\nNo changes.')" ]
+}
+
+@test "a moved address goes through safe_addr and redaction" {
+  jq '.resource_changes[0].previous_address = "m.x[\"SENTINEL-PROJECT-4242\"]"' "$(FXP moves)" > "${D}/m.json"
+  TOFU_PLAN_JSON="${D}/m.json" run "${SCRIPT}" "${D}/summary.md"
+  grep -qxF -- '- m.x["***"] → module.repo["b"].github_repository.this: move' "${D}/summary.md"
+  run ! grep -q SENTINEL "${D}/summary.md"
 }
