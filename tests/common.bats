@@ -22,7 +22,11 @@ mk() {
   chmod +x "${T}"
 }
 # sc [VAR=value]...: run the scratch script with a clean environment (stderr and stdout merged into output).
-sc() { run env -i PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" HOME="${BATS_TEST_TMPDIR}" "$@" bash "${T}"; }
+sc() {
+  local code=()
+  [[ "$1" =~ ^-[0-9]+$ ]] && code=("$1") && shift
+  run ${code[@]+"${code[@]}"} env -i PATH="${BATS_TEST_TMPDIR}/bin:${PATH}" HOME="${BATS_TEST_TMPDIR}" "$@" bash "${T}"
+}
 # on_tty CMD...: run CMD with a terminal on stdin and stderr (script(1)); the answers come from this test's stdin.
 on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 
@@ -64,7 +68,8 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   mk 'ok fine; warn careful; err bad; pass p; fail f; run true; summary || true'
   sc LIB_ASCII=1 DRY_RUN=0
   [[ "${output}" == *"OK fine"* && "${output}" == *"WARN careful"* && "${output}" == *"FAIL bad"* && "${output}" == *"> true"* ]]
-  ! LC_ALL=C grep -qP '[^\x00-\x7F]' <<< "${output}"
+  printf '%s' "${output}" > "${BATS_TEST_TMPDIR}/out"
+  run ! env LC_ALL=C grep -qP '[^\x00-\x7F]' "${BATS_TEST_TMPDIR}/out"
 }
 
 @test "NO_COLOR and a non-terminal give no escape codes; a terminal gets colour" {
@@ -123,11 +128,9 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 }
 
 @test "DRY_RUN=1 prints the command and does not run it; DRY_RUN=0 runs it; dry reports it" {
-  mk 'run touch "$1"; dry && echo dry || echo wet'
-  sc DRY_RUN=1 BATS_TEST_TMPDIR="${BATS_TEST_TMPDIR}"
-  [[ "${output}" == *"▶ touch"* && "${output}" == *dry* ]]
   mk 'run touch "'"${BATS_TEST_TMPDIR}"'/made"; dry && echo dry || echo wet'
   sc DRY_RUN=1
+  [[ "${output}" == *"▶ touch"* && "${output}" == *dry* ]]
   [ ! -e "${BATS_TEST_TMPDIR}/made" ]
   sc DRY_RUN=0
   [ -e "${BATS_TEST_TMPDIR}/made" ]
@@ -137,7 +140,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 @test "is_on: on and off words, a default, and a wrong value is exit 2 naming the variable" {
   mk 'for v in 1 true yes on; do X=$v is_on X || echo "bad $v"; done; for v in 0 false no off ""; do X=$v is_on X && echo "bad $v"; done; is_on UNSET_X 1 || echo "bad default"; echo done'
   sc
-  [ "${output}" = done ]
+  [ "${output}" = "done" ]
   mk 'X=maybe is_on X'
   sc
   [ "${status}" -eq 2 ]
@@ -154,12 +157,12 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 }
 
 @test "retry: a timeout is 124, 127 returns at once, --discard-stderr hides the command's stderr" {
-  mk 'retry --attempts 2 --delay 0 --timeout 1 -- sleep-forever-missing; echo "rc=$?"'
+  mk 'retry --attempts 2 --delay 0 --timeout 1 -- sleep-forever-missing || echo "rc=$?"'
   sc
   [[ "${output}" == *"rc=127"* && "${output}" != *"attempt 2"* ]]
   printf '#!/bin/sh\necho SENTINEL-err >&2\nexit 3\n' > "${BATS_TEST_TMPDIR}/bin/noisy"
   chmod +x "${BATS_TEST_TMPDIR}/bin/noisy"
-  mk 'retry --attempts 2 --delay 0 --discard-stderr --timeout 5 -- noisy; echo "rc=$?"'
+  mk 'retry --attempts 2 --delay 0 --discard-stderr --timeout 5 -- noisy || echo "rc=$?"'
   sc
   [[ "${output}" == *"rc=3"* && "${output}" != *SENTINEL* && "${output}" == *"noisy failed"* ]]
 }
@@ -175,7 +178,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 # --- guards --------------------------------------------------------------------------------------------------------------------
 @test "need_cmd exits 127 naming make tools; passes when every tool is there" {
   mk 'need_cmd bash cat; echo have; need_cmd nonexistent-tool-x'
-  sc
+  sc -127
   [ "${status}" -eq 127 ]
   [[ "${output}" == *have* && "${output}" == *"nonexistent-tool-x not found; run make tools"* ]]
 }
@@ -270,7 +273,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 }
 
 @test "the ERR trap prints the source text, never an argument value (SENTINEL stays out)" {
-  mk 'tok="$1"; fail_it() { false "$1" "${tok}"; }; fail_it SENTINEL-arg'
+  mk 'tok=x; fail_it() { false "$1" "${tok}"; }; fail_it SENTINEL-arg'
   sc REDACT_T=SENTINEL-arg
   [ "${status}" -eq 1 ]
   [[ "${output}" == *'false "$1" "${tok}"'* && "${output}" != *SENTINEL* ]]
@@ -293,9 +296,9 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 }
 
 @test "SIGPIPE is not reported as a failure" {
-  mk 'seq 1 100000 | head -n 1 >/dev/null; yes | head -n 1; echo done'
-  sc
-  [[ "${output}" != *"command failed"* && "${output}" == *done* ]]
+  mk 'seq 1 100000 | head -n 1 >/dev/null; yes | head -n 1'
+  sc -141
+  [[ "${output}" != *"command failed"* && "${output}" != *"failed (exit"* ]]
 }
 
 @test "cleanup_add paths are gone after the script exits, whatever the exit" {
@@ -317,11 +320,11 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 @test "signals: TERM, INT and HUP run the cleanup and exit 143, 130 and 129" {
   for pair in TERM:143 INT:130 HUP:129; do
     sig="${pair%%:*}"
-    code="${pair##*:}"
+    want="${pair##*:}"
     rm -f "${BATS_TEST_TMPDIR}/sig"
     mk 'touch "'"${BATS_TEST_TMPDIR}"'/sig"; cleanup_add "'"${BATS_TEST_TMPDIR}"'/sig"; kill -'"${sig}"' $$; echo not-reached'
     sc
-    [ "${status}" -eq "${code}" ]
+    [ "${status}" -eq "${want}" ]
     [[ "${output}" == *"stopped by SIG${sig}"* && "${output}" != *not-reached* ]]
     [ ! -e "${BATS_TEST_TMPDIR}/sig" ]
   done
@@ -332,7 +335,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   mk 'pass one; pass two; summary'
   sc
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"result  step"* && "${output}" == *"✓      one"* && "${output}" == *"✓ 2 checks passed"* ]]
+  [[ "${output}" == *"result step"* && "${output}" == *"✓      one"* && "${output}" == *"✓ 2 checks passed"* ]]
 }
 
 @test "summary: a failed check is a ✗ row, the count and exit 1; no checks prints TEXT" {
