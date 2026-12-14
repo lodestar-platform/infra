@@ -281,7 +281,17 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   run on_tty env -i PATH="${PATH}" bash "${T}" <<< "apply"
   [[ "${output}" == *confirmed* ]]
   run on_tty env -i PATH="${PATH}" bash "${T}" <<< "yes"
-  [[ "${output}" == *"not confirmed (you typed 'yes', not apply)"* && "${output}" != *confirmed$'\r'* ]]
+  [[ "${output}" == *"not confirmed (the answer was not apply); nothing was changed"* && "${output}" != *confirmed$'\r'* ]]
+}
+
+@test "confirm_word: a wrong answer is never repeated (a pasted token must not be printed)" {
+  mk 'confirm_word apply'
+  run on_tty env -i PATH="${PATH}" bash "${T}" <<< "SENTINEL-answer-x"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *"not confirmed (the answer was not apply); nothing was changed"* ]]
+  # the pseudo-terminal echoes what is typed, once; the library must add no second copy
+  [ "$(grep -o 'SENTINEL-answer-x' <<<"${output}" | wc -l)" -le 1 ]
+  run ! grep 'not confirmed.*SENTINEL' <<<"${output}"
 }
 
 @test "confirm_word: no terminal is exit 2, and nothing in the environment answers it" {

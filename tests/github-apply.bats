@@ -195,13 +195,13 @@ JSON
 @test "a missing GITHUB_TOKEN names the variable in the library's format, exit 2, never the value" {
   PATH="${D}/bin:${PATH}" run env -u GITHUB_TOKEN bash "${D}/scripts/github-apply.sh"
   [ "${status}" -eq 2 ]
-  grep -q 'github-apply.sh: .*GITHUB_TOKEN is not set' <<<"${output}"
+  grep -q 'github-apply.sh: .*GITHUB_TOKEN is not set: export a short-lived, fine-grained write token limited to the organization (see github/README.md)' <<<"${output}"
 }
 
-@test "a wrong answer says why on stderr (the typed word, never a token) and still exits 0 with Not applied." {
+@test "a wrong answer says why on stderr (never the typed word) and still exits 0 with Not applied." {
   run_apply_tty yes
   [ "${status}" -eq 0 ]
-  grep -q "not confirmed (you typed 'yes', not apply); nothing was changed" <<<"${output}"
+  grep -q "not confirmed (the answer was not apply); nothing was changed" <<<"${output}"
   run ! grep -q 'tok-secret-123' <<<"${output}"
 }
 
