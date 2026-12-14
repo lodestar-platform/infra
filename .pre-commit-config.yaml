@@ -11,7 +11,7 @@ repos:
         pass_filenames: false
       - id: tofu-validate
         name: tofu validate
-        entry: make validate
+        entry: make tofu-validate
         language: system
         files: \.(tf|tfvars|hcl)$
         pass_filenames: false

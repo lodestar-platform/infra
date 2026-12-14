@@ -2,8 +2,14 @@
 # The IaC security scan as a strict gate: checkov over every OpenTofu file, tests excluded.
 # Fails on any failed check AND on any file checkov could not parse (checkov itself only warns on those,
 # so a real .tf file could silently escape scanning). Appends a numbers-only table to GITHUB_STEP_SUMMARY.
-# Needs: checkov, jq. Run from the repository root (make checkov).
+# Needs: checkov, jq. Run from the repository root (make policy-check).
+# Usage: scripts/policy.sh check
 set -euo pipefail
+
+if [[ "${1:-}" != check || $# -ne 1 ]]; then
+  echo "usage: scripts/policy.sh check" >&2
+  exit 2
+fi
 
 # Skipped: .tools, any directory named exactly tests (no infrastructure module may be named tests), .tftest.hcl.
 # Slash-delimited and without alternation: a (^|/) group makes checkov print FutureWarnings.
