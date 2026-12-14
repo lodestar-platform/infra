@@ -324,8 +324,8 @@ gh variable set GCP_PROD_NODE_LOCATIONS --body '["europe-west1-b","europe-west1-
 Check the names (never the values):
 
 ```bash
-gh secret list -R "${LODESTAR_REPO}" | cut -f1 | grep '^TF_PROD_' | sort
-gh variable list -R "${LODESTAR_REPO}" | cut -f1 | grep '^TF_PROD_'
+gh secret list -R "${LODESTAR_REPO}" | cut -f1 | grep '^GCP_PROD_' | sort
+gh variable list -R "${LODESTAR_REPO}" | cut -f1 | grep '^GCP_PROD_'
 ```
 
 Expect 8 secrets and 2 variables.
@@ -385,31 +385,54 @@ The production jobs then skip with the "not configured yet" notice.
 CI applies (`apply.yml`) use a second identity per project, the applier `tofu-applier`, in its own pool
 `github-infra-apply`. It is defined next to the planner (`module "applier"` in `bootstrap/ci.tf` and
 `bootstrap/prod/ci.tf`, behind `applier_enabled`), and it logs in only from `apply.yml` on `main`, in the GitHub
-environment `infra-apply-<root>`, after your approval. Its two values are secrets of that environment, not repository
+environment `apply-<root>`, after your approval. Its two values are secrets of that environment, not repository
 secrets, so only a job that passed the approval can read them:
 
 | Name | Environment | Source |
 |---|---|---|
-| `GCP_APPS_APPLIER_WIF_PROVIDER` | `infra-apply-apps` | `bootstrap` output `applier_workload_identity_provider` |
-| `GCP_APPS_APPLIER_SA` | `infra-apply-apps` | `bootstrap` output `applier_service_account` |
-| `GCP_PROD_APPLIER_WIF_PROVIDER` | `infra-apply-prod` | `bootstrap/prod` output `applier_workload_identity_provider` |
-| `GCP_PROD_APPLIER_SA` | `infra-apply-prod` | `bootstrap/prod` output `applier_service_account` |
+| `GCP_APPS_APPLIER_WIF_PROVIDER` | `apply-apps` | `bootstrap` output `applier_workload_identity_provider` |
+| `GCP_APPS_APPLIER_SA` | `apply-apps` | `bootstrap` output `applier_service_account` |
+| `GCP_PROD_APPLIER_WIF_PROVIDER` | `apply-prod` | `bootstrap/prod` output `applier_workload_identity_provider` |
+| `GCP_PROD_APPLIER_SA` | `apply-prod` | `bootstrap/prod` output `applier_service_account` |
 
 The commands, the environments (code in `github/`, see [its README](../github/README.md)) and the order are in
 [CI applies, rollout step 2](operations/ci-applies.md#step-2-the-apps-project-by-hand) (`apps`) and
 [step 5](operations/ci-applies.md#step-5-production) (production). An apply job that says
-`not configured: GCP_<ROOT>_APPLIER_WIF_PROVIDER GCP_<ROOT>_APPLIER_SA (GCP_<ROOT>_APPLIER_* are secrets of the environment infra-apply-<root>)` stops before
+`not configured: GCP_<ROOT>_APPLIER_WIF_PROVIDER GCP_<ROOT>_APPLIER_SA (GCP_<ROOT>_APPLIER_* are secrets of the environment apply-<root>)` stops before
 it logs in: set the two secrets, then start a new run. How approvals, dry runs and failures work:
 [CI applies](operations/ci-applies.md).
 
-## 11. Moving to the new secret names
+## 11. The owner's sitting after the rename merge
 
-The names in sections 6, 9 and 10 are `GCP_<ROOT>_<ROLE>_<THING>`. Until the old ones are dropped, the workflows read the new name and, if it is empty, the old one (`TF_*`, `GCP_CI_*`, `APPLY_*`), so a repository that still has the old names keeps working. The order:
+The workflows read only the names `GCP_<ROOT>_<ROLE>_<THING>` and `APPLY_MODE`, and the approval environments are `apply-apps` and `apply-prod`. This sitting finishes the move; until step 3 is done, an apply job stops with `not configured`. Do the steps in order.
 
-1. Set every new name: the commands of sections 6, 9 and 10, and `APPLY_MODE` (`apply` where `APPLY_ENABLED` is `true`, `plan` where it is `plan`, `off` otherwise) as in [CI applies, section 4](operations/ci-applies.md#4-the-three-apply_mode-states). Nothing changes yet: a set `APPLY_MODE` wins over `APPLY_ENABLED`.
-2. Run a PR plan, a manual `drift.yml` and an `apply.yml` dry run (`mode=plan`). Each must be green with the same result as before.
-3. Merge the pull request that stops reading the old names (task I8e2).
-4. Only then delete the old names:
+1. **bootstrap.** The applier's binding names the new environment, so it is replaced:
+
+```bash
+tofu -chdir=bootstrap plan -input=false 2>&1 | grep -E '^Plan:|No changes'
+```
+
+Expect `Plan: 1 to add, 0 to change, 1 to destroy.` Then `tofu -chdir=bootstrap apply -input=false`, and answer `yes` only on that same line. Production, once built: the same with `bootstrap/prod`.
+
+2. **github.** `scripts/github-apply.sh --allow-destroy` (not `make github-apply`: the plan deletes GitHub objects, which the default refuses), after the token routine of [the GitHub settings page](operations/github-settings.md#apply-and-check-the-settings-as-code). The two environments get new names, and a GitHub environment's name is its identity, so each old one is destroyed and a new one created (with its reviewer, wait timer and deployment policy). Expect the summary line `Plan: 0 to import, 4 to add, 0 to change, 4 to destroy, 0 to replace.` (the script's own format; it appends `, 8 to move` when the eight moves of [CI applies](operations/ci-applies.md) are still pending), the four lines `delete module.repository["infra"].github_repository_environment.this["infra-apply-apps"]`, the same for `infra-apply-prod`, and the two `delete ...github_repository_environment_deployment_policy.this["infra-apply-<root>/branch/main"]` lines (2 environments and 2 deployment policies), then `Policy: no hits.` and `This plan destroys 4 GitHub objects (listed above).` Type `destroy` only if exactly those 4 are listed. How that is derived: in `modules/github-repository/main.tf` each environment is one `github_repository_environment` and one `github_repository_environment_deployment_policy` per branch pattern; `github/repositories.tf` has two environments with one pattern (`main`) each, so 2 + 2 = 4 added under the new names and 4 destroyed under the old ones. The new environments carry `import_enabled = false` in `github/repositories.tf`, so they are created, not imported, and the line keeps `0 to import`. Nothing else in the plan depends on the environment names.
+
+3. **The two applier secrets in `apply-apps`.** The old environment took its secrets with it:
+
+```bash
+set_env_output() {
+  local v
+  v="$(tofu -chdir=bootstrap output -raw "${3}" 2>/dev/null)"
+  if [ -z "${v}" ]; then printf 'MISSING: %s (bootstrap output %s)\n' "${2}" "${3}"; return 1; fi
+  printf '%s' "${v}" | gh secret set "${2}" --env "${1}" --repo "${LODESTAR_REPO}"
+}
+set_env_output apply-apps GCP_APPS_APPLIER_WIF_PROVIDER applier_workload_identity_provider
+set_env_output apply-apps GCP_APPS_APPLIER_SA applier_service_account
+gh secret list --env apply-apps -R "${LODESTAR_REPO}" | cut -f1
+```
+
+Expect one `Set Actions secret` line per secret, then `GCP_APPS_APPLIER_SA` and `GCP_APPS_APPLIER_WIF_PROVIDER`. Production gets the same with `apply-prod`, `GCP_PROD_APPLIER_*` and `-chdir=bootstrap/prod`, once production is built.
+
+4. **Delete the old repository-level names.** The environment secrets went with their environment.
 
 ```bash
 unset GH_REPO
@@ -417,13 +440,12 @@ for name in GCP_CI_WIF_PROVIDER GCP_CI_SA TF_PROJECT_ID TF_PROJECT_NUMBER TF_BIL
   TF_PROD_CI_WIF_PROVIDER TF_PROD_CI_SA TF_PROD_PROJECT_ID TF_PROD_PROJECT_NUMBER TF_PROD_BILLING_ACCOUNT TF_PROD_SERVICES TF_PROD_STATE_BUCKET TF_PROD_STATE_KMS_KEY_ID; do
   gh secret delete "${name}" -R "${LODESTAR_REPO}"
 done
-for env in infra-apply-apps infra-apply-prod; do
-  gh secret delete APPLY_WIF_PROVIDER --env "${env}" -R "${LODESTAR_REPO}"
-  gh secret delete APPLY_SA --env "${env}" -R "${LODESTAR_REPO}"
-done
 for name in TF_REGION TF_ZONE TF_PROD_REGION TF_PROD_NODE_LOCATIONS APPLY_ENABLED; do
   gh variable delete "${name}" -R "${LODESTAR_REPO}"
 done
+{ gh secret list -R "${LODESTAR_REPO}" | cut -f1; gh variable list -R "${LODESTAR_REPO}" | cut -f1; } | grep -c -E '^(GCP_CI_|TF_PROJECT_|TF_BILLING_|TF_BUDGET_|TF_GITHUB_OWNER_ID|TF_GITHUB_REPO_ID|TF_STATE_|TF_REGION|TF_ZONE|TF_PROD_|APPLY_ENABLED)' || true
 ```
 
-Expect: no output for a name that is gone, and `HTTP 404` for one that was never set (harmless). The old names map one to one: `GCP_CI_*` to `GCP_APPS_PLANNER_*`, `TF_PROD_CI_*` to `GCP_PROD_PLANNER_*`, `APPLY_WIF_PROVIDER` and `APPLY_SA` to `GCP_<ROOT>_APPLIER_*`, and `TF_<X>` and `TF_PROD_<X>` to `GCP_APPS_<X>` and `GCP_PROD_<X>`.
+Expect no output for a name that is gone, and `HTTP 404` for one that was never set (harmless). The last line counts the old names left: it must print `0`. The old names map one to one: `GCP_CI_*` to `GCP_APPS_PLANNER_*`, `TF_PROD_CI_*` to `GCP_PROD_PLANNER_*`, `APPLY_WIF_PROVIDER` and `APPLY_SA` to `GCP_<ROOT>_APPLIER_*`, and `TF_<X>` and `TF_PROD_<X>` to `GCP_APPS_<X>` and `GCP_PROD_<X>`.
+
+5. **A drift run.** Dispatch `drift.yml` (Actions, Drift, Run workflow). Expect every root green with no changes (no drift issue opened).

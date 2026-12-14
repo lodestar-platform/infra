@@ -46,7 +46,14 @@ STUB
 # The prompt reads /dev/tty, so the script runs on a pseudo-terminal (util-linux script) with the answer typed in.
 # A pipe on stdin no longer answers it. Assertions see the terminal's \r\n, so the helper strips \r.
 run_apply_tty() {
-  PATH="${D}/bin:${PATH}" GITHUB_TOKEN=tok-secret-123 run bash -c 'set -o pipefail; printf "%s\n" "$1" | script -qec "$2" /dev/null | tr -d "\r"' _ "$1" "\"${D}/scripts/github-apply.sh\""
+  PATH="${D}/bin:${PATH}" GITHUB_TOKEN=tok-secret-123 run bash -c 'set -o pipefail; printf "%s\n" "$1" | script -qec "$2" /dev/null | tr -d "\r"' _ "$1" "\"${D}/scripts/github-apply.sh\" ${2:-}"
+}
+
+# The sitting's plan: two environments and their two deployment policies replaced (4 deletes, 4 creates).
+env_plan() {
+  jq -nc '{format_version:"1.2",resource_changes:([("apply-apps","apply-prod")] | map(
+    {address:("github_repository_environment.\(.)"),type:"github_repository_environment",change:{actions:["delete"]}},
+    {address:("github_repository_environment_deployment_policy.\(.)"),type:"github_repository_environment_deployment_policy",change:{actions:["delete"]}}))}' > "${PLAN_JSON}"
 }
 
 @test "it refuses to start without GITHUB_TOKEN" {
@@ -252,4 +259,54 @@ JSON
   grep -qx 'move o.old -> n.new' <<<"${output}"
   grep -qx 'update n.new (changed: p)' <<<"${output}"
   run ! grep -q 424242 <<<"${output}"
+}
+
+@test "--allow-destroy: without it a destroy plan exits 3 with the hint and applies nothing" {
+  env_plan
+  run_apply_tty destroy
+  [ "${status}" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
+  grep -qxF 'A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md).' <<<"${output}"
+  run ! grep -q ' apply ' "${TOFU_LOG}"
+}
+
+@test "--allow-destroy: a destroy plan asks for destroy; apply is Not applied, destroy applies" {
+  env_plan
+  run_apply_tty apply --allow-destroy
+  [ "${status}" -eq 0 ]
+  grep -qx 'Policy: no hits\.' <<<"${output}"
+  grep -qF 'This plan destroys 4 GitHub objects (listed above).' <<<"${output}"
+  grep -q 'Type destroy to continue' <<<"${output}"
+  grep -qx 'Not applied\.' <<<"${output}"
+  run ! grep -q ' apply ' "${TOFU_LOG}"
+  : > "${TOFU_LOG}"
+  run_apply_tty destroy --allow-destroy
+  [ "${status}" -eq 0 ]
+  grep -qx 'Applied\.' <<<"${output}"
+  grep -qE ' apply .* [^ ]+/plan$' "${TOFU_LOG}"
+}
+
+@test "--allow-destroy: a plan without deletes keeps the word apply" {
+  run_apply_tty apply --allow-destroy
+  [ "${status}" -eq 0 ]
+  out="${output}"
+  grep -q 'Type apply to continue' <<<"${out}"
+  grep -qx 'Applied\.' <<<"${out}"
+  run ! grep -q 'This plan destroys' <<<"${out}"
+}
+
+@test "--allow-destroy leaves the other ALLOW_* false: a privileged-IAM hit still exits 3" {
+  echo '{"format_version":"1.2","resource_changes":[{"address":"google_service_account_key.k","type":"google_service_account_key","change":{"actions":["create"]}}]}' > "${PLAN_JSON}"
+  run_apply_tty apply --allow-destroy
+  [ "${status}" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
+  run ! grep -q ' apply ' "${TOFU_LOG}"
+}
+
+@test "--allow-destroy hint only for a github-destroy hit: a privileged-IAM hit never suggests it" {
+  echo '{"format_version":"1.2","resource_changes":[{"address":"google_service_account_key.k","type":"google_service_account_key","change":{"actions":["create"]}}]}' > "${PLAN_JSON}"
+  run_apply_tty apply
+  [ "${status}" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
+  run ! grep -q 'allow-destroy' <<<"${output}"
 }

@@ -4,11 +4,11 @@ name: Apply
 # or a manual run, plans the changed root as the read-only planner (plan-<root>, the same identity, inputs and
 # no-log rules as plan.yml). With changes, a passing policy check (scripts/ci-plan-policy.sh) and mode=apply, the
 # encrypted plan is uploaded with its SHA-256. The owner approves that exact plan through the GitHub environment
-# infra-apply-<root>; apply-<root> then applies it as the applier (that environment's secrets) and verifies it
+# apply-<root>; the apply-<root> job then applies it as the applier (that environment's secrets) and verifies it
 # (scripts/ci-apply.sh). Nothing identifying reaches the public log, the PR comment or the issue: they hold only the
 # redacted summaries. apply-prod runs only after apps succeeded or was skipped, never after an apps failure.
 #
-# APPLY_MODE (a repository variable; the old APPLY_ENABLED true|plan is read when it is unset, true as apply): unset or any other value, only the `disabled` notice job runs; `plan`, the
+# APPLY_MODE (a repository variable): unset or any other value, only the `disabled` notice job runs; `plan`, the
 # plan jobs plan and summarise only (no upload, no apply job); `apply`, the full flow. A dispatch with mode=plan
 # plans only. The allow_* inputs exist only on a dispatch; a merge always runs with them false.
 # github/** is applied by hand, locally by the owner: CI never plans or applies it here (plan.yml plans it, drift.yml
@@ -71,14 +71,14 @@ on:
         default: false
 
 env:
-  APPLY_MODE: ${{ (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) }}
+  APPLY_MODE: ${{ vars.APPLY_MODE }}
 
 permissions: {}
 
 jobs:
   disabled:
     name: Apply disabled
-    if: (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) != 'apply' && (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) != 'plan'
+    if: vars.APPLY_MODE != 'apply' && vars.APPLY_MODE != 'plan'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -88,7 +88,7 @@ jobs:
 
   bootstrap-reminder:
     name: Bootstrap reminder
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && ((vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'apply' || (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'plan')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (vars.APPLY_MODE == 'apply' || vars.APPLY_MODE == 'plan')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -136,7 +136,7 @@ jobs:
 
   plan-apps:
     name: Plan envs/apps
-    if: github.ref == 'refs/heads/main' && ((vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'apply' || (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'plan') && (github.event_name == 'push' || inputs.root == 'apps')
+    if: github.ref == 'refs/heads/main' && (vars.APPLY_MODE == 'apply' || vars.APPLY_MODE == 'plan') && (github.event_name == 'push' || inputs.root == 'apps')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -151,19 +151,19 @@ jobs:
       - name: Check that the CI identity is configured
         id: cfg
         env:
-          GCP_APPS_PLANNER_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}
-          GCP_APPS_PLANNER_SA: ${{ secrets.GCP_APPS_PLANNER_SA || secrets.GCP_CI_SA }}
-          GCP_APPS_PROJECT_ID: ${{ secrets.GCP_APPS_PROJECT_ID || secrets.TF_PROJECT_ID }}
-          GCP_APPS_PROJECT_NUMBER: ${{ secrets.GCP_APPS_PROJECT_NUMBER || secrets.TF_PROJECT_NUMBER }}
-          GCP_APPS_BILLING_ACCOUNT: ${{ secrets.GCP_APPS_BILLING_ACCOUNT || secrets.TF_BILLING_ACCOUNT }}
-          GCP_APPS_BUDGET_ID: ${{ secrets.GCP_APPS_BUDGET_ID || secrets.TF_BUDGET_ID }}
-          GCP_APPS_BUDGET_DISPLAY_NAME: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME || secrets.TF_BUDGET_DISPLAY_NAME }}
-          GCP_APPS_GITHUB_OWNER_ID: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID || secrets.TF_GITHUB_OWNER_ID }}
-          GCP_APPS_GITHUB_REPO_ID: ${{ secrets.GCP_APPS_GITHUB_REPO_ID || secrets.TF_GITHUB_REPO_ID }}
-          GCP_APPS_STATE_BUCKET: ${{ secrets.GCP_APPS_STATE_BUCKET || secrets.TF_STATE_BUCKET }}
-          GCP_APPS_STATE_KMS_KEY_ID: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID || secrets.TF_STATE_KMS_KEY_ID }}
-          GCP_APPS_REGION: ${{ vars.GCP_APPS_REGION || vars.TF_REGION }}
-          GCP_APPS_ZONE: ${{ vars.GCP_APPS_ZONE || vars.TF_ZONE }}
+          GCP_APPS_PLANNER_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
+          GCP_APPS_PLANNER_SA: ${{ secrets.GCP_APPS_PLANNER_SA }}
+          GCP_APPS_PROJECT_ID: ${{ secrets.GCP_APPS_PROJECT_ID }}
+          GCP_APPS_PROJECT_NUMBER: ${{ secrets.GCP_APPS_PROJECT_NUMBER }}
+          GCP_APPS_BILLING_ACCOUNT: ${{ secrets.GCP_APPS_BILLING_ACCOUNT }}
+          GCP_APPS_BUDGET_ID: ${{ secrets.GCP_APPS_BUDGET_ID }}
+          GCP_APPS_BUDGET_DISPLAY_NAME: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME }}
+          GCP_APPS_GITHUB_OWNER_ID: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID }}
+          GCP_APPS_GITHUB_REPO_ID: ${{ secrets.GCP_APPS_GITHUB_REPO_ID }}
+          GCP_APPS_STATE_BUCKET: ${{ secrets.GCP_APPS_STATE_BUCKET }}
+          GCP_APPS_STATE_KMS_KEY_ID: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
+          GCP_APPS_REGION: ${{ vars.GCP_APPS_REGION }}
+          GCP_APPS_ZONE: ${{ vars.GCP_APPS_ZONE }}
         run: |
           missing=0
           for name in GCP_APPS_PLANNER_WIF_PROVIDER GCP_APPS_PLANNER_SA GCP_APPS_PROJECT_ID GCP_APPS_PROJECT_NUMBER GCP_APPS_BILLING_ACCOUNT GCP_APPS_BUDGET_ID \
@@ -202,26 +202,26 @@ jobs:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: steps.cfg.outputs.configured == 'true' && steps.paths.outputs.run == 'true'
         with:
-          workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_APPS_PLANNER_SA || secrets.GCP_CI_SA }}
+          workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_APPS_PLANNER_SA }}
 
       - name: Plan (summary only)
         id: plan
         if: steps.cfg.outputs.configured == 'true' && steps.paths.outputs.run == 'true'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID || secrets.TF_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER || secrets.TF_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT || secrets.TF_BILLING_ACCOUNT }}
-          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID || secrets.TF_BUDGET_ID }}
-          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME || secrets.TF_BUDGET_DISPLAY_NAME }}
-          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID || secrets.TF_GITHUB_OWNER_ID }}
-          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID || secrets.TF_GITHUB_REPO_ID }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET || secrets.TF_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID || secrets.TF_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_APPS_REGION || vars.TF_REGION }}
-          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE || vars.TF_ZONE }}
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA || secrets.GCP_CI_SA }}
+          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT }}
+          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID }}
+          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME }}
+          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID }}
+          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_APPS_REGION }}
+          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA }}
         run: |
           CI_PLAN_OUT="${RUNNER_TEMP}/apps.tfplan" CI_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
             scripts/ci-plan.sh "${RUNNER_TEMP}/summary.md"
@@ -234,19 +234,19 @@ jobs:
         id: policy
         if: steps.plan.outcome == 'success'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID || secrets.TF_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER || secrets.TF_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT || secrets.TF_BILLING_ACCOUNT }}
-          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID || secrets.TF_BUDGET_ID }}
-          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME || secrets.TF_BUDGET_DISPLAY_NAME }}
-          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID || secrets.TF_GITHUB_OWNER_ID }}
-          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID || secrets.TF_GITHUB_REPO_ID }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET || secrets.TF_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID || secrets.TF_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_APPS_REGION || vars.TF_REGION }}
-          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE || vars.TF_ZONE }}
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA || secrets.GCP_CI_SA }}
+          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT }}
+          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID }}
+          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME }}
+          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID }}
+          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_APPS_REGION }}
+          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA }}
           ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
           ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
           ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
@@ -345,7 +345,7 @@ jobs:
 
   plan-prod:
     name: Plan envs/prod
-    if: github.ref == 'refs/heads/main' && ((vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'apply' || (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'plan') && (github.event_name == 'push' || inputs.root == 'prod')
+    if: github.ref == 'refs/heads/main' && (vars.APPLY_MODE == 'apply' || vars.APPLY_MODE == 'plan') && (github.event_name == 'push' || inputs.root == 'prod')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -360,16 +360,16 @@ jobs:
       - name: Check that the production CI identity is configured
         id: cfg
         env:
-          GCP_PROD_PLANNER_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}
-          GCP_PROD_PLANNER_SA: ${{ secrets.GCP_PROD_PLANNER_SA || secrets.TF_PROD_CI_SA }}
-          GCP_PROD_PROJECT_ID: ${{ secrets.GCP_PROD_PROJECT_ID || secrets.TF_PROD_PROJECT_ID }}
-          GCP_PROD_PROJECT_NUMBER: ${{ secrets.GCP_PROD_PROJECT_NUMBER || secrets.TF_PROD_PROJECT_NUMBER }}
-          GCP_PROD_BILLING_ACCOUNT: ${{ secrets.GCP_PROD_BILLING_ACCOUNT || secrets.TF_PROD_BILLING_ACCOUNT }}
-          GCP_PROD_SERVICES: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}
-          GCP_PROD_STATE_BUCKET: ${{ secrets.GCP_PROD_STATE_BUCKET || secrets.TF_PROD_STATE_BUCKET }}
-          GCP_PROD_STATE_KMS_KEY_ID: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID || secrets.TF_PROD_STATE_KMS_KEY_ID }}
-          GCP_PROD_REGION: ${{ vars.GCP_PROD_REGION || vars.TF_PROD_REGION }}
-          GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}
+          GCP_PROD_PLANNER_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
+          GCP_PROD_PLANNER_SA: ${{ secrets.GCP_PROD_PLANNER_SA }}
+          GCP_PROD_PROJECT_ID: ${{ secrets.GCP_PROD_PROJECT_ID }}
+          GCP_PROD_PROJECT_NUMBER: ${{ secrets.GCP_PROD_PROJECT_NUMBER }}
+          GCP_PROD_BILLING_ACCOUNT: ${{ secrets.GCP_PROD_BILLING_ACCOUNT }}
+          GCP_PROD_SERVICES: ${{ secrets.GCP_PROD_SERVICES }}
+          GCP_PROD_STATE_BUCKET: ${{ secrets.GCP_PROD_STATE_BUCKET }}
+          GCP_PROD_STATE_KMS_KEY_ID: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
+          GCP_PROD_REGION: ${{ vars.GCP_PROD_REGION }}
+          GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
         run: |
           missing=0
           for name in \
@@ -409,25 +409,25 @@ jobs:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: steps.cfg.outputs.configured == 'true' && steps.paths.outputs.run == 'true'
         with:
-          workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_PROD_PLANNER_SA || secrets.TF_PROD_CI_SA }}
+          workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_PROD_PLANNER_SA }}
 
       - name: Plan (summary only)
         id: plan
         if: steps.cfg.outputs.configured == 'true' && steps.paths.outputs.run == 'true'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID || secrets.TF_PROD_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER || secrets.TF_PROD_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT || secrets.TF_PROD_BILLING_ACCOUNT }}
-          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET || secrets.TF_PROD_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID || secrets.TF_PROD_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_PROD_REGION || vars.TF_PROD_REGION }}
-          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}
+          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT }}
+          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
+          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
           CI_PLAN_DIR: envs/prod
           CI_MASK_JSON: TF_VAR_services
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA || secrets.TF_PROD_CI_SA }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA }}
         run: |
           CI_PLAN_OUT="${RUNNER_TEMP}/prod.tfplan" CI_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
             scripts/ci-plan.sh "${RUNNER_TEMP}/summary.md"
@@ -440,17 +440,17 @@ jobs:
         id: policy
         if: steps.plan.outcome == 'success'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID || secrets.TF_PROD_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER || secrets.TF_PROD_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT || secrets.TF_PROD_BILLING_ACCOUNT }}
-          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET || secrets.TF_PROD_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID || secrets.TF_PROD_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_PROD_REGION || vars.TF_PROD_REGION }}
-          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}
+          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT }}
+          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
+          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
           CI_MASK_JSON: TF_VAR_services
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA || secrets.TF_PROD_CI_SA }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA }}
           ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
           ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
           ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
@@ -550,10 +550,10 @@ jobs:
   apply-apps:
     name: Apply envs/apps
     needs: plan-apps
-    if: github.ref == 'refs/heads/main' && (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'apply' && needs.plan-apps.outputs.uploaded == 'true'
+    if: github.ref == 'refs/heads/main' && vars.APPLY_MODE == 'apply' && needs.plan-apps.outputs.uploaded == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    environment: infra-apply-apps
+    environment: apply-apps
     permissions:
       contents: read
       id-token: write
@@ -586,19 +586,19 @@ jobs:
       - name: Check that the applier is configured
         if: steps.superseded.outputs.superseded == 'false'
         env:
-          GCP_APPS_APPLIER_WIF_PROVIDER: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          GCP_APPS_APPLIER_SA: ${{ secrets.GCP_APPS_APPLIER_SA || secrets.APPLY_SA }}
-          GCP_APPS_PROJECT_ID: ${{ secrets.GCP_APPS_PROJECT_ID || secrets.TF_PROJECT_ID }}
-          GCP_APPS_PROJECT_NUMBER: ${{ secrets.GCP_APPS_PROJECT_NUMBER || secrets.TF_PROJECT_NUMBER }}
-          GCP_APPS_BILLING_ACCOUNT: ${{ secrets.GCP_APPS_BILLING_ACCOUNT || secrets.TF_BILLING_ACCOUNT }}
-          GCP_APPS_BUDGET_ID: ${{ secrets.GCP_APPS_BUDGET_ID || secrets.TF_BUDGET_ID }}
-          GCP_APPS_BUDGET_DISPLAY_NAME: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME || secrets.TF_BUDGET_DISPLAY_NAME }}
-          GCP_APPS_GITHUB_OWNER_ID: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID || secrets.TF_GITHUB_OWNER_ID }}
-          GCP_APPS_GITHUB_REPO_ID: ${{ secrets.GCP_APPS_GITHUB_REPO_ID || secrets.TF_GITHUB_REPO_ID }}
-          GCP_APPS_STATE_BUCKET: ${{ secrets.GCP_APPS_STATE_BUCKET || secrets.TF_STATE_BUCKET }}
-          GCP_APPS_STATE_KMS_KEY_ID: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID || secrets.TF_STATE_KMS_KEY_ID }}
-          GCP_APPS_REGION: ${{ vars.GCP_APPS_REGION || vars.TF_REGION }}
-          GCP_APPS_ZONE: ${{ vars.GCP_APPS_ZONE || vars.TF_ZONE }}
+          GCP_APPS_APPLIER_WIF_PROVIDER: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER }}
+          GCP_APPS_APPLIER_SA: ${{ secrets.GCP_APPS_APPLIER_SA }}
+          GCP_APPS_PROJECT_ID: ${{ secrets.GCP_APPS_PROJECT_ID }}
+          GCP_APPS_PROJECT_NUMBER: ${{ secrets.GCP_APPS_PROJECT_NUMBER }}
+          GCP_APPS_BILLING_ACCOUNT: ${{ secrets.GCP_APPS_BILLING_ACCOUNT }}
+          GCP_APPS_BUDGET_ID: ${{ secrets.GCP_APPS_BUDGET_ID }}
+          GCP_APPS_BUDGET_DISPLAY_NAME: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME }}
+          GCP_APPS_GITHUB_OWNER_ID: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID }}
+          GCP_APPS_GITHUB_REPO_ID: ${{ secrets.GCP_APPS_GITHUB_REPO_ID }}
+          GCP_APPS_STATE_BUCKET: ${{ secrets.GCP_APPS_STATE_BUCKET }}
+          GCP_APPS_STATE_KMS_KEY_ID: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
+          GCP_APPS_REGION: ${{ vars.GCP_APPS_REGION }}
+          GCP_APPS_ZONE: ${{ vars.GCP_APPS_ZONE }}
         run: |
           missing=""
           for name in GCP_APPS_APPLIER_WIF_PROVIDER GCP_APPS_APPLIER_SA GCP_APPS_PROJECT_ID GCP_APPS_PROJECT_NUMBER GCP_APPS_BILLING_ACCOUNT GCP_APPS_BUDGET_ID \
@@ -608,7 +608,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing="${missing} ${name}"; fi
           done
           if [[ -n "${missing}" ]]; then
-            echo "::error::not configured:${missing} (GCP_APPS_APPLIER_* are secrets of the environment infra-apply-apps); see docs/ci-identity-runbook.md"
+            echo "::error::not configured:${missing} (GCP_APPS_APPLIER_* are secrets of the environment apply-apps); see docs/ci-identity-runbook.md"
             echo "Not configured:${missing}" > "${RUNNER_TEMP}/summary.md"
             exit 1
           fi
@@ -629,27 +629,27 @@ jobs:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: steps.superseded.outputs.superseded == 'false'
         with:
-          workload_identity_provider: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_APPS_APPLIER_SA || secrets.APPLY_SA }}
+          workload_identity_provider: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_APPS_APPLIER_SA }}
 
       - name: Init, apply and verify (summary only)
         id: apply
         if: steps.superseded.outputs.superseded == 'false'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID || secrets.TF_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER || secrets.TF_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT || secrets.TF_BILLING_ACCOUNT }}
-          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID || secrets.TF_BUDGET_ID }}
-          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME || secrets.TF_BUDGET_DISPLAY_NAME }}
-          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID || secrets.TF_GITHUB_OWNER_ID }}
-          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID || secrets.TF_GITHUB_REPO_ID }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET || secrets.TF_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID || secrets.TF_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_APPS_REGION || vars.TF_REGION }}
-          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE || vars.TF_ZONE }}
+          TF_VAR_project_id: ${{ secrets.GCP_APPS_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_APPS_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_APPS_BILLING_ACCOUNT }}
+          TF_VAR_budget_id: ${{ secrets.GCP_APPS_BUDGET_ID }}
+          TF_VAR_budget_display_name: ${{ secrets.GCP_APPS_BUDGET_DISPLAY_NAME }}
+          TF_VAR_github_owner_id: ${{ secrets.GCP_APPS_GITHUB_OWNER_ID }}
+          TF_VAR_github_repo_id: ${{ secrets.GCP_APPS_GITHUB_REPO_ID }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_APPS_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_APPS_REGION }}
+          TF_VAR_zone: ${{ vars.GCP_APPS_ZONE }}
           CI_PLAN_DIR: envs/apps
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_APPS_APPLIER_SA || secrets.APPLY_SA }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_APPS_APPLIER_SA }}
           PLAN_SHA256: ${{ needs.plan-apps.outputs.sha256 }}
         run: |
           # shellcheck source=/dev/null
@@ -807,10 +807,10 @@ jobs:
   apply-prod:
     name: Apply envs/prod
     needs: [plan-apps, plan-prod, apply-apps]
-    if: github.ref == 'refs/heads/main' && (vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off')) == 'apply' && !cancelled() && needs.plan-prod.result == 'success' && needs.plan-prod.outputs.uploaded == 'true' && (needs.plan-apps.result == 'success' || needs.plan-apps.result == 'skipped') && (needs.apply-apps.outputs.result == 'applied' || needs.apply-apps.outputs.result == 'superseded' || needs.apply-apps.result == 'skipped')
+    if: github.ref == 'refs/heads/main' && vars.APPLY_MODE == 'apply' && !cancelled() && needs.plan-prod.result == 'success' && needs.plan-prod.outputs.uploaded == 'true' && (needs.plan-apps.result == 'success' || needs.plan-apps.result == 'skipped') && (needs.apply-apps.outputs.result == 'applied' || needs.apply-apps.outputs.result == 'superseded' || needs.apply-apps.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    environment: infra-apply-prod
+    environment: apply-prod
     permissions:
       contents: read
       id-token: write
@@ -851,16 +851,16 @@ jobs:
       - name: Check that the applier is configured
         if: steps.superseded.outputs.superseded == 'false'
         env:
-          GCP_PROD_APPLIER_WIF_PROVIDER: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          GCP_PROD_APPLIER_SA: ${{ secrets.GCP_PROD_APPLIER_SA || secrets.APPLY_SA }}
-          GCP_PROD_PROJECT_ID: ${{ secrets.GCP_PROD_PROJECT_ID || secrets.TF_PROD_PROJECT_ID }}
-          GCP_PROD_PROJECT_NUMBER: ${{ secrets.GCP_PROD_PROJECT_NUMBER || secrets.TF_PROD_PROJECT_NUMBER }}
-          GCP_PROD_BILLING_ACCOUNT: ${{ secrets.GCP_PROD_BILLING_ACCOUNT || secrets.TF_PROD_BILLING_ACCOUNT }}
-          GCP_PROD_SERVICES: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}
-          GCP_PROD_STATE_BUCKET: ${{ secrets.GCP_PROD_STATE_BUCKET || secrets.TF_PROD_STATE_BUCKET }}
-          GCP_PROD_STATE_KMS_KEY_ID: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID || secrets.TF_PROD_STATE_KMS_KEY_ID }}
-          GCP_PROD_REGION: ${{ vars.GCP_PROD_REGION || vars.TF_PROD_REGION }}
-          GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}
+          GCP_PROD_APPLIER_WIF_PROVIDER: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER }}
+          GCP_PROD_APPLIER_SA: ${{ secrets.GCP_PROD_APPLIER_SA }}
+          GCP_PROD_PROJECT_ID: ${{ secrets.GCP_PROD_PROJECT_ID }}
+          GCP_PROD_PROJECT_NUMBER: ${{ secrets.GCP_PROD_PROJECT_NUMBER }}
+          GCP_PROD_BILLING_ACCOUNT: ${{ secrets.GCP_PROD_BILLING_ACCOUNT }}
+          GCP_PROD_SERVICES: ${{ secrets.GCP_PROD_SERVICES }}
+          GCP_PROD_STATE_BUCKET: ${{ secrets.GCP_PROD_STATE_BUCKET }}
+          GCP_PROD_STATE_KMS_KEY_ID: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
+          GCP_PROD_REGION: ${{ vars.GCP_PROD_REGION }}
+          GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
         run: |
           missing=""
           for name in GCP_PROD_APPLIER_WIF_PROVIDER GCP_PROD_APPLIER_SA GCP_PROD_PROJECT_ID GCP_PROD_PROJECT_NUMBER \
@@ -870,7 +870,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing="${missing} ${name}"; fi
           done
           if [[ -n "${missing}" ]]; then
-            echo "::error::not configured:${missing} (GCP_PROD_APPLIER_* are secrets of the environment infra-apply-prod); see docs/ci-identity-runbook.md"
+            echo "::error::not configured:${missing} (GCP_PROD_APPLIER_* are secrets of the environment apply-prod); see docs/ci-identity-runbook.md"
             echo "Not configured:${missing}" > "${RUNNER_TEMP}/summary.md"
             exit 1
           fi
@@ -891,25 +891,25 @@ jobs:
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         if: steps.superseded.outputs.superseded == 'false'
         with:
-          workload_identity_provider: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          service_account: ${{ secrets.GCP_PROD_APPLIER_SA || secrets.APPLY_SA }}
+          workload_identity_provider: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_PROD_APPLIER_SA }}
 
       - name: Init, apply and verify (summary only)
         id: apply
         if: steps.superseded.outputs.superseded == 'false'
         env:
-          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID || secrets.TF_PROD_PROJECT_ID }}
-          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER || secrets.TF_PROD_PROJECT_NUMBER }}
-          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT || secrets.TF_PROD_BILLING_ACCOUNT }}
-          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}
-          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET || secrets.TF_PROD_STATE_BUCKET }}
-          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID || secrets.TF_PROD_STATE_KMS_KEY_ID }}
-          TF_VAR_region: ${{ vars.GCP_PROD_REGION || vars.TF_PROD_REGION }}
-          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}
+          TF_VAR_project_id: ${{ secrets.GCP_PROD_PROJECT_ID }}
+          TF_VAR_project_number: ${{ secrets.GCP_PROD_PROJECT_NUMBER }}
+          TF_VAR_billing_account: ${{ secrets.GCP_PROD_BILLING_ACCOUNT }}
+          TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES }}
+          TF_VAR_state_bucket: ${{ secrets.GCP_PROD_STATE_BUCKET }}
+          TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
+          TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
+          TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
           CI_PLAN_DIR: envs/prod
           CI_MASK_JSON: TF_VAR_services
-          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}
-          REDACT_SA: ${{ secrets.GCP_PROD_APPLIER_SA || secrets.APPLY_SA }}
+          REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER }}
+          REDACT_SA: ${{ secrets.GCP_PROD_APPLIER_SA }}
           PLAN_SHA256: ${{ needs.plan-prod.outputs.sha256 }}
         run: |
           # shellcheck source=/dev/null

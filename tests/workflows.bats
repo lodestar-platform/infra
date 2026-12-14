@@ -2,14 +2,14 @@
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Static checks of the per-root CI jobs: each job reads only its own root's secrets and variables.
-# The apps jobs are `plan` and `drift`, the production jobs are `plan-prod` and `drift-prod`.
+# The apps jobs are `plan-apps` and `drift-apps`, the production jobs are `plan-prod` and `drift-prod`.
 
 bats_require_minimum_version 1.5.0
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
-  # The effective apply mode (R5): APPLY_MODE, else the mapped APPLY_ENABLED. Pinned textually, and by tests/live-names.bats.
-  MODE="(vars.APPLY_MODE || (vars.APPLY_ENABLED == 'true' && 'apply' || vars.APPLY_ENABLED == 'plan' && 'plan' || 'off'))"
+  # The apply mode expression, pinned textually.
+  MODE="vars.APPLY_MODE"
 }
 
 # usage: job <workflow-file> <job-id>: prints that job's block
@@ -25,27 +25,27 @@ refs() { grep -oE '(secrets|vars)\.[A-Za-z0-9_]+' <<<"$1" | sort -u; }
   grep -q 'name: Drift envs/prod' <<<"$(job drift.yml drift-prod)"
 }
 
-@test "each production job reads only GCP_PROD_* (and the old TF_PROD_*) secrets and variables" {
+@test "each production job reads only GCP_PROD_* secrets and variables" {
   for spec in plan.yml:plan-prod drift.yml:drift-prod; do
     r="$(refs "$(job "${spec%%:*}" "${spec##*:}")")"
     [ -n "${r}" ]
-    run ! grep -vE '^(secrets|vars)\.(GCP|TF)_PROD_[A-Z_]+$' <<<"${r}"
+    run ! grep -vE '^(secrets|vars)\.GCP_PROD_[A-Z_]+$' <<<"${r}"
   done
 }
 
-@test "each apps job reads no GCP_PROD_* or TF_PROD_* value" {
-  for spec in plan.yml:plan drift.yml:drift; do
+@test "each apps job reads no GCP_PROD_* value" {
+  for spec in plan.yml:plan-apps drift.yml:drift-apps; do
     b="$(job "${spec%%:*}" "${spec##*:}")"
     [ -n "${b}" ]
-    run ! grep -qE '(GCP|TF)_PROD' <<<"${b}"
+    run ! grep -qE 'GCP_PROD' <<<"${b}"
   done
 }
 
 @test "the production jobs authenticate with the production planner" {
   for spec in plan.yml:plan-prod drift.yml:drift-prod; do
     b="$(job "${spec%%:*}" "${spec##*:}")"
-    grep -qF 'workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}' <<<"${b}"
-    grep -qF 'service_account: ${{ secrets.GCP_PROD_PLANNER_SA || secrets.TF_PROD_CI_SA }}' <<<"${b}"
+    grep -qF 'workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}' <<<"${b}"
+    grep -qF 'service_account: ${{ secrets.GCP_PROD_PLANNER_SA }}' <<<"${b}"
   done
 }
 
@@ -53,26 +53,26 @@ refs() { grep -oE '(secrets|vars)\.[A-Za-z0-9_]+' <<<"$1" | sort -u; }
   for spec in plan.yml:plan-prod drift.yml:drift-prod; do
     b="$(job "${spec%%:*}" "${spec##*:}")"
     for n in $(refs "${b}" | sed 's/^[a-z]*\.//' | grep '^GCP_'); do
-      [ "$(grep -c "^          ${n}: \${{ \(secrets\|vars\).${n} || \(secrets\|vars\).[A-Z_]* }}" <<<"${b}")" -ge 1 ]
+      [ "$(grep -c "^          ${n}: \${{ \(secrets\|vars\).${n} }}" <<<"${b}")" -ge 1 ]
       grep -qE "^ +(for name in \\\\)?.*\b${n}\b" <<<"$(sed -n '/for name in/,/; do/p' <<<"${b}")"
     done
   done
 }
 
-@test "no dynamic secrets lookup, no fallback expression other than NEW || OLD and the APPLY_MODE one, no reusable workflow, no environment" {
+@test "no dynamic secrets lookup, no fallback expression other than the APPLY_MODE tests, no reusable workflow, no environment" {
   for f in plan.yml drift.yml; do
     run ! grep -E '^ +environment:' "${ROOT}/.github/workflows/${f}"
   done
   for f in plan.yml drift.yml apply.yml; do
     run ! grep -E 'secrets\[|secrets: inherit|workflow_call|^ +uses: \./' "${ROOT}/.github/workflows/${f}"
-    t="$(sed -E 's/(secrets|vars)\.([A-Z_]+) \|\| (secrets|vars)\.([A-Z_]+)/PAIR/g' "${ROOT}/.github/workflows/${f}" | grep -vF "${MODE}")"
+    t="$(cat "${ROOT}/.github/workflows/${f}" | grep -vF "${MODE}")"
     run ! grep -E '\$\{\{[^}]*(secrets|vars)\.[^}]*(&&|\|\|)[^}]*\}\}|\$\{\{[^}]*(&&|\|\|)[^}]*(secrets|vars)\.[^}]*\}\}' <<<"${t}"
   done
 }
 
 @test "the production plan masks the services leaves and plans envs/prod" {
   b="$(job plan.yml plan-prod)"
-  grep -qF 'TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES || secrets.TF_PROD_SERVICES }}' <<<"${b}"
+  grep -qF 'TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES }}' <<<"${b}"
   grep -q 'CI_MASK_JSON: TF_VAR_services' <<<"${b}"
   grep -q 'CI_PLAN_DIR: envs/prod' <<<"${b}"
   b="$(job drift.yml drift-prod)"
@@ -81,23 +81,23 @@ refs() { grep -oE '(secrets|vars)\.[A-Za-z0-9_]+' <<<"$1" | sort -u; }
 }
 
 @test "each plan job runs its own path filter, and the workflow triggers on both roots" {
-  grep -q 'scripts/ci-changed.sh apps' <<<"$(job plan.yml plan)"
+  grep -q 'scripts/ci-changed.sh apps' <<<"$(job plan.yml plan-apps)"
   grep -q 'scripts/ci-changed.sh prod' <<<"$(job plan.yml plan-prod)"
   grep -q '"bootstrap/prod/\*\*"' "${ROOT}/.github/workflows/plan.yml"
   grep -q '"envs/\*\*"' "${ROOT}/.github/workflows/plan.yml"
 }
 
 @test "each drift job has its own issue title" {
-  grep -qx '          TITLE: Drift detected in envs/apps' <<<"$(job drift.yml drift)"
+  grep -qx '          TITLE: Drift detected in envs/apps' <<<"$(job drift.yml drift-apps)"
   grep -qx '          TITLE: Drift detected in envs/prod' <<<"$(job drift.yml drift-prod)"
-  for spec in drift:apps drift-prod:prod; do
+  for spec in drift-apps:apps drift-prod:prod; do
     grep -qF -- "--author 'github-actions[bot]'" <<<"$(job drift.yml "${spec%%:*}")"
   done
 }
 
 @test "drift-prod has no path filter, and the plan jobs fetch two commits and fail on a git error" {
   run ! grep -q 'ci-changed' <<<"$(job drift.yml drift-prod)"
-  for j in plan plan-prod; do
+  for j in plan-apps plan-prod; do
     b="$(job plan.yml "${j}")"
     grep -q 'fetch-depth: 2' <<<"${b}"
     grep -q 'shell: bash' <<<"${b}"
@@ -108,13 +108,13 @@ refs() { grep -oE '(secrets|vars)\.[A-Za-z0-9_]+' <<<"$1" | sort -u; }
 @test "both prod jobs pass and check the node locations variable" {
   for spec in plan.yml:plan-prod drift.yml:drift-prod; do
     b="$(job "${spec%%:*}" "${spec##*:}")"
-    grep -qF 'TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}' <<<"${b}"
-    grep -qF 'GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS || vars.TF_PROD_NODE_LOCATIONS }}' <<<"${b}"
+    grep -qF 'TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}' <<<"${b}"
+    grep -qF 'GCP_PROD_NODE_LOCATIONS: ${{ vars.GCP_PROD_NODE_LOCATIONS }}' <<<"${b}"
     grep -q 'GCP_PROD_NODE_LOCATIONS; do' <<<"${b}"
   done
 }
 
-# apply.yml (design 5): plan as the planner, the owner approves through infra-apply-<root>, apply as the applier.
+# apply.yml (design 5): plan as the planner, the owner approves through apply-<root>, apply as the applier.
 A="apply.yml"
 
 # usage: ids <workflow-file>: every job id
@@ -153,7 +153,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
     b="$(job "${A}" "${j}")"
     case "${j}" in
       apply-apps | apply-prod)
-        grep -qx "    environment: infra-apply-${j#apply-}" <<<"${b}"
+        grep -qx "    environment: apply-${j#apply-}" <<<"${b}"
         grep -qx '      actions: write' <<<"${b}" ;;
       *)
         run ! grep -qE '^ +environment:|actions: write' <<<"${b}" ;;
@@ -174,7 +174,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
   for j in disabled bootstrap-reminder; do run ! grep -qE 'id-token|write' <<<"$(job "${A}" "${j}")"; done
 }
 
-@test "apply.yml: APPLY_MODE (else APPLY_ENABLED) unset runs only the notice job, plan runs no apply job" {
+@test "apply.yml: APPLY_MODE unset runs only the notice job, plan runs no apply job" {
   [ "$(job_if "$(job "${A}" disabled)")" = "    if: ${MODE} != 'apply' && ${MODE} != 'plan'" ]
   grep -q 'echo "::notice::' <<<"$(job "${A}" disabled)"
   [ "$(grep -c '^      - ' <<<"$(job "${A}" disabled)")" -eq 1 ]
@@ -237,7 +237,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
 }
 
 @test "the TF_VAR_* env of each root is identical in plan.yml, drift.yml and every apply.yml step" {
-  for spec in apps:plan:drift prod:plan-prod:drift-prod; do
+  for spec in apps:plan-apps:drift-apps prod:plan-prod:drift-prod; do
     IFS=: read -r r p d <<<"${spec}"
     want="$(tfvars "$(job plan.yml "${p}")")"
     [ "$(wc -l <<<"${want}")" -ge 8 ]
@@ -276,11 +276,11 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
     p="$(job "${A}" "plan-${r}")"
     run ! grep -qE 'APPLIER_|APPLY_(WIF|SA)' <<<"${p}"
     b="$(job "${A}" "apply-${r}")"
-    grep -qF "workload_identity_provider: \${{ secrets.GCP_${R}_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}" <<<"${b}"
-    grep -qF "service_account: \${{ secrets.GCP_${R}_APPLIER_SA || secrets.APPLY_SA }}" <<<"${b}"
+    grep -qF "workload_identity_provider: \${{ secrets.GCP_${R}_APPLIER_WIF_PROVIDER }}" <<<"${b}"
+    grep -qF "service_account: \${{ secrets.GCP_${R}_APPLIER_SA }}" <<<"${b}"
     c="$(step "${b}" "Check that the applier is configured")"
-    grep -qxF "          GCP_${R}_APPLIER_WIF_PROVIDER: \${{ secrets.GCP_${R}_APPLIER_WIF_PROVIDER || secrets.APPLY_WIF_PROVIDER }}" <<<"${c}"
-    grep -qxF "          GCP_${R}_APPLIER_SA: \${{ secrets.GCP_${R}_APPLIER_SA || secrets.APPLY_SA }}" <<<"${c}"
+    grep -qxF "          GCP_${R}_APPLIER_WIF_PROVIDER: \${{ secrets.GCP_${R}_APPLIER_WIF_PROVIDER }}" <<<"${c}"
+    grep -qxF "          GCP_${R}_APPLIER_SA: \${{ secrets.GCP_${R}_APPLIER_SA }}" <<<"${c}"
     grep -qE "^          for name in GCP_${R}_APPLIER_WIF_PROVIDER GCP_${R}_APPLIER_SA " <<<"${c}"
     grep -q 'echo "::error::not configured:${missing}' <<<"${c}"
     grep -q 'exit 1' <<<"${c}"
@@ -288,8 +288,8 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
     auth="$(grep -n 'uses: google-github-actions/auth@' <<<"${b}" | cut -d: -f1)"
     [ "${cfg}" -lt "${auth}" ]
   done
-  grep -qF 'workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}' <<<"$(job "${A}" plan-apps)"
-  grep -qF 'workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER || secrets.TF_PROD_CI_WIF_PROVIDER }}' <<<"$(job "${A}" plan-prod)"
+  grep -qF 'workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}' <<<"$(job "${A}" plan-apps)"
+  grep -qF 'workload_identity_provider: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}' <<<"$(job "${A}" plan-prod)"
 }
 
 @test "apply.yml: the apply verifies the plan's digest, deletes the artifact, and reports in the issue" {
@@ -576,11 +576,11 @@ STUB
     b="$(job "${spec%%:*}" "${spec##*:}")"
     grep -q 'gcloud secrets versions access latest --secret=lodestar-github-app-id' <<<"${b}"
     grep -q 'gcloud secrets versions access latest --secret=lodestar-github-key' <<<"${b}"
-    run ! grep -E '(^|[^-])secrets\.' <<<"$(grep -vE '(^|[^-])secrets\.(GCP_APPS_PLANNER_WIF_PROVIDER \|\| secrets\.GCP_CI_WIF_PROVIDER|GCP_APPS_PLANNER_SA \|\| secrets\.GCP_CI_SA|GCP_APPS_PROJECT_ID \|\| secrets\.TF_PROJECT_ID|GCP_APPS_STATE_BUCKET \|\| secrets\.TF_STATE_BUCKET|GCP_APPS_STATE_KMS_KEY_ID \|\| secrets\.TF_STATE_KMS_KEY_ID) }}' <<<"${b}")"
+    run ! grep -E '(^|[^-])secrets\.' <<<"$(grep -vE '(^|[^-])secrets\.(GCP_APPS_PLANNER_WIF_PROVIDER|GCP_APPS_PLANNER_SA|GCP_APPS_PROJECT_ID|GCP_APPS_STATE_BUCKET|GCP_APPS_STATE_KMS_KEY_ID) }}' <<<"${b}")"
     run ! grep -E 'vars\.' <<<"${b}"
     grep -qE 'actions/create-github-app-token@[0-9a-f]{40} ' <<<"${b}"
-    grep -qF 'workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER || secrets.GCP_CI_WIF_PROVIDER }}' <<<"${b}"
-    run ! grep -qE '(GCP|TF)_PROD' <<<"${b}"
+    grep -qF 'workload_identity_provider: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}' <<<"${b}"
+    run ! grep -qE 'GCP_PROD' <<<"${b}"
   done
 }
 

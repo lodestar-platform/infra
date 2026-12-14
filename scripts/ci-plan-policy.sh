@@ -10,8 +10,8 @@
 # Stdout (the public log) gets the hit count only.
 # Guards:
 #   destroy              any delete, including the delete half of a replace;
-#   github-destroy      any delete (a replace included) of a github_repository, github_repository_ruleset or
-#                        github_repository_environment, github_actions_repository_permissions, github_actions_variable or github_repository_pages (a delete unpublishes the site); it replaces the destroy hit for those types and only
+#   github-destroy      any delete (a replace included) of a github_* resource: a GitHub setting, never a cloud resource (a delete of
+#                        github_repository_pages unpublishes the site); it replaces the destroy hit for those types and only
 #                        ALLOW_GITHUB_DESTROY allows it (ALLOW_DESTROY does not);
 #   deletion-protection  deletion_protection going from true to false or to unknown;
 #   privileged-iam       an IAM member, binding or policy (any scope) created, changed or deleted with a role in
@@ -95,8 +95,6 @@ hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${REDACTION_SA
       "google_iam_folders_policy_binding", "google_iam_organizations_policy_binding"
     ] as $types
   | ["google_iam_workload_identity_pool", "google_iam_workload_identity_pool_provider"] as $idtypes
-  | ["github_repository", "github_repository_ruleset", "github_repository_environment",
-      "github_actions_repository_permissions", "github_actions_variable", "github_repository_pages"] as $ghtypes
   | (.resource_changes // [])[]
   | select(.change.actions | . != ["no-op"] and . != ["read"])
   | .address as $addr | .type as $t | (.change.actions | join(", ")) as $a
@@ -105,7 +103,7 @@ hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${REDACTION_SA
   | def pdata: .policy_data | if type == "string" then (fromjson? // "bad") else null end;
     ($b | pdata) as $pb | ($f | pdata) as $pf
   | [
-      (if (.change.actions | index("delete")) then [if ($ghtypes | index($t)) then "github-destroy" else "destroy" end] else empty end),
+      (if (.change.actions | index("delete")) then [if ($t | startswith("github_")) then "github-destroy" else "destroy" end] else empty end),
       (if $b.deletion_protection == true and ($f.deletion_protection == false or $u.deletion_protection == true) then ["deletion-protection"] else empty end),
       ((.module_address // "" | strip) as $ma | ($addr | strip) as $sa
         | if any($wif[]; . as $w | $ma == $w or ($ma | startswith($w + ".")) or ($sa | startswith($w + "."))) or ($idtypes | index($t)) then ["identity"] else empty end),

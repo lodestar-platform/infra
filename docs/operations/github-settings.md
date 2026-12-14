@@ -70,11 +70,27 @@ unset GITHUB_TOKEN
 ```
 
 Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
-printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
+printed), generates the import blocks (an environment that is new in `repositories.tf` sets `import_enabled = false`, so it is created, not imported; see [`github/README.md`](../../github/README.md#imports)), plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
 result, then asks `Type apply to continue:`. Only `apply` applies the saved plan; anything else prints `✗ not confirmed (the answer was not apply); nothing was changed` on stderr, then `Not applied.`, exits 0 and applies
 nothing. The answer is read from the terminal only: a pipe (`yes apply | make github-apply`) no longer answers it, and with no
 terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
+
+**A planned destroy: `scripts/github-apply.sh --allow-destroy`.** By default `make github-apply` runs with every `ALLOW_*` off,
+so a plan that deletes any `github_*` object (a repository, a ruleset, an environment or its deployment policy, an Actions
+setting) prints `github-destroy` lines and `Policy: hit; nothing was applied.`, then the hint `A planned destroy needs --allow-destroy: ...`, and exits 3. When the delete is intended (a planned rename or removal of a GitHub object),
+read each `delete` line of the plan first, then run the script directly with the same token routine:
+
+```bash
+read -rs GITHUB_TOKEN
+export GITHUB_TOKEN
+scripts/github-apply.sh --allow-destroy
+unset GITHUB_TOKEN
+```
+
+The flag allows GitHub deletes only; a cloud destroy, a privileged-IAM change and an identity change still stop it. Expected: the
+policy result `Policy: no hits.`, then `This plan destroys N GitHub objects (listed above).` and the prompt `Type destroy to continue:`. Only `destroy` applies the saved plan; any other answer prints `Not applied.` and exits 0.
+A plan with no deletes still asks for `apply`, with or without the flag.
 
 If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
 admins: see [troubleshooting](troubleshooting.md#14-troubleshooting-index).

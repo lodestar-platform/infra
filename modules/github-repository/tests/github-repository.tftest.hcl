@@ -94,3 +94,21 @@ run "pages_resource_with_build_type" {
     error_message = "one Pages resource, built by a workflow"
   }
 }
+
+# The github root passes import_enabled (read only by github/imports.tf) inside an environment: the module's type
+# drops an attribute it does not declare, so the type needs no change.
+run "an_unknown_environment_attribute_is_dropped" {
+  command = plan
+
+  variables {
+    repository = {
+      visibility   = "public"
+      environments = { new = { branch_patterns = ["main"], import_enabled = false } }
+    }
+  }
+
+  assert {
+    condition     = length(github_repository_environment.this) == 1 && length(github_repository_environment_deployment_policy.this) == 1
+    error_message = "the environment and its policy are planned with the extra attribute present"
+  }
+}

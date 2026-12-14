@@ -1,8 +1,8 @@
-# kind	new name	old name (fallback)	GitHub environment. Source of truth for tests/live-names.bats; the map is task I8e.
+# kind	new name	old name (no longer read by any workflow)	GitHub environment. Source of truth for tests/live-names.bats.
 secret	GCP_APPS_PLANNER_WIF_PROVIDER	GCP_CI_WIF_PROVIDER	repo
 secret	GCP_APPS_PLANNER_SA	GCP_CI_SA	repo
-secret	GCP_APPS_APPLIER_WIF_PROVIDER	APPLY_WIF_PROVIDER	infra-apply-apps
-secret	GCP_APPS_APPLIER_SA	APPLY_SA	infra-apply-apps
+secret	GCP_APPS_APPLIER_WIF_PROVIDER	APPLY_WIF_PROVIDER	apply-apps
+secret	GCP_APPS_APPLIER_SA	APPLY_SA	apply-apps
 secret	GCP_APPS_PROJECT_ID	TF_PROJECT_ID	repo
 secret	GCP_APPS_PROJECT_NUMBER	TF_PROJECT_NUMBER	repo
 secret	GCP_APPS_BILLING_ACCOUNT	TF_BILLING_ACCOUNT	repo
@@ -16,8 +16,8 @@ variable	GCP_APPS_REGION	TF_REGION	repo
 variable	GCP_APPS_ZONE	TF_ZONE	repo
 secret	GCP_PROD_PLANNER_WIF_PROVIDER	TF_PROD_CI_WIF_PROVIDER	repo
 secret	GCP_PROD_PLANNER_SA	TF_PROD_CI_SA	repo
-secret	GCP_PROD_APPLIER_WIF_PROVIDER	APPLY_WIF_PROVIDER	infra-apply-prod
-secret	GCP_PROD_APPLIER_SA	APPLY_SA	infra-apply-prod
+secret	GCP_PROD_APPLIER_WIF_PROVIDER	APPLY_WIF_PROVIDER	apply-prod
+secret	GCP_PROD_APPLIER_SA	APPLY_SA	apply-prod
 secret	GCP_PROD_PROJECT_ID	TF_PROD_PROJECT_ID	repo
 secret	GCP_PROD_PROJECT_NUMBER	TF_PROD_PROJECT_NUMBER	repo
 secret	GCP_PROD_BILLING_ACCOUNT	TF_PROD_BILLING_ACCOUNT	repo

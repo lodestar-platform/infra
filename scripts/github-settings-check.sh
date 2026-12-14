@@ -17,7 +17,7 @@ REPO_VARS=(DEPLOY_ENABLED DEPLOY_ENVS GCP_PROJECT_ID GKE_CLUSTER GKE_LOCATION RE
 ENV_VARS=(EDGE_API_HOST EDGE_MODE SECRET_STORE_NAME TRUST_CF_CONNECTING_IP)
 ENV_VAR_ENVIRONMENTS=(dev qa)
 PUBLIC_IMAGES="${PUBLIC_IMAGES:-lodestar-platform/fullstack_template/backend lodestar-platform/fullstack_template/frontend lodestar-platform/fullstack_template/waf lodestar-platform/fullstack_template/charts/your-service-name}"
-REVIEWED_ENVIRONMENTS=(production infra-apply-apps infra-apply-prod)
+REVIEWED_ENVIRONMENTS=(production apply-apps apply-prod)
 # ---------------------------------------------------------------------------------------------------------------
 
 command -v gh >/dev/null || {

@@ -96,7 +96,7 @@ run "defaults_planner_unchanged_no_applier" {
   }
   assert {
     condition     = output.ci_workload_identity_provider == "projects/123456789012/locations/global/workloadIdentityPools/github-infra/providers/lodestar-infra" && output.ci_service_account == "tofu-planner@my-project-id.iam.gserviceaccount.com"
-    error_message = "the planner's provider and account keep their names (the TF_PROD_CI_* secrets)"
+    error_message = "the planner's provider and account keep their names (the GCP_PROD_PLANNER_* secrets)"
   }
   assert {
     condition     = length(module.applier) == 0 && output.applier_service_account == null && output.applier_workload_identity_provider == null

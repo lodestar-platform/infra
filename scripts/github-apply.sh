@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 # The owner's local apply of the github/ root, behind the same policy guard CI uses on plans.
 #
-# Usage: GITHUB_TOKEN=<a short-lived, fine-grained write token limited to the organization; see github/README.md> scripts/github-apply.sh   (or: make github-apply)
+# Usage: GITHUB_TOKEN=<a short-lived, fine-grained write token limited to the organization; see github/README.md> scripts/github-apply.sh [--allow-destroy]   (or: make github-apply)
 # Also needs the state inputs as TF_VAR_state_bucket and TF_VAR_state_kms_key_id (or github/*.local.tfvars) and your
 # own cloud login for the state. Steps: derive the private inputs (scripts/ci-github-inputs.sh, masked and never
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
-# (every ALLOW_* false), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
-# Otherwise it asks `Type apply to apply this plan:` and applies only the saved plan file on exactly `apply`;
+# (every ALLOW_* false; --allow-destroy sets only ALLOW_GITHUB_DESTROY), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
+# Otherwise it asks for the word `apply` (`destroy` when the plan deletes anything) and applies only the saved plan file on exactly that word;
 # any other answer exits 0 and applies nothing. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: GITHUB_TOKEN=<fine-grained write token> scripts/github-apply.sh   (or: make github-apply); -h prints this"; }
+usage() { echo "Usage: GITHUB_TOKEN=<fine-grained write token> scripts/github-apply.sh [--allow-destroy]   (or: make github-apply); --allow-destroy lets a planned delete of GitHub objects through; -h prints this"; }
+allow_github_destroy=false
 case "${1:-}" in
   -h | --help) usage && exit 0 ;;
+  --allow-destroy) allow_github_destroy=true ;;
   '') ;;
   *) usage_error "unexpected argument: $1" ;;
 esac
@@ -28,6 +30,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 cleanup_add "${work}"
 export GH_TOKEN="${GITHUB_TOKEN}"
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
+export ALLOW_GITHUB_DESTROY="${allow_github_destroy}"
 
 # The private inputs: the CI script writes TF_VAR_* lines to $GITHUB_ENV; read them back without printing.
 GITHUB_ENV="${work}/env" "${here}/ci-github-inputs.sh" >/dev/null
@@ -77,13 +80,23 @@ fi
 cat "${work}/policy.md"
 if [[ "${code}" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
+  # Only a github-destroy hit can be let through, and only by the flag: never suggest it for another guard.
+  if [[ "${allow_github_destroy}" == false ]] && grep -q -e "- github-destroy:" "${work}/policy.md"; then
+    echo "A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md)."
+  fi
   exit "${code}"
 fi
 echo "Policy: no hits."
 
 # confirm_word dies on a wrong answer; a subshell keeps that to "Not applied." and exit 0 (the library's message is the reason, on stderr).
 declined=0
-(confirm_word apply) || declined=1
+word=apply
+deletes="$(jq '[(.resource_changes // [])[] | select(.change.actions | index("delete"))] | length' "${work}/plan.json")"
+if [[ "${deletes}" -gt 0 ]]; then
+  word=destroy
+  echo "This plan destroys ${deletes} GitHub objects (listed above)."
+fi
+(confirm_word "${word}") || declined=1
 echo # the line break after the answer, on stdout as before
 if [[ "${declined}" -ne 0 ]]; then
   echo "Not applied."

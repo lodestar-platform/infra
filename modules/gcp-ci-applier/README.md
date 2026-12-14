@@ -10,7 +10,7 @@ provider. One pool per trust boundary closes that.
   repository claim) and `job_workflow_ref` matching `^[^/]+/[^/]+/\.github/workflows/apply\.yml@refs/heads/main$`.
   No name is in the condition.
 - The service account `tofu-applier` has one impersonation member, only for a job that passed the
-  environment's approval gate: `attribute.repo_env/<repo id>/infra-apply-<root>` (survives a rename and a transfer).
+  environment's approval gate: `attribute.repo_env/<repo id>/apply-<root>` (survives a rename and a transfer).
 - `project_roles` are bound as they are. Each `iam_admin_roles` binding carries an IAM condition,
   `modifiedGrantsByRole ... hasOnly(grantable_roles[<that role>])`, so it can grant or revoke only the roles of its
   own list (one list per binding, at most 10). An empty list becomes `hasOnly(['none'])`, which admits no grant
