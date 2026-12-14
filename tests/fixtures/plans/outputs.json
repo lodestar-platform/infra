@@ -1,0 +1,32 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [],
+  "output_changes": {
+    "github_variables": {
+      "actions": [
+        "create"
+      ],
+      "before": null,
+      "after": "SENTINEL-VALUE-DO-NOT-PRINT",
+      "after_unknown": false,
+      "before_sensitive": false,
+      "after_sensitive": false
+    },
+    "kept": {
+      "actions": [
+        "no-op"
+      ],
+      "before": "SENTINEL-VALUE-DO-NOT-PRINT",
+      "after": "SENTINEL-VALUE-DO-NOT-PRINT"
+    },
+    "secret_one": {
+      "actions": [
+        "update"
+      ],
+      "before": "SENTINEL-VALUE-DO-NOT-PRINT",
+      "after": "SENTINEL-VALUE-DO-NOT-PRINT",
+      "before_sensitive": true,
+      "after_sensitive": true
+    }
+  }
+}

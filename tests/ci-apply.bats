@@ -10,7 +10,7 @@
 #                an Error line naming TF_VAR_project_id, a boxed Error line with markdown, and detail
 #   VERIFY_CODE  exit code of the verify plan (default 0); 1 prints an Error line
 #   VERIFY_MODE  with code 2: addr (default; an update, a replace, a tainted replace and a refresh note),
-#                outputs (Changes to Outputs only), none (no address), leaf (an address keyed by a service leaf)
+#                moved (a pending move: "has moved to"), outputs (Changes to Outputs only), none (no address), leaf (an address keyed by a service leaf)
 # Every negative assertion uses `run !`.
 
 bats_require_minimum_version 1.5.0
@@ -48,6 +48,7 @@ case "${VERIFY_CODE:-0}" in
              echo "  # module.b.google_y.two must be replaced"
              echo "  # module.c.google_w.four is tainted, so must be replaced"
              echo "  # google_z.three has changed" ;;
+       moved) echo "  # google_x.old has moved to google_x.new" ;;
        outputs) printf '%s\n' 'Changes to Outputs:' '  ~ x = "SENTINEL-VALUE-DO-NOT-PRINT" -> "y"' ;;
        leaf) echo "  # module.github_wif[\"leafsecret-shop\"] will be created" ;;
        *) echo "Plan: 0 to add, 0 to change, 0 to destroy." ;;
@@ -273,5 +274,17 @@ sleep 1
 STUB
   apply
   [ "${status}" -eq 143 ]
+  clean
+}
+
+@test "a verify plan with a pending move exits 6 and lists it; the same apply with a clean verify exits 0" {
+  VERIFY_CODE=2 VERIFY_MODE=moved apply
+  [ "${status}" -eq 6 ]
+  grep -qxF -- '- google_x.old' "${S}"
+  clean
+  printf '{"encrypted_data":"QUJD","encryption_version":"v0","meta":{}}' > "${PLAN}"
+  VERIFY_CODE=0 apply
+  [ "${status}" -eq 0 ]
+  grep -qxF 'Verify: No changes.' "${S}"
   clean
 }

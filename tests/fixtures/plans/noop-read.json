@@ -1,0 +1,38 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "a.b",
+      "type": "a",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "n": "SENTINEL-VALUE-DO-NOT-PRINT"
+        },
+        "after": {
+          "n": "SENTINEL-VALUE-DO-NOT-PRINT"
+        }
+      }
+    },
+    {
+      "address": "data.a.c",
+      "type": "a",
+      "change": {
+        "actions": [
+          "read"
+        ]
+      }
+    }
+  ],
+  "output_changes": {
+    "o": {
+      "actions": [
+        "no-op"
+      ],
+      "before": "SENTINEL-VALUE-DO-NOT-PRINT",
+      "after": "SENTINEL-VALUE-DO-NOT-PRINT"
+    }
+  }
+}

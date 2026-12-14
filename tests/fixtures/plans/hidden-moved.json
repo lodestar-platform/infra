@@ -1,0 +1,27 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "module.r.github_repository_ruleset.new",
+      "previous_address": "module.r.github_repository_ruleset.old",
+      "type": "github_repository_ruleset",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "name": "r",
+          "bypass_actors": []
+        },
+        "after": {
+          "name": "r",
+          "bypass_actors": [
+            {
+              "actor_id": 7
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
