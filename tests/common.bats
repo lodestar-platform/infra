@@ -65,9 +65,9 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${stderr}" == *"t.sh: hello"* && "${stderr}" == *"✓ fine"* && "${stderr}" == *"⚠ careful"* && "${stderr}" == *"✗ bad"* && "${stderr}" == *"==> one"* ]]
 }
 
-@test "LIB_ASCII=1 uses OK, WARN, FAIL and > and no non-ASCII character" {
+@test "INFRA_ASCII=1 uses OK, WARN, FAIL and > and no non-ASCII character" {
   mk 'ok fine; warn careful; err bad; pass p; fail f; run true; summary || true'
-  sc LIB_ASCII=1 DRY_RUN=0
+  sc INFRA_ASCII=1 DRY_RUN=0
   [[ "${output}" == *"OK fine"* && "${output}" == *"WARN careful"* && "${output}" == *"FAIL bad"* && "${output}" == *"> true"* ]]
   printf '%s' "${output}" > "${BATS_TEST_TMPDIR}/out"
   run ! env LC_ALL=C grep -qP '[^\x00-\x7F]' "${BATS_TEST_TMPDIR}/out"
@@ -110,7 +110,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == "::group::Title"* ]]
   run on_tty env -i TERM=xterm PATH="${PATH}" bash "${T}"
   [[ "${output}" == *"╔"* && "${output}" == *"╚"* ]]
-  sc LIB_BANNER=off
+  sc INFRA_BANNER=off
   [ -z "${output}" ]
 }
 

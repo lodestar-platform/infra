@@ -7,7 +7,7 @@
 #
 # Provides: lib_init; info ok warn err die step pass fail summary run_banner; run dry is_on retry; need_cmd need_env need_file
 # need_secret_file refuse_root; org_default; confirm_word; cleanup_add; usage_error; display_path.
-# Environment: LIB_ASCII=1 (ASCII symbols), NO_COLOR, TERM, DRY_RUN (run only prints), LIB_BANNER=box|plain|group|off, LIB_SCRIPT (name shown),
+# Environment: INFRA_ASCII=1 (ASCII symbols), NO_COLOR, TERM, DRY_RUN (run only prints), INFRA_BANNER=box|plain|group|off, INFRA_SCRIPT (name shown),
 # GITHUB_ACTIONS (annotations).
 #
 # standard S04, S05: no double-source guard and no refusal to run directly: sourcing only defines functions (and sources redaction.sh).
@@ -26,12 +26,12 @@ _LIB_CLEAN=()
 _LIB_T0=${SECONDS}
 _LIB_SUMMARIZED=0
 
-# _lib_ui: once, on first output: the script's name, the symbols (LIB_ASCII=1: OK, FAIL, WARN, >) and the colours.
+# _lib_ui: once, on first output: the script's name, the symbols (INFRA_ASCII=1: OK, FAIL, WARN, >) and the colours.
 _lib_ui() {
   [[ -z "${_LIB_UI}" ]] || return 0
   _LIB_UI=1
-  _LIB_ME="${LIB_SCRIPT:-$(basename "${BASH_SOURCE[${#BASH_SOURCE[@]} - 1]:-script}")}"
-  if [[ "${LIB_ASCII:-}" == 1 ]]; then
+  _LIB_ME="${INFRA_SCRIPT:-$(basename "${BASH_SOURCE[${#BASH_SOURCE[@]} - 1]:-script}")}"
+  if [[ "${INFRA_ASCII:-}" == 1 ]]; then
     _LIB_OK=OK _LIB_ERR=FAIL _LIB_WARN=WARN _LIB_RUN='>'
   else
     _LIB_OK='✓' _LIB_ERR='✗' _LIB_WARN='⚠' _LIB_RUN='▶'
@@ -107,11 +107,11 @@ _lib_cut() {
   if [[ "${#2}" -gt "$1" ]]; then printf '%s…' "${2:0:$1-1}"; else printf '%s' "$2"; fi
 }
 # run_banner TITLE [ARG...]: the run's header on stderr: what runs (title), where (git branch and state), when (UTC) and the command
-# (repo-relative script and the ARGs, %q-quoted and masked like the run lines). Form: LIB_BANNER=box|plain|group|off, else a box on a
+# (repo-relative script and the ARGs, %q-quoted and masked like the run lines). Form: INFRA_BANNER=box|plain|group|off, else a box on a
 # terminal, a ::group:: under GITHUB_ACTIONS, plain lines otherwise.
 run_banner() {
   _lib_ui
-  local form="${LIB_BANNER:-}" title="$1" root where cmd src line rule br sha dirty=clean
+  local form="${INFRA_BANNER:-}" title="$1" root where cmd src line rule br sha dirty=clean
   [[ "${form}" != off ]] || return 0
   shift
   if [[ -z "${form}" ]]; then
