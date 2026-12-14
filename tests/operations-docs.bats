@@ -385,3 +385,14 @@ para() { awk -v a="$2" -v b="$3" 'index($0, b) == 1 && on {exit} index($0, a) ==
   grep -qF "Plan: ${prod} to add, 0 to change, 0 to destroy." "${ROOT}/docs/production-runbook.md"
   grep -qF "Resources: ${prod} added, 0 changed, 0 destroyed." "${ROOT}/docs/production-runbook.md"
 }
+
+# A grep on tofu's output breaks when a color code sits before the text (bold "Plan:" hides it from '^Plan:'), so a piped
+# tofu command that prints a plan, state or log carries -no-color (table rows, which start with a pipe, are skipped). state list, output and state show print no color.
+@test "piped tofu commands in the docs use -no-color" {
+  cd "${ROOT}"
+  local files=() f
+  shopt -s globstar nullglob
+  for f in docs/**/*.md README.md bootstrap/**/*.md github/**/*.md modules/**/*.md; do files+=("${f}"); done
+  run bash -c 'grep -nHE "(tofu|terraform)( +-[^ ]+)* +(plan|apply|destroy|show|import|refresh|init)( |\$|\|).*\|" "$@" | grep -vE -- "-no-color|^[^:]+:[0-9]+:\|" || true' _ "${files[@]}"
+  [ -z "${output}" ] || { printf 'piped tofu command without -no-color:\n%s\n' "${output}" >&2; return 1; }
+}
