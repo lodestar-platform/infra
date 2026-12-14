@@ -17,7 +17,7 @@ echo "$*" >> "$D/calls"
 case "$*" in
   "api orgs/o --jq .id") echo SENTINEL-org ;;
   "api orgs/o/repos --paginate --jq .[].id") printf 'SENTINEL-r1\nSENTINEL-r2\n' ;;
-  "api orgs/o/members?role=admin --jq .[0].id") [[ -z "${ADMIN-SENTINEL-admin}" ]] || echo "${ADMIN-SENTINEL-admin}" ;;
+  "api orgs/o/members?role=admin --jq .[0].id") [[ "${ADMIN-}" != FAIL ]] || exit 1; [[ -z "${ADMIN-SENTINEL-admin}" ]] || echo "${ADMIN-SENTINEL-admin}" ;;
   "api repos/o/fullstack_template/actions/variables/RELEASE_APP_ID --jq .value") [[ -z "${APPVAR-SENTINEL-app}" ]] || echo "${APPVAR-SENTINEL-app}" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -74,10 +74,28 @@ STUB
   run ! grep -q SENTINEL-token <<<"$output$stderr"
 }
 
-@test "an empty admin list answers null today: ::add-mask::null and TF_VAR_owner_user_id=null (bug: fixed in I2d)" {
-  # bug: fixed in I2d (gh --jq '.[0].id' prints the word null for an empty list; the script masks and exports it)
-  ADMIN=null run "$S" o
-  [ "$status" -eq 0 ]
-  grep -qx '::add-mask::null' <<<"$output"
-  grep -qx 'TF_VAR_owner_user_id=null' "$GITHUB_ENV"
+# C01: this test pinned today's bug (null masked and exported as the owner id); it flips because an admin id of null is
+# now refused before any mask is printed (I2d, C03: exit 0 becomes exit 1).
+@test "an admin id of null is refused: ::error::, exit 1, null never masked or exported" {
+  ADMIN=null run --separate-stderr "$S" o
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::no organization admin id"* ]]
+  run ! grep -qx '::add-mask::null' <<<"$output"
+  [ ! -s "$GITHUB_ENV" ]
+}
+
+@test "an empty admin list is refused: ::error::, exit 1, no bare mask, nothing exported" {
+  ADMIN="" run --separate-stderr "$S" o
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::no organization admin id"* ]]
+  run ! grep -qx '::add-mask::' <<<"$output"
+  [ ! -s "$GITHUB_ENV" ]
+}
+
+@test "a failed admin read is refused the same way, and prints no value" {
+  ADMIN=FAIL run --separate-stderr "$S" o
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"::error::no organization admin id"* ]]
+  run ! grep -q 'SENTINEL-admin\|::add-mask::null' <<<"$output"
+  [ ! -s "$GITHUB_ENV" ]
 }

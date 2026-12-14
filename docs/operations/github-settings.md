@@ -75,6 +75,9 @@ result, then asks `Type apply to apply this plan:`. Only `apply` applies the sav
 nothing. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
 
+If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
+admins: see [troubleshooting](troubleshooting.md#14-troubleshooting-index).
+
 Two scripts are part of that flow, and you can run each by hand with your own `gh auth login` (they only read):
 
 | Script | What it does | Run by hand |
@@ -107,6 +110,8 @@ scripts/github-import-ids.sh "<org>"
 ```
 
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.
+
+The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `error: ...` on stderr and exit 1 (see the [troubleshooting index](troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
 
 ### 9.1 The vars-file
 
