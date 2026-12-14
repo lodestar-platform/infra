@@ -1,4 +1,7 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2012 # lists the module's own .tf files; ls fails on no match, which printf of the glob would not
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # The applier's role lists (modules/gcp-ci-applier/roles/<root>.json) against each root's module tree. Offline.
 # Why each role is there: docs/operations/ci-applier-roles.md.
 
@@ -37,8 +40,8 @@ declare -gA NONLITERAL=(
 )
 
 setup() {
-  ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  ROLES="$ROOT/modules/gcp-ci-applier/roles"
+  ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
+  ROLES="${ROOT}/modules/gcp-ci-applier/roles"
 }
 
 # usage: tree <root>: the .tf files of envs/<root> and every module it calls, transitively, planner excluded
@@ -48,19 +51,19 @@ tree() {
   while [ "${#todo[@]}" -gt 0 ]; do
     d="${todo[0]}"
     todo=("${todo[@]:1}")
-    [[ " ${seen[*]} " == *" $d "* ]] && continue
-    seen+=("$d")
-    ls "$ROOT/$d"/*.tf | sed "s|^$ROOT/||"
+    [[ " ${seen[*]} " == *" ${d} "* ]] && continue
+    seen+=("${d}")
+    ls "${ROOT}/${d}"/*.tf | sed "s|^${ROOT}/||"
     while read -r s; do
-      s="$(realpath -m --relative-to="$ROOT" "$ROOT/$d/$s")"
-      [ "$s" = modules/gcp-ci-planner ] || todo+=("$s")
-    done < <(sed -nE 's|^[[:space:]]*source[[:space:]]*=[[:space:]]*"(\.\.?/[^"]+)".*|\1|p' "$ROOT/$d"/*.tf)
+      s="$(realpath -m --relative-to="${ROOT}" "${ROOT}/${d}/${s}")"
+      [ "${s}" = modules/gcp-ci-planner ] || todo+=("${s}")
+    done < <(sed -nE 's|^[[:space:]]*source[[:space:]]*=[[:space:]]*"(\.\.?/[^"]+)".*|\1|p' "${ROOT}/${d}"/*.tf)
   done
 }
 
 # usage: rolelines <root>: "<file>\t<enclosing resource type or ->\t<expression>" for every *role(s) = line
 rolelines() {
-  cd "$ROOT"
+  cd "${ROOT}" || return 1
   tree "$1" | xargs awk '
     FNR == 1 { t = "-" }
     /^resource "/ { t = $2; gsub(/"/, "", t) }
@@ -75,9 +78,9 @@ rolelines() {
 resolve() {
   case "$2" in
     @locals)
-      awk '/^locals \{/ { on = 1 } on && /^}/ { on = 0 } on' "$ROOT/$1" | grep -oE '"roles/[A-Za-z0-9_.]+"' | tr -d '"' ;;
+      awk '/^locals \{/ { on = 1 } on && /^}/ { on = 0 } on' "${ROOT}/$1" | grep -oE '"roles/[A-Za-z0-9_.]+"' | tr -d '"' ;;
     @default:*)
-      awk -v v="variable \"${2#@default:}\"" 'index($0, v) == 1 { on = 1 } on && /^}/ { on = 0 } on' "$ROOT/$(dirname "$1")/variables.tf" |
+      awk -v v="variable \"${2#@default:}\"" 'index($0, v) == 1 { on = 1 } on && /^}/ { on = 0 } on' "${ROOT}/$(dirname "$1")/variables.tf" |
         sed -nE 's/^[[:space:]]*default[[:space:]]*=[[:space:]]*"(roles\/[A-Za-z0-9_.]+)".*/\1/p' ;;
     *) printf '%s\n' "$2" ;;
   esac
@@ -88,130 +91,130 @@ resolve() {
 granted() {
   local f t e key v r
   while IFS=$'\t' read -r f t e; do
-    if [[ "$e" =~ ^\"(roles/[A-Za-z0-9_.]+)\"$ ]]; then
+    if [[ "${e}" =~ ^\"(roles/[A-Za-z0-9_.]+)\"$ ]]; then
       r="${BASH_REMATCH[1]}"
-      [[ "$t" == google_*_iam_* ]] || { printf 'ERROR %s: %s outside an IAM grant\n' "$f" "$r"; continue; }
-      [ -n "${IAM_TYPE[$t]+x}" ] || { printf 'ERROR unmapped IAM type %s (%s)\n' "$t" "$f"; continue; }
-      [ "${IAM_TYPE[$t]}" = "-" ] || printf '%s\t%s\n' "${IAM_TYPE[$t]}" "$r"
+      [[ "${t}" == google_*_iam_* ]] || { printf 'ERROR %s: %s outside an IAM grant\n' "${f}" "${r}"; continue; }
+      [ -n "${IAM_TYPE[${t}]+x}" ] || { printf 'ERROR unmapped IAM type %s (%s)\n' "${t}" "${f}"; continue; }
+      [ "${IAM_TYPE[${t}]}" = "-" ] || printf '%s\t%s\n' "${IAM_TYPE[${t}]}" "${r}"
       continue
     fi
-    key="$f|$t|$e"
-    [ -n "${NONLITERAL[$key]+x}" ] || { printf 'ERROR unmapped reference %s\n' "$key"; continue; }
-    printf 'KEY %s\n' "$key"
-    v="${NONLITERAL[$key]}"
-    [ "$v" = "-" ] && continue
-    if [ "$t" = "-" ]; then
+    key="${f}|${t}|${e}"
+    [ -n "${NONLITERAL[${key}]+x}" ] || { printf 'ERROR unmapped reference %s\n' "${key}"; continue; }
+    printf 'KEY %s\n' "${key}"
+    v="${NONLITERAL[${key}]}"
+    [ "${v}" = "-" ] && continue
+    if [ "${t}" = "-" ]; then
       t="${v%%|*}"
       v="${v#*|}"
     fi
-    [ -n "${IAM_TYPE[$t]+x}" ] || { printf 'ERROR unmapped IAM type %s (%s)\n' "$t" "$key"; continue; }
-    [ "${IAM_TYPE[$t]}" = "-" ] && continue
-    r="$(resolve "$f" "$v")"
-    [ -n "$r" ] || { printf 'ERROR %s resolves to no role\n' "$key"; continue; }
-    while read -r v; do printf '%s\t%s\n' "${IAM_TYPE[$t]}" "$v"; done <<<"$r"
+    [ -n "${IAM_TYPE[${t}]+x}" ] || { printf 'ERROR unmapped IAM type %s (%s)\n' "${t}" "${key}"; continue; }
+    [ "${IAM_TYPE[${t}]}" = "-" ] && continue
+    r="$(resolve "${f}" "${v}")"
+    [ -n "${r}" ] || { printf 'ERROR %s resolves to no role\n' "${key}"; continue; }
+    while read -r v; do printf '%s\t%s\n' "${IAM_TYPE[${t}]}" "${v}"; done <<<"${r}"
   done < <(rolelines "$1")
   # an IAM grant type the tree uses but no role line reaches (for example role = var.x) is unmapped too
   while read -r t; do
-    [ -n "${IAM_TYPE[$t]+x}" ] || printf 'ERROR unmapped IAM type %s\n' "$t"
-  done < <(cd "$ROOT" && tree "$1" | xargs sed -nE 's/^resource "(google_[a-z_]*_iam_(member|binding|policy))".*/\1/p' | sort -u)
+    [ -n "${IAM_TYPE[${t}]+x}" ] || printf 'ERROR unmapped IAM type %s\n' "${t}"
+  done < <(cd "${ROOT}" && tree "$1" | xargs sed -nE 's/^resource "(google_[a-z_]*_iam_(member|binding|policy))".*/\1/p' | sort -u)
 }
 
 @test "each JSON parses and has exactly the five keys" {
   for r in apps prod; do
-    run jq -e 'keys == ["billing_roles", "grantable_roles", "iam_admin_roles", "project_roles", "resource_conditions"]' "$ROLES/$r.json"
-    [ "$status" -eq 0 ] || { echo "$r.json: bad JSON or keys"; return 1; }
+    run jq -e 'keys == ["billing_roles", "grantable_roles", "iam_admin_roles", "project_roles", "resource_conditions"]' "${ROLES}/${r}.json"
+    [ "${status}" -eq 0 ] || { echo "${r}.json: bad JSON or keys"; return 1; }
   done
 }
 
 @test "the tree walk finds the modules and never the planner" {
   run tree prod
-  [[ "$output" == *modules/gcp-github-wif/main.tf* ]]
-  [[ "$output" != *gcp-gke-connect-role* ]]
-  [[ "$output" == *modules/gcp-node-sa/variables.tf* ]]
-  [[ "$output" != *gcp-ci-planner* ]]
+  [[ "${output}" == *modules/gcp-github-wif/main.tf* ]]
+  [[ "${output}" != *gcp-gke-connect-role* ]]
+  [[ "${output}" == *modules/gcp-node-sa/variables.tf* ]]
+  [[ "${output}" != *gcp-ci-planner* ]]
 }
 
 @test "grantable_roles has one list per IAM admin role" {
   for r in apps prod; do
-    run jq -e '(.grantable_roles | keys) == (.iam_admin_roles | sort)' "$ROLES/$r.json"
-    [ "$status" -eq 0 ] || { echo "$r: grantable_roles keys differ from iam_admin_roles"; return 1; }
+    run jq -e '(.grantable_roles | keys) == (.iam_admin_roles | sort)' "${ROLES}/${r}.json"
+    [ "${status}" -eq 0 ] || { echo "${r}: grantable_roles keys differ from iam_admin_roles"; return 1; }
   done
 }
 
 @test "each binding's list equals the roles the tree grants through its resource types" {
   for r in apps prod; do
-    got="$(granted "$r" | grep -v '^KEY ')"
-    if grep -q '^ERROR ' <<<"$got"; then
-      echo "$r:"; grep '^ERROR ' <<<"$got"
+    got="$(granted "${r}" | grep -v '^KEY ')"
+    if grep -q '^ERROR ' <<<"${got}"; then
+      echo "${r}:"; grep '^ERROR ' <<<"${got}"
       return 1
     fi
-    for admin in $(jq -r '.iam_admin_roles[]' "$ROLES/$r.json"); do
-      want="$(awk -F'\t' -v a="$admin" '$1 == a { print $2 }' <<<"$got" | LC_ALL=C sort -u)"
-      have="$(jq -r --arg a "$admin" '.grantable_roles[$a][]' "$ROLES/$r.json" | LC_ALL=C sort -u)"
-      missing="$(LC_ALL=C comm -23 <(printf '%s\n' "$want" | sed '/^$/d') <(printf '%s\n' "$have" | sed '/^$/d'))"
-      extra="$(LC_ALL=C comm -13 <(printf '%s\n' "$want" | sed '/^$/d') <(printf '%s\n' "$have" | sed '/^$/d'))"
-      [ -z "$missing" ] || { echo "$r $admin: missing: $missing"; bad=1; }
-      [ -z "$extra" ] || { echo "$r $admin: extra (stale): $extra"; bad=1; }
+    for admin in $(jq -r '.iam_admin_roles[]' "${ROLES}/${r}.json"); do
+      want="$(awk -F'\t' -v a="${admin}" '$1 == a { print $2 }' <<<"${got}" | LC_ALL=C sort -u)"
+      have="$(jq -r --arg a "${admin}" '.grantable_roles[$a][]' "${ROLES}/${r}.json" | LC_ALL=C sort -u)"
+      missing="$(LC_ALL=C comm -23 <(printf '%s\n' "${want}" | sed '/^$/d') <(printf '%s\n' "${have}" | sed '/^$/d'))"
+      extra="$(LC_ALL=C comm -13 <(printf '%s\n' "${want}" | sed '/^$/d') <(printf '%s\n' "${have}" | sed '/^$/d'))"
+      [ -z "${missing}" ] || { echo "${r} ${admin}: missing: ${missing}"; bad=1; }
+      [ -z "${extra}" ] || { echo "${r} ${admin}: extra (stale): ${extra}"; bad=1; }
     done
     [ -z "${bad:-}" ] || return 1
-    orphan="$(cut -f1 <<<"$got" | sort -u | while read -r a; do jq -e --arg a "$a" '.iam_admin_roles | index($a)' "$ROLES/$r.json" >/dev/null || printf '%s\n' "$a"; done)"
-    [ -z "$orphan" ] || { echo "$r: grants through an admin role the applier lacks: $orphan"; return 1; }
+    orphan="$(cut -f1 <<<"${got}" | sort -u | while read -r a; do jq -e --arg a "${a}" '.iam_admin_roles | index($a)' "${ROLES}/${r}.json" >/dev/null || printf '%s\n' "${a}"; done)"
+    [ -z "${orphan}" ] || { echo "${r}: grants through an admin role the applier lacks: ${orphan}"; return 1; }
   done
 }
 
 @test "every roles/ literal in a tree is counted by a grant" {
   for r in apps prod; do
-    lits="$(cd "$ROOT" && tree "$r" | xargs grep -ohE '"roles/[A-Za-z0-9_.]+"' | tr -d '"' | LC_ALL=C sort -u)"
-    seen="$( { granted "$r" | grep -v '^KEY ' | cut -f2; rolelines "$r" | awk -F'\t' '{ print $3 }' | tr -d '"'; } | LC_ALL=C sort -u)"
-    left="$(LC_ALL=C comm -23 <(printf '%s\n' "$lits") <(printf '%s\n' "$seen"))"
-    [ -z "$left" ] || { echo "$r: role literal(s) no grant accounts for: $left"; return 1; }
+    lits="$(cd "${ROOT}" && tree "${r}" | xargs grep -ohE '"roles/[A-Za-z0-9_.]+"' | tr -d '"' | LC_ALL=C sort -u)"
+    granted_roles="$( { granted "${r}" | grep -v '^KEY ' | cut -f2; rolelines "${r}" | awk -F'\t' '{ print $3 }' | tr -d '"'; } | LC_ALL=C sort -u)"
+    left="$(LC_ALL=C comm -23 <(printf '%s\n' "${lits}") <(printf '%s\n' "${granted_roles}"))"
+    [ -z "${left}" ] || { echo "${r}: role literal(s) no grant accounts for: ${left}"; return 1; }
   done
 }
 
 @test "every NONLITERAL key is still in a tree" {
   used="$( { granted apps; granted prod; } | sed -n 's/^KEY //p' | LC_ALL=C sort -u)"
   for k in "${!NONLITERAL[@]}"; do
-    grep -qxF -- "$k" <<<"$used" || { echo "stale NONLITERAL key: $k"; return 1; }
+    grep -qxF -- "${k}" <<<"${used}" || { echo "stale NONLITERAL key: ${k}"; return 1; }
   done
 }
 
 @test "no list holds roles/owner or roles/editor" {
   for r in apps prod; do
-    run jq -r '(.project_roles + .iam_admin_roles + ([.grantable_roles[]] | add // []) + .billing_roles + (.resource_conditions | keys))[]' "$ROLES/$r.json"
-    [ "$status" -eq 0 ]
-    ! grep -qxE 'roles/(owner|editor)' <<<"$output" || { echo "$r: owner or editor"; return 1; }
+    run jq -r '(.project_roles + .iam_admin_roles + ([.grantable_roles[]] | add // []) + .billing_roles + (.resource_conditions | keys))[]' "${ROLES}/${r}.json"
+    [ "${status}" -eq 0 ]
+    ! grep -qxE 'roles/(owner|editor)' <<<"${output}" || { echo "${r}: owner or editor"; return 1; }
   done
 }
 
 @test "no list grants a state-bucket, KMS-admin or IAM-admin role, and the project list no impersonation, KMS, Storage or Secret Manager role" {
   for r in apps prod; do
-    bad="$(jq -r '[.grantable_roles[]] | add // [] | .[]' "$ROLES/$r.json" |
+    bad="$(jq -r '[.grantable_roles[]] | add // [] | .[]' "${ROLES}/${r}.json" |
       grep -xE 'roles/storage\.(admin|objectAdmin)|roles/cloudkms\.admin|roles/iam\..*Admin' || true)"
-    [ -z "$bad" ] || { echo "$r: not grantable: $bad"; return 1; }
-    bad="$(jq -r '.grantable_roles["roles/resourcemanager.projectIamAdmin"] // [] | .[]' "$ROLES/$r.json" |
+    [ -z "${bad}" ] || { echo "${r}: not grantable: ${bad}"; return 1; }
+    bad="$(jq -r '.grantable_roles["roles/resourcemanager.projectIamAdmin"] // [] | .[]' "${ROLES}/${r}.json" |
       grep -xE 'roles/iam\.(workloadIdentityUser|serviceAccountUser|serviceAccountTokenCreator|serviceAccountKeyAdmin)|roles/(cloudkms|storage)\..*|roles/secretmanager\..*' |
       grep -vx 'roles/secretmanager.secretAccessor' || true)"
-    [ -z "$bad" ] || { echo "$r: not grantable project-wide: $bad"; return 1; }
+    [ -z "${bad}" ] || { echo "${r}: not grantable project-wide: ${bad}"; return 1; }
   done
 }
 
 @test "every KMS or Storage role is resource-scoped to named key rings, never the state backend" {
   for r in apps prod; do
-    for role in $(jq -r '(.project_roles + .iam_admin_roles)[] | select(test("^roles/(cloudkms|storage)\\."))' "$ROLES/$r.json"); do
-      cel="$(jq -r --arg k "$role" '.resource_conditions[$k] // empty' "$ROLES/$r.json")"
-      [ -n "$cel" ] || { echo "$r: $role has no resource condition"; return 1; }
-      ! grep -qiE 'state' <<<"$cel" || { echo "$r: $role names the state backend"; return 1; }
+    for role in $(jq -r '(.project_roles + .iam_admin_roles)[] | select(test("^roles/(cloudkms|storage)\\."))' "${ROLES}/${r}.json"); do
+      cel="$(jq -r --arg k "${role}" '.resource_conditions[$k] // empty' "${ROLES}/${r}.json")"
+      [ -n "${cel}" ] || { echo "${r}: ${role} has no resource condition"; return 1; }
+      ! grep -qiE 'state' <<<"${cel}" || { echo "${r}: ${role} names the state backend"; return 1; }
       # every key ring is named: == '<...>/keyRings/<ring>' or startsWith('<...>/keyRings/<ring>/cryptoKeys/')
-      all="$(grep -oE '/keyRings/' <<<"$cel" | wc -l)"
-      named="$(grep -oE "== '[^']*/keyRings/[a-z0-9_-]+'|startsWith\('[^']*/keyRings/[a-z0-9_-]+/cryptoKeys/'" <<<"$cel" | wc -l)"
-      [ "$all" -eq "$named" ] || { echo "$r: $role has a key ring prefix that is not one named ring"; return 1; }
+      all="$(grep -oE '/keyRings/' <<<"${cel}" | wc -l)"
+      named="$(grep -oE "== '[^']*/keyRings/[a-z0-9_-]+'|startsWith\('[^']*/keyRings/[a-z0-9_-]+/cryptoKeys/'" <<<"${cel}" | wc -l)"
+      [ "${all}" -eq "${named}" ] || { echo "${r}: ${role} has a key ring prefix that is not one named ring"; return 1; }
     done
   done
 }
 
 @test "only the known placeholders appear" {
   for r in apps prod; do
-    bad="$(grep -oE '\$\{[^}]*\}' "$ROLES/$r.json" | grep -vxE '\$\{(project_id|region)\}' || true)"
-    [ -z "$bad" ] || { echo "$r: unknown placeholder(s): $bad"; return 1; }
+    bad="$(grep -oE '\$\{[^}]*\}' "${ROLES}/${r}.json" | grep -vxE '\$\{(project_id|region)\}' || true)"
+    [ -z "${bad}" ] || { echo "${r}: unknown placeholder(s): ${bad}"; return 1; }
   done
 }

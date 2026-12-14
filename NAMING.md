@@ -6,7 +6,7 @@ The shared part is copied word for word from lodestar-platform/.github; the name
 
 ## This repository
 
-- **Prefix:** `INFRA_`, proposed as the run-wide prefix (N3.4). Today's `TF_*`, `APPLY_*` and `GCP_*` names stay until the class D rename PR. Shared bare names: `DRY_RUN`, `NO_COLOR`.
+- **Prefix:** `INFRA_`, proposed as the run-wide prefix (N3.4). The workflows' secrets and variables are `GCP_<ROOT>_<ROLE>_<THING>` (ROOT `APPS` or `PROD`; ROLE `PLANNER` or `APPLIER` for an identity value, left out for a root-wide value such as `GCP_APPS_PROJECT_ID` or `GCP_PROD_REGION`), and the mode switch is `APPLY_MODE` (`apply`, `plan` or `off`). The workflows read each new name, else the old one, until the owner has set them (task I8e1); the old `TF_*`, `APPLY_*` and `APPLY_ENABLED` names go in I8e2. Other env names keep today's form until the N3.4 rename. Shared bare names: `DRY_RUN`, `NO_COLOR`.
 - **Environments:** `apps` and `prod` are roots, not deployment environments; the approval environments move to `apply-apps` and `apply-prod` (N8.5).
 - **Area words:** the only first segments of make targets, `scripts/*.sh` names, and Conventional Commits scopes. The whole-system verbs of N4.1 stand alone.
   - `actions`: the workflow linters (actionlint, zizmor)

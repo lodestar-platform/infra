@@ -20,9 +20,18 @@ PUBLIC_IMAGES="${PUBLIC_IMAGES:-lodestar-platform/fullstack_template/backend lod
 REVIEWED_ENVIRONMENTS=(production infra-apply-apps infra-apply-prod)
 # ---------------------------------------------------------------------------------------------------------------
 
-command -v gh >/dev/null || { echo "error: gh is required" >&2; exit 1; }
-command -v curl >/dev/null || { echo "error: curl is required" >&2; exit 1; }
-command -v jq >/dev/null || { echo "error: jq is required" >&2; exit 1; }
+command -v gh >/dev/null || {
+  echo "error: gh is required" >&2
+  exit 1
+}
+command -v curl >/dev/null || {
+  echo "error: curl is required" >&2
+  exit 1
+}
+command -v jq >/dev/null || {
+  echo "error: jq is required" >&2
+  exit 1
+}
 gh() { env -u GH_REPO gh "$@"; }
 
 ERRF="$(mktemp)"
@@ -31,90 +40,107 @@ failed=0
 RESP=""
 
 # get ARGS...: gh api, answer in $RESP; the error text in $ERRF.
-get() { RESP="$(gh api "$@" 2>"$ERRF")"; }
+get() { RESP="$(gh api "$@" 2>"${ERRF}")"; }
 # report CHECK PROBLEM...: OK without problems, else one FAIL line.
 report() {
   local c="$1"
   shift
   if (($# == 0)); then
-    echo "OK $c"
+    echo "OK ${c}"
   else
     failed=1
     local IFS=';'
-    echo "FAIL $c: ${*}" | sed 's/;/; /g'
+    echo "FAIL ${c}: ${*}" | sed 's/;/; /g'
   fi
 }
-public_repos() { get "orgs/$org/repos?per_page=100" --paginate && jq -r '.[] | select(.visibility == "public") | .name' <<<"$RESP"; }
+# public_repos: the public repository names, one per line. Fails when the list cannot be read or is empty (nothing would be checked).
+public_repos() {
+  local out
+  get "orgs/${org}/repos?per_page=100" --paginate || return 1
+  out="$(jq -r '.[] | select(.visibility == "public") | .name' <<<"${RESP}")" || return 1
+  [[ -n "${out}" ]] || return 1
+  printf '%s\n' "${out}"
+}
+# pages_repos: the public repositories with Pages. Fails when the organization's list cannot be read or is empty; no Pages repository is fine.
+pages_repos() {
+  get "orgs/${org}/repos?per_page=100" --paginate || return 1
+  jq -e -s 'add | length > 0' <<<"${RESP}" >/dev/null || return 1
+  jq -r '.[] | select(.visibility == "public" and .has_pages == true) | .name' <<<"${RESP}"
+}
 
 check_org() {
   local p=()
-  if ! get "orgs/$org"; then
+  if ! get "orgs/${org}"; then
     report org-settings "cannot read the organization"
     return
   fi
-  jq -e '.two_factor_requirement_enabled == true' <<<"$RESP" >/dev/null || p+=("two_factor_requirement_enabled is off")
-  jq -e '.default_repository_permission == "none"' <<<"$RESP" >/dev/null || p+=("default_repository_permission is not none")
-  jq -e '.members_can_change_repo_visibility == false' <<<"$RESP" >/dev/null || p+=("members_can_change_repo_visibility is on")
-  jq -e '.members_can_delete_repositories == false' <<<"$RESP" >/dev/null || p+=("members_can_delete_repositories is on")
+  jq -e '.two_factor_requirement_enabled == true' <<<"${RESP}" >/dev/null || p+=("two_factor_requirement_enabled is off")
+  jq -e '.default_repository_permission == "none"' <<<"${RESP}" >/dev/null || p+=("default_repository_permission is not none")
+  jq -e '.members_can_change_repo_visibility == false' <<<"${RESP}" >/dev/null || p+=("members_can_change_repo_visibility is on")
+  jq -e '.members_can_delete_repositories == false' <<<"${RESP}" >/dev/null || p+=("members_can_delete_repositories is on")
   report org-settings "${p[@]}"
   p=()
-  if ! get "orgs/$org/actions/permissions/workflow"; then
-    if grep -q 'HTTP 403' "$ERRF"; then
+  if ! get "orgs/${org}/actions/permissions/workflow"; then
+    if grep -q 'HTTP 403' "${ERRF}"; then
       echo "SKIP org-workflow-token: needs admin:org"
     else
       report org-workflow-token "cannot read the workflow permissions"
     fi
     return
   fi
-  jq -e '.default_workflow_permissions == "read"' <<<"$RESP" >/dev/null || p+=("default_workflow_permissions is not read")
-  jq -e '.can_approve_pull_request_reviews == false' <<<"$RESP" >/dev/null || p+=("can_approve_pull_request_reviews is on")
+  jq -e '.default_workflow_permissions == "read"' <<<"${RESP}" >/dev/null || p+=("default_workflow_permissions is not read")
+  jq -e '.can_approve_pull_request_reviews == false' <<<"${RESP}" >/dev/null || p+=("can_approve_pull_request_reviews is on")
   report org-workflow-token "${p[@]}"
 }
 
 check_actions_policy() {
   local p=()
-  if ! get "orgs/$org/actions/permissions"; then
-    if grep -q 'HTTP 403' "$ERRF"; then
+  if ! get "orgs/${org}/actions/permissions"; then
+    if grep -q 'HTTP 403' "${ERRF}"; then
       echo "SKIP org-actions-policy: needs admin:org"
     else
       report org-actions-policy "cannot read the Actions permissions"
     fi
     return
   fi
-  jq -e '.allowed_actions == "selected"' <<<"$RESP" >/dev/null || p+=("allowed_actions is not selected")
-  jq -e '.sha_pinning_required == true' <<<"$RESP" >/dev/null || p+=("sha_pinning_required is off")
+  jq -e '.allowed_actions == "selected"' <<<"${RESP}" >/dev/null || p+=("allowed_actions is not selected")
+  jq -e '.sha_pinning_required == true' <<<"${RESP}" >/dev/null || p+=("sha_pinning_required is off")
   report org-actions-policy "${p[@]}"
 }
 
 check_code_security() {
-  local p=() id r
-  if ! get "orgs/$org/code-security/configurations?per_page=100" --paginate; then
+  local p=() id r repos
+  repos="$(public_repos)" || {
+    report code-security "cannot read the repository list"
+    return
+  }
+  if ! get "orgs/${org}/code-security/configurations?per_page=100" --paginate; then
     report code-security "cannot read the configurations"
     return
   fi
-  id="$(jq -r --arg n "$BASELINE" '[.[] | select(.name == $n)] | first | .id // empty' <<<"$RESP")"
-  if [[ -z "$id" ]]; then
-    report code-security "configuration '$BASELINE' does not exist"
+  id="$(jq -r --arg n "${BASELINE}" '[.[] | select(.name == $n)] | first | .id // empty' <<<"${RESP}")"
+  if [[ -z "${id}" ]]; then
+    report code-security "configuration '${BASELINE}' does not exist"
     return
   fi
-  jq -e --arg n "$BASELINE" '[.[] | select(.name == $n)] | first | .enforcement == "enforced"' <<<"$RESP" >/dev/null || p+=("'$BASELINE' is not enforced")
+  jq -e --arg n "${BASELINE}" '[.[] | select(.name == $n)] | first | .enforcement == "enforced"' <<<"${RESP}" >/dev/null || p+=("'${BASELINE}' is not enforced")
   # The baseline's contents: what GitHub applies to every attached repository.
   for f in dependency_graph dependabot_alerts dependabot_security_updates private_vulnerability_reporting secret_scanning secret_scanning_push_protection; do
-    jq -e --arg n "$BASELINE" --arg f "$f" '[.[] | select(.name == $n)] | first | .[$f] == "enabled"' <<<"$RESP" >/dev/null ||
-      p+=("$f is $(jq -r --arg n "$BASELINE" --arg f "$f" '[.[] | select(.name == $n)] | first | .[$f] // "missing"' <<<"$RESP") in the $BASELINE")
+    jq -e --arg n "${BASELINE}" --arg f "${f}" '[.[] | select(.name == $n)] | first | .[$f] == "enabled"' <<<"${RESP}" >/dev/null ||
+      p+=("${f} is $(jq -r --arg n "${BASELINE}" --arg f "${f}" '[.[] | select(.name == $n)] | first | .[$f] // "missing"' <<<"${RESP}") in the ${BASELINE}")
   done
-  if get "orgs/$org/code-security/configurations/$id/repositories?per_page=100" --paginate; then
+  if get "orgs/${org}/code-security/configurations/${id}/repositories?per_page=100" --paginate; then
     local attached
-    attached="$(jq -r '.[] | select(.status == "attached" or .status == "enforced") | .repository.name' <<<"$RESP")"
+    attached="$(jq -r '.[] | select(.status == "attached" or .status == "enforced") | .repository.name' <<<"${RESP}")"
     while read -r r; do
-      grep -qxF -- "$r" <<<"$attached" || p+=("'$BASELINE' is not attached to $r")
-    done < <(public_repos)
+      grep -qxF -- "${r}" <<<"${attached}" || p+=("'${BASELINE}' is not attached to ${r}")
+    done <<<"${repos}"
   else
     p+=("cannot read the attached repositories")
   fi
-  if get "orgs/$org/code-security/configurations/defaults"; then
-    jq -e --arg n "$BASELINE" 'any(.[]; .configuration.name == $n and (.default_for_new_repos == "public" or .default_for_new_repos == "all"))' <<<"$RESP" >/dev/null ||
-      p+=("'$BASELINE' is not the default for new public repositories")
+  if get "orgs/${org}/code-security/configurations/defaults"; then
+    jq -e --arg n "${BASELINE}" 'any(.[]; .configuration.name == $n and (.default_for_new_repos == "public" or .default_for_new_repos == "all"))' <<<"${RESP}" >/dev/null ||
+      p+=("'${BASELINE}' is not the default for new public repositories")
   else
     p+=("cannot read the defaults")
   fi
@@ -122,104 +148,119 @@ check_code_security() {
 }
 
 check_pages() {
-  local p=() r
+  local p=() r repos
+  repos="$(pages_repos)" || {
+    report pages "cannot read the repository list"
+    return
+  }
   while read -r r; do
-    if get "repos/$org/$r/pages" 2>/dev/null; then
-      jq -e '.build_type == "workflow"' <<<"$RESP" >/dev/null || p+=("$r Pages build_type is not workflow")
-    elif ! grep -q 'HTTP 404' "$ERRF"; then
-      p+=("cannot read the Pages of $r")
+    if get "repos/${org}/${r}/pages" 2>/dev/null; then
+      jq -e '.build_type == "workflow"' <<<"${RESP}" >/dev/null || p+=("${r} Pages build_type is not workflow")
+    elif ! grep -q 'HTTP 404' "${ERRF}"; then
+      p+=("cannot read the Pages of ${r}")
     fi
-  done < <(get "orgs/$org/repos?per_page=100" --paginate && jq -r '.[] | select(.visibility == "public" and .has_pages == true) | .name' <<<"$RESP")
+  done <<<"${repos}"
   report pages "${p[@]}"
 }
 
 # job_names REPO: the job `name:` values of the default branch workflows, one per line.
 job_names() {
   local repo="$1" f
-  get "repos/$org/$repo/contents/.github/workflows" || return 0
+  get "repos/${org}/${repo}/contents/.github/workflows" || return 0
   while read -r f; do
-    gh api -H "Accept: application/vnd.github.raw" "repos/$org/$repo/contents/.github/workflows/$f" 2>/dev/null |
+    gh api -H "Accept: application/vnd.github.raw" "repos/${org}/${repo}/contents/.github/workflows/${f}" 2>/dev/null |
       sed -nE 's/^    name:[[:space:]]*//p' | sed -E "s/[[:space:]]+\$//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"
-  done < <(jq -r '.[] | select(.name | test("\\.ya?ml$")) | .name' <<<"$RESP")
+  done < <(jq -r '.[] | select(.name | test("\\.ya?ml$")) | .name' <<<"${RESP}")
 }
 
 # rulesets REPO: each ruleset as one JSON line (the detail, with its rules and bypass actors).
 rulesets() {
   local repo="$1" id list
-  get "repos/$org/$repo/rulesets" || return 1
-  list="$RESP"
+  get "repos/${org}/${repo}/rulesets" || return 1
+  list="${RESP}"
   while read -r id; do
-    get "repos/$org/$repo/rulesets/$id" && jq -c . <<<"$RESP"
-  done < <(jq -r '.[].id' <<<"$list")
+    get "repos/${org}/${repo}/rulesets/${id}" && jq -c . <<<"${RESP}"
+  done < <(jq -r '.[].id' <<<"${list}")
 }
 
 check_ruleset_contexts() {
-  local p=() r jobs rs ctx
+  local p=() r jobs rs ctx repos
+  repos="$(public_repos)" || {
+    report ruleset-contexts "cannot read the repository list"
+    return
+  }
   while read -r r; do
-    jobs="$(job_names "$r")"
-    if ! rs="$(rulesets "$r")"; then
-      p+=("cannot read the rulesets of $r")
+    jobs="$(job_names "${r}")"
+    if ! rs="$(rulesets "${r}")"; then
+      p+=("cannot read the rulesets of ${r}")
       continue
     fi
     while read -r ctx; do
-      [[ -z "$ctx" ]] && continue
-      grep -qxF -- "$ctx" <<<"$jobs" || p+=("$r requires '$ctx' but no workflow job has that name")
-    done < <(jq -r '.rules[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' <<<"$rs" | sort -u)
-  done < <(public_repos)
+      [[ -z "${ctx}" ]] && continue
+      grep -qxF -- "${ctx}" <<<"${jobs}" || p+=("${r} requires '${ctx}' but no workflow job has that name")
+    done < <(jq -r '.rules[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' <<<"${rs}" | sort -u)
+  done <<<"${repos}"
   report ruleset-contexts "${p[@]}"
 }
 
 check_release_bypass() {
   local rs app
-  if ! rs="$(rulesets "$TEMPLATE")" || ! get "repos/$org/$TEMPLATE/actions/variables/RELEASE_APP_ID"; then
-    report release-tags-bypass "cannot read the ruleset or RELEASE_APP_ID of $TEMPLATE"
+  if ! rs="$(rulesets "${TEMPLATE}")" || ! get "repos/${org}/${TEMPLATE}/actions/variables/RELEASE_APP_ID"; then
+    report release-tags-bypass "cannot read the ruleset or RELEASE_APP_ID of ${TEMPLATE}"
     return
   fi
-  app="$(jq -r '.value' <<<"$RESP")"
+  app="$(jq -r '.value' <<<"${RESP}")"
   # GitHub returns bypass_actors only to callers with write access to the ruleset: a read-only App sees none.
   local rt
-  rt="$(jq -c 'select(.name == "release-tags")' <<<"$rs" 2>/dev/null)"
-  if [[ -n "$rt" ]] && { jq -e '(.bypass_actors // null) == null' <<<"$rt" >/dev/null ||
-    { jq -e '.bypass_actors | length == 0' <<<"$rt" >/dev/null && ! gh api user >/dev/null 2>&1; }; }; then
+  rt="$(jq -c 'select(.name == "release-tags")' <<<"${rs}" 2>/dev/null)"
+  if [[ -n "${rt}" ]] && { jq -e '(.bypass_actors // null) == null' <<<"${rt}" >/dev/null ||
+    { jq -e '.bypass_actors | length == 0' <<<"${rt}" >/dev/null && ! gh api user >/dev/null 2>&1; }; }; then
     echo "SKIP release-tags-bypass: bypass actors are returned only to callers with write access to the ruleset (checked by the owner's token and applies)"
     return
   fi
-  if jq -e --arg a "$app" 'select(.name == "release-tags") | any(.bypass_actors[]?; .actor_type == "Integration" and (.actor_id | tostring) == $a)' <<<"$rs" 2>/dev/null | grep -qx true; then
+  if jq -e --arg a "${app}" 'select(.name == "release-tags") | any(.bypass_actors[]?; .actor_type == "Integration" and (.actor_id | tostring) == $a)' <<<"${rs}" 2>/dev/null | grep -qx true; then
     report release-tags-bypass
   else
-    report release-tags-bypass "the release-tags ruleset of $TEMPLATE has no Integration bypass matching RELEASE_APP_ID"
+    report release-tags-bypass "the release-tags ruleset of ${TEMPLATE} has no Integration bypass matching RELEASE_APP_ID"
   fi
 }
 
 check_environment_reviewers() {
-  local p=() r e
+  local p=() r e repos
+  repos="$(public_repos)" || {
+    report environment-reviewers "cannot read the repository list"
+    return
+  }
   while read -r r; do
-    get "repos/$org/$r/environments" || { p+=("cannot read the environments of $r"); continue; }
+    get "repos/${org}/${r}/environments" || {
+      p+=("cannot read the environments of ${r}")
+      continue
+    }
     for e in "${REVIEWED_ENVIRONMENTS[@]}"; do
-      jq -e --arg e "$e" 'any(.environments[]?; .name == $e)' <<<"$RESP" >/dev/null || continue
-      jq -e --arg e "$e" 'any(.environments[] | select(.name == $e) | .protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' <<<"$RESP" >/dev/null ||
-        p+=("$r environment $e has no required reviewer")
+      jq -e --arg e "${e}" 'any(.environments[]?; .name == $e)' <<<"${RESP}" >/dev/null || continue
+      jq -e --arg e "${e}" 'any(.environments[] | select(.name == $e) | .protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' <<<"${RESP}" >/dev/null ||
+        p+=("${r} environment ${e} has no required reviewer")
     done
-  done < <(public_repos)
+  done <<<"${repos}"
   report environment-reviewers "${p[@]}"
 }
 
 check_variables() {
   local p=() v e
-  if get "repos/$org/$TEMPLATE/actions/variables?per_page=30"; then
+  if get "repos/${org}/${TEMPLATE}/actions/variables?per_page=30"; then
     for v in "${REPO_VARS[@]}"; do
-      jq -e --arg v "$v" 'any(.variables[]; .name == $v)' <<<"$RESP" >/dev/null || p+=("$TEMPLATE variable $v is missing")
+      jq -e --arg v "${v}" 'any(.variables[]; .name == $v)' <<<"${RESP}" >/dev/null || p+=("${TEMPLATE} variable ${v} is missing")
     done
   else
-    p+=("cannot read the variables of $TEMPLATE")
+    p+=("cannot read the variables of ${TEMPLATE}")
   fi
   for e in "${ENV_VAR_ENVIRONMENTS[@]}"; do
-    if get "repos/$org/$TEMPLATE/environments/$e/variables?per_page=30"; then
+    if get "repos/${org}/${TEMPLATE}/environments/${e}/variables?per_page=30"; then
       for v in "${ENV_VARS[@]}"; do
-        jq -e --arg v "$v" 'any(.variables[]; .name == $v)' <<<"$RESP" >/dev/null || p+=("$TEMPLATE environment $e variable $v is missing")
+        jq -e --arg v "${v}" 'any(.variables[]; .name == $v)' <<<"${RESP}" >/dev/null || p+=("${TEMPLATE} environment ${e} variable ${v} is missing")
       done
     else
-      p+=("cannot read the variables of $TEMPLATE environment $e")
+      p+=("cannot read the variables of ${TEMPLATE} environment ${e}")
     fi
   done
   report variables "${p[@]}"
@@ -229,9 +270,9 @@ check_variables() {
 # No credential is sent and the token is never printed.
 check_public_images() {
   local p=() img
-  for img in $PUBLIC_IMAGES; do
+  for img in ${PUBLIC_IMAGES}; do
     env -u GH_TOKEN -u GITHUB_TOKEN curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:${img}:pull" 2>/dev/null |
-      jq -e '(.token // "") | length > 0' >/dev/null 2>&1 || p+=("$img is not pullable anonymously (make the package public)")
+      jq -e '(.token // "") | length > 0' >/dev/null 2>&1 || p+=("${img} is not pullable anonymously (make the package public)")
   done
   report public-images "${p[@]}"
 }
@@ -244,20 +285,20 @@ check_merge_settings() {
   # shellcheck disable=SC2016  # GraphQL variables, not shell
   q='query($o:String!,$n:String!){repository(owner:$o,name:$n){autoMergeAllowed mergeCommitAllowed rebaseMergeAllowed squashMergeAllowed allowUpdateBranch deleteBranchOnMerge mergeCommitTitle mergeCommitMessage squashMergeCommitTitle squashMergeCommitMessage}}'
   while read -r r; do
-    if ! get graphql -f query="$q" -f o="$org" -f n="$r"; then
-      p+=("cannot read the merge settings of $r")
+    if ! get graphql -f query="${q}" -f o="${org}" -f n="${r}"; then
+      p+=("cannot read the merge settings of ${r}")
       continue
     fi
     while read -r keys; do
-      p+=("$r $keys differs from merge-settings.json")
-    done < <(jq -r --slurpfile want <(jq --arg r "$r" --arg o "$org" 'with_entries(.key |= sub("<org>"; $o)) | .[$r]' "$file") '
+      p+=("${r} ${keys} differs from merge-settings.json")
+    done < <(jq -r --slurpfile want <(jq --arg r "${r}" --arg o "${org}" 'with_entries(.key |= sub("<org>"; $o)) | .[$r]' "${file}") '
       .data.repository as $g
       | {allow_auto_merge: $g.autoMergeAllowed, allow_merge_commit: $g.mergeCommitAllowed, allow_rebase_merge: $g.rebaseMergeAllowed,
          allow_squash_merge: $g.squashMergeAllowed, allow_update_branch: $g.allowUpdateBranch, delete_branch_on_merge: $g.deleteBranchOnMerge,
          merge_commit_title: $g.mergeCommitTitle, merge_commit_message: $g.mergeCommitMessage,
          squash_merge_commit_title: $g.squashMergeCommitTitle, squash_merge_commit_message: $g.squashMergeCommitMessage} as $live
-      | $want[0] | to_entries[] | select(.value != $live[.key]) | .key' <<<"$RESP")
-  done < <(jq -r --arg o "$org" 'keys[] | sub("<org>"; $o)' "$file")
+      | $want[0] | to_entries[] | select(.value != $live[.key]) | .key' <<<"${RESP}")
+  done < <(jq -r --arg o "${org}" 'keys[] | sub("<org>"; $o)' "${file}")
   report merge-settings "${p[@]}"
 }
 
@@ -272,9 +313,9 @@ check_variables
 check_public_images
 check_merge_settings
 # Informational only (never changes the exit code): does the token's REST view of a repository include merge settings?
-if get "repos/$org/infra" && [[ "$(jq -r '.allow_squash_merge' <<<"$RESP")" != null ]]; then
+if get "repos/${org}/infra" && [[ "$(jq -r '.allow_squash_merge' <<<"${RESP}")" != null ]]; then
   echo "INFO merge-settings-rest: visible"
 else
   echo "INFO merge-settings-rest: hidden"
 fi
-exit "$failed"
+exit "${failed}"

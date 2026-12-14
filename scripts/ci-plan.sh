@@ -2,64 +2,89 @@
 # Plan envs/apps in CI without ever printing the plan.
 #
 # Usage: scripts/ci-plan.sh <summary-file>
+#        scripts/ci-plan.sh -h | --help   (usage on stdout, exit 0)
 #
 # Reads the OpenTofu variables from the TF_VAR_* environment (the workflow maps repository secrets to
 # them, so GitHub masks every value). Runs init and `plan -lock=false -detailed-exitcode -out`, with all
 # tofu output going to a runner-local log. The summary is built from `tofu show -json` with jq and holds
 # only the counts (imports included) and, per changed or imported resource, its address and actions: never an attribute value.
-# On a failure it prints only the clause of each log line that starts with "Error: " (at most 20; error_clauses in
-# scripts/lib-redact.sh), after replacing every TF_VAR_* value (except region and zone) and every REDACT_* value
+# On a failure it prints only the clause of each log line that starts with "Error: " (at most 20; redaction::error_clauses in
+# scripts/lib/redaction.sh), after replacing every TF_VAR_* value (except region and zone) and every REDACT_* value
 # with *** by literal match. GitHub masks
 # only a whole registered value, so a line is never cut; the redaction is a second layer.
 # The workflow sets REDACT_WIF_PROVIDER and REDACT_SA from the CI identity secrets.
 # The plan file and the log live in a temporary directory that is removed on exit and never uploaded.
 # The summary is redacted the same way (addresses can carry values as keys, and issue bodies are not masked), and
-# its addresses pass through safe_addr (scripts/lib-redact.sh) inside a fenced text block.
+# its addresses pass through safe_addr (scripts/lib/redaction.sh) inside a fenced text block.
 # Writes `exitcode=0` (no changes) or `exitcode=2` (changes) to $GITHUB_OUTPUT.
 # Structured inputs: CI_MASK_JSON names environment variables (space-separated) that hold JSON, such as
-# TF_VAR_services. Before any tofu command (mask_json, scripts/lib-redact.sh), every string and number leaf in
+# TF_VAR_services. Before any tofu command (redaction::mask_json, scripts/lib/redaction.sh), every string and number leaf in
 # them, and the owner and the repo of every leaf shaped <owner>/<repo>, is registered with ::add-mask:: and exported as REDACT_LEAF_<n> for the literal
 # redaction (longest first). The value is read from the environment and never echoed; a parse failure prints no value.
 # Keeping the plan: with CI_PLAN_OUT set, the plan file is written there (and not removed on exit), and with
 # CI_PLAN_JSON set, `tofu show -json` is written there; the caller deletes both.
 # Env: CI_PLAN_DIR (default envs/apps), CI_MASK_JSON (default none), CI_PLAN_OUT and CI_PLAN_JSON (default: the
-# temporary directory).
+# temporary directory). Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP, GITHUB_OUTPUT.
+# Exit codes: 0 planned (GITHUB_OUTPUT exitcode=0 or 2); 1 any failure (init, plan or show failed, a relative
+# CI_PLAN_OUT or CI_PLAN_JSON, invalid CI_MASK_JSON, a missing argument).
+#
+# standard S24, S31: the missing <summary-file> argument comes from ${1:?}, which exits 1 with bash's own message,
+#   not need_env's exit 2 (frozen: the I1 goldens pin it).
+# standard S50, S51: the script sets its own EXIT trap and has no ERR trap; every failure goes through fail().
+# standard S55: the exit table above is the frozen one (C07); there is no need_cmd, so a missing tofu fails
+#   init with exit 1, not 127.
 set -Eeuo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF_USAGE'
+Usage: scripts/ci-plan.sh <summary-file>
+Plans CI_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
+and exitcode=0 (no changes) or exitcode=2 (changes) to $GITHUB_OUTPUT.
+Env: CI_PLAN_DIR, CI_MASK_JSON, CI_PLAN_OUT, CI_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
+Exit: 0 planned; 1 failure.
+EOF_USAGE
+    exit 0
+    ;;
+esac
 
 summary="${1:?usage: ci-plan.sh <summary-file>}"
 dir="${CI_PLAN_DIR:-envs/apps}"
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-plan.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-log="$work/tofu.log"
-plan="${CI_PLAN_OUT:-$work/plan}"
-json="${CI_PLAN_JSON:-$work/plan.json}"
-for f in "$plan" "$json"; do
-  [[ "$f" == /* ]] || { echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"; exit 1; }
+log="${work}/tofu.log"
+plan="${CI_PLAN_OUT:-${work}/plan}"
+json="${CI_PLAN_JSON:-${work}/plan.json}"
+for f in "${plan}" "${json}"; do
+  [[ "${f}" == /* ]] || {
+    echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"
+    exit 1
+  }
 done
 
-# shellcheck source-path=SCRIPTDIR source=lib-redact.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib-redact.sh"
-mask_json
+# shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/redaction.sh"
+redaction::mask_json
 
 fail() {
   echo "::error::$1; the full log is not published, only its error lines follow"
-  error_clauses <"$log" || true
+  redaction::error_clauses <"${log}" || true
   exit 1
 }
 
-tofu -chdir="$dir" init -no-color -input=false >"$log" 2>&1 || fail "tofu init failed"
+tofu -chdir="${dir}" init -no-color -input=false >"${log}" 2>&1 || fail "tofu init failed"
 
 code=0
-tofu -chdir="$dir" plan -no-color -lock=false -input=false -detailed-exitcode -out="$plan" >>"$log" 2>&1 || code=$?
-if [[ "$code" -ne 0 && "$code" -ne 2 ]]; then fail "tofu plan failed"; fi
+tofu -chdir="${dir}" plan -no-color -lock=false -input=false -detailed-exitcode -out="${plan}" >>"${log}" 2>&1 || code=$?
+if [[ "${code}" -ne 0 && "${code}" -ne 2 ]]; then fail "tofu plan failed"; fi
 
-tofu -chdir="$dir" show -no-color -json "$plan" >"$json" 2>>"$log" || fail "tofu show failed"
+tofu -chdir="${dir}" show -no-color -json "${plan}" >"${json}" 2>>"${log}" || fail "tofu show failed"
 
 # A ruleset update whose only difference is its bypass list, with none visible before, is hidden: GitHub returns
 # bypass_actors only to callers with write access, so the read-only App always plans to add it. It is listed apart and
 # does not count as a change (nor does it make the exit code 2); the owner's token and applies enforce the list.
 # shellcheck disable=SC2016
-JQ_DEFS="$SAFE_ADDR_JQ"'
+jq_defs="${REDACTION_SAFE_ADDR_JQ}"'
   def imp: .change.importing != null;
   def hidden: (.type == "github_repository_ruleset" or .type == "github_organization_ruleset")
     and .change.actions == ["update"] and (imp | not)
@@ -72,7 +97,7 @@ JQ_DEFS="$SAFE_ADDR_JQ"'
     | if imp then (if $a == "no-op" then "import" else "import+\($a)" end) else $a end end;
 '
 # shellcheck disable=SC2016
-JQ_SUMMARY='
+jq_summary='
   [(.resource_changes // [])[] | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] as $c
   | def n(f): [$c[] | select(f)] | length;
   n(hidden) as $h
@@ -82,12 +107,12 @@ JQ_SUMMARY='
   (if ($c | length) == 0 then "No changes."
    else "```text", ($c[] | "- \(.address | safe_addr): \(lbl)"), "```" end)
 '
-jq -r "${JQ_DEFS}${JQ_SUMMARY}" "$json" | redact >"$summary"
+jq -r "${jq_defs}${jq_summary}" "${json}" | redaction::redact >"${summary}"
 
 # The effective exit code: 2 (changes) only when something other than a hidden bypass list changed.
-if [[ "$code" -eq 2 ]]; then
-  jq -e "${JQ_DEFS}"'
-    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "$json" >/dev/null && code=0
+if [[ "${code}" -eq 2 ]]; then
+  jq -e "${jq_defs}"'
+    [(.resource_changes // [])[] | select(hidden | not) | select(imp or (.change.actions | . != ["no-op"] and . != ["read"]))] | length == 0' "${json}" >/dev/null && code=0
 fi
 
-echo "exitcode=$code" >>"${GITHUB_OUTPUT:-/dev/null}"
+echo "exitcode=${code}" >>"${GITHUB_OUTPUT:-/dev/null}"

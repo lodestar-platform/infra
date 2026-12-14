@@ -21,4 +21,6 @@ override.tf.json
 
 # GitHub root: import blocks with numeric IDs and private inputs stay local
 github/imports.local.tf
+# the temp file scripts/github-import-ids.sh renames over it (left behind only if the run is killed)
+github/imports.local.tf.*
 github/*.local.tfvars

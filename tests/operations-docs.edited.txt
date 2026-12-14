@@ -29,3 +29,4 @@ gitleaks, actionlint, zizmor); `make secrets` runs gitleaks over the history and
 enables it (`google_project_service.cloudbilling`); the first plan of the identity failed with `SERVICE_DISABLED`
 The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
 `dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
+✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's

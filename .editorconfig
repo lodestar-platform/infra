@@ -1,0 +1,7 @@
+# Shell style for editors; `make scripts-lint` passes the same settings as flags (shfmt -i 2 -ci), as orrery does.
+root = true
+
+[*.{sh,bash}]
+indent_style = space
+indent_size = 2
+switch_case_indent = true

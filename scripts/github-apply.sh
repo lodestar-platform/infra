@@ -7,25 +7,30 @@
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
 # (every ALLOW_* false), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
 # Otherwise it asks `Type apply to apply this plan:` and applies only the saved plan file on exactly `apply`;
-# any other answer exits 0 and applies nothing. The plan files are removed on exit. No token or ID is printed.
+# any other answer exits 0 and applies nothing. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
 set -Eeuo pipefail
 
 : "${GITHUB_TOKEN:?export GITHUB_TOKEN (a short-lived, fine-grained write token limited to the organization; see github/README.md) first}"
+# The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
+if ! { : </dev/tty; } 2>/dev/null; then
+  echo "✗ Not applied: no terminal. Run \`make github-apply\` in a terminal." >&2
+  exit 2
+fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
+root="$(dirname "${here}")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-export GH_TOKEN="$GITHUB_TOKEN"
-for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "$v=false"; done
+export GH_TOKEN="${GITHUB_TOKEN}"
+for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
 
 # The private inputs: the CI script writes TF_VAR_* lines to $GITHUB_ENV; read them back without printing.
-GITHUB_ENV="$work/env" "$here/ci-github-inputs.sh" >/dev/null
-while IFS='=' read -r k v; do export "$k=$v"; done <"$work/env"
+GITHUB_ENV="${work}/env" "${here}/ci-github-inputs.sh" >/dev/null
+while IFS='=' read -r k v; do export "${k}=${v}"; done <"${work}/env"
 
-"$here/github-import-ids.sh" >/dev/null
-tofu -chdir="$root/github" init -no-color -input=false >/dev/null
-tofu -chdir="$root/github" plan -no-color -input=false -out="$work/plan" >/dev/null
-tofu -chdir="$root/github" show -no-color -json "$work/plan" >"$work/plan.json"
+"${here}/github-import-ids.sh" >/dev/null
+tofu -chdir="${root}/github" init -no-color -input=false >/dev/null
+tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
+tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
 
 # Counts and one line per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
 # that only sensitivity markers differ; never a value.
@@ -49,25 +54,37 @@ jq -r '
         (if ($k | length) > 0 then " (changed: \($k[:8] | join(", "))" + (if ($k | length) > 8 then ", +\($k | length - 8) more" else "" end) + ")"
          elif $sens then " (sensitivity only: same values)" else "" end)
       else "" end))
-' "$work/plan.json"
+' "${work}/plan.json"
 
 if [[ "${GITHUB_APPLY_SHOW_FULL:-}" == 1 ]]; then
   echo "The full plan below holds IDs; keep it on this screen and do not paste it anywhere."
-  tofu -chdir="$root/github" show -no-color "$work/plan"
+  tofu -chdir="${root}/github" show -no-color "${work}/plan"
 fi
 
 code=0
-"$here/ci-plan-policy.sh" "$work/plan.json" "$work/policy.md" >/dev/null || code=$?
-cat "$work/policy.md"
-if [[ "$code" -ne 0 ]]; then
+"${here}/ci-plan-policy.sh" "${work}/plan.json" "${work}/policy.md" >/dev/null || code=$?
+if [[ "${code}" -eq 1 ]]; then # no summary file is written on this path
+  echo "✗ the policy check failed (unreadable plan JSON); nothing was applied" >&2
+  exit 1
+fi
+cat "${work}/policy.md"
+if [[ "${code}" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
-  exit "$code"
+  exit "${code}"
 fi
 echo "Policy: no hits."
 
-printf "Type apply to apply this plan: "
-read -r answer || answer=""
-echo
-if [[ "$answer" != apply ]]; then echo "Not applied."; exit 0; fi
-tofu -chdir="$root/github" apply -no-color -input=false "$work/plan" >/dev/null
+# confirm_word <prompt> <word>: asks on the terminal, never stdin; succeeds only when the answer is exactly <word>.
+confirm_word() {
+  local answer=""
+  printf '%s' "$1"
+  read -r answer </dev/tty || answer=""
+  echo
+  [[ "${answer}" == "$2" ]]
+}
+if ! confirm_word "Type apply to apply this plan: " apply; then
+  echo "Not applied."
+  exit 0
+fi
+tofu -chdir="${root}/github" apply -no-color -input=false "${work}/plan" >/dev/null
 echo "Applied."

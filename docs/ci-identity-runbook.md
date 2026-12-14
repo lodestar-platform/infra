@@ -168,8 +168,8 @@ rm -f bootstrap/ci-identity-2.tfplan
 Each value is its own repository secret, so GitHub masks each one in every log. Nothing below prints a value.
 
 ```bash
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_workload_identity_provider)" | gh secret set GCP_CI_WIF_PROVIDER --repo "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_service_account)" | gh secret set GCP_CI_SA --repo "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw ci_workload_identity_provider)" | gh secret set GCP_APPS_PLANNER_WIF_PROVIDER --repo "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw ci_service_account)" | gh secret set GCP_APPS_PLANNER_SA --repo "${LODESTAR_REPO}"
 ```
 
 The other nine secrets come from `envs/apps/terraform.tfvars`. The function reads one key and pipes it to `gh`:
@@ -178,15 +178,15 @@ The other nine secrets come from `envs/apps/terraform.tfvars`. The function read
 set_secret() {
   sed -n "s/^${2} *= *\"\(.*\)\"\$/\1/p" envs/apps/terraform.tfvars | head -n 1 | tr -d '\n' | gh secret set "${1}" --repo "${LODESTAR_REPO}"
 }
-set_secret TF_PROJECT_ID project_id
-set_secret TF_PROJECT_NUMBER project_number
-set_secret TF_BILLING_ACCOUNT billing_account
-set_secret TF_BUDGET_ID budget_id
-set_secret TF_BUDGET_DISPLAY_NAME budget_display_name
-set_secret TF_GITHUB_OWNER_ID github_owner_id
-set_secret TF_GITHUB_REPO_ID github_repo_id
-set_secret TF_STATE_BUCKET state_bucket
-set_secret TF_STATE_KMS_KEY_ID state_kms_key_id
+set_secret GCP_APPS_PROJECT_ID project_id
+set_secret GCP_APPS_PROJECT_NUMBER project_number
+set_secret GCP_APPS_BILLING_ACCOUNT billing_account
+set_secret GCP_APPS_BUDGET_ID budget_id
+set_secret GCP_APPS_BUDGET_DISPLAY_NAME budget_display_name
+set_secret GCP_APPS_GITHUB_OWNER_ID github_owner_id
+set_secret GCP_APPS_GITHUB_REPO_ID github_repo_id
+set_secret GCP_APPS_STATE_BUCKET state_bucket
+set_secret GCP_APPS_STATE_KMS_KEY_ID state_kms_key_id
 ```
 
 Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB_REPO_ID`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The secrets `TF_GITHUB_REPOSITORY`, `TF_SUB_CLAIM_PREFIX`, `TF_GITHUB_TRANSFER_OWNER_ID`, `TF_CI_GITHUB_REPOSITORY` and `TF_CI_SUB_CLAIM_PREFIX` are not set any more and no workflow reads them; the transition was removed and applied on 2026-12-06, and the owner deletes them as in [moving-repositories.md, section 10](operations/moving-repositories.md#10-after-the-transition-is-removed). `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow or script: the owner may delete it with `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`. The `ci_github_repo_id` line in the untracked `bootstrap/terraform.tfvars` stays, because `bootstrap` still reads it. Check that all eleven apps secrets exist (names only; once section 9 is done the list also holds the 8 `TF_PROD_*` secrets, 19 in total):
@@ -195,9 +195,9 @@ Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB
 gh secret list --repo "${LODESTAR_REPO}" | cut -f1 | sort
 ```
 
-Expect these 11 names (plus the `TF_PROD_*` ones after section 9): `GCP_CI_SA`, `GCP_CI_WIF_PROVIDER`, `TF_BILLING_ACCOUNT`, `TF_BUDGET_DISPLAY_NAME`,
-`TF_BUDGET_ID`, `TF_GITHUB_OWNER_ID`, `TF_GITHUB_REPO_ID`, `TF_PROJECT_ID`, `TF_PROJECT_NUMBER`,
-`TF_STATE_BUCKET`, `TF_STATE_KMS_KEY_ID`.
+Expect these 11 names (plus the `TF_PROD_*` ones after section 9): `GCP_APPS_PLANNER_SA`, `GCP_APPS_PLANNER_WIF_PROVIDER`, `GCP_APPS_BILLING_ACCOUNT`, `GCP_APPS_BUDGET_DISPLAY_NAME`,
+`GCP_APPS_BUDGET_ID`, `GCP_APPS_GITHUB_OWNER_ID`, `GCP_APPS_GITHUB_REPO_ID`, `GCP_APPS_PROJECT_ID`, `GCP_APPS_PROJECT_NUMBER`,
+`GCP_APPS_STATE_BUCKET`, `GCP_APPS_STATE_KMS_KEY_ID`.
 
 If a secret is wrong, run `set_secret` for it again. Never set a secret with `echo`.
 
@@ -206,12 +206,12 @@ the values your live cluster uses (the ones in `~/gke-setup.env`): the workflows
 `zone`, and a different value would plan a replacement of the cluster and everything in the region.
 
 ```bash
-gh variable set TF_REGION --body "${REGION}" --repo "${LODESTAR_REPO}"
-gh variable set TF_ZONE --body "${ZONE}" --repo "${LODESTAR_REPO}"
+gh variable set GCP_APPS_REGION --body "${REGION}" --repo "${LODESTAR_REPO}"
+gh variable set GCP_APPS_ZONE --body "${ZONE}" --repo "${LODESTAR_REPO}"
 gh variable list --repo "${LODESTAR_REPO}"
 ```
 
-Expect exactly these 2 variables, `TF_REGION` and `TF_ZONE`, with your region and zone. The workflows check all
+Expect exactly these 2 variables, `GCP_APPS_REGION` and `GCP_APPS_ZONE`, with your region and zone. The workflows check all
 13 values (11 secrets and 2 variables) and skip the plan with the "not configured yet" notice if one is missing.
 
 ## 7. First run
@@ -236,11 +236,11 @@ shows its plan summary in the job summary of the `Plan` workflow (the apps job; 
 - Delete the 2 variables and the 11 secrets:
 
 ```bash
-for name in GCP_CI_SA GCP_CI_WIF_PROVIDER TF_BILLING_ACCOUNT TF_BUDGET_DISPLAY_NAME TF_BUDGET_ID TF_GITHUB_OWNER_ID TF_GITHUB_REPO_ID TF_PROJECT_ID TF_PROJECT_NUMBER TF_STATE_BUCKET TF_STATE_KMS_KEY_ID; do
+for name in GCP_APPS_PLANNER_SA GCP_APPS_PLANNER_WIF_PROVIDER GCP_APPS_BILLING_ACCOUNT GCP_APPS_BUDGET_DISPLAY_NAME GCP_APPS_BUDGET_ID GCP_APPS_GITHUB_OWNER_ID GCP_APPS_GITHUB_REPO_ID GCP_APPS_PROJECT_ID GCP_APPS_PROJECT_NUMBER GCP_APPS_STATE_BUCKET GCP_APPS_STATE_KMS_KEY_ID; do
   gh secret delete "${name}" --repo "${LODESTAR_REPO}"
 done
-gh variable delete TF_REGION --repo "${LODESTAR_REPO}"
-gh variable delete TF_ZONE --repo "${LODESTAR_REPO}"
+gh variable delete GCP_APPS_REGION --repo "${LODESTAR_REPO}"
+gh variable delete GCP_APPS_ZONE --repo "${LODESTAR_REPO}"
 ```
 
 - A deleted Workload Identity pool or provider is soft-deleted for 30 days, and its id cannot be reused until
@@ -260,18 +260,18 @@ these. Where each value comes from:
 
 | Name | Kind | Source |
 |---|---|---|
-| `TF_PROD_CI_WIF_PROVIDER` | secret | `bootstrap/prod` output `ci_workload_identity_provider` |
-| `TF_PROD_CI_SA` | secret | `bootstrap/prod` output `ci_service_account` |
-| `TF_PROD_PROJECT_ID` | secret | `envs/prod/terraform.tfvars`, `project_id` |
-| `TF_PROD_PROJECT_NUMBER` | secret | tfvars, `project_number` |
-| `TF_PROD_BILLING_ACCOUNT` | secret | tfvars, `billing_account` |
-| `TF_PROD_SERVICES` | secret | tfvars, `services` as one compact JSON line (below) |
-| `TF_PROD_STATE_BUCKET` | secret | `bootstrap/prod` output `state_bucket` (also tfvars `state_bucket`) |
-| `TF_PROD_STATE_KMS_KEY_ID` | secret | `bootstrap/prod` output `kms_key_id` (also tfvars `state_kms_key_id`) |
-| `TF_PROD_REGION` | variable | tfvars, `region` (the region is not identifying) |
-| `TF_PROD_NODE_LOCATIONS` | variable | tfvars, `node_locations` as a JSON list |
+| `GCP_PROD_PLANNER_WIF_PROVIDER` | secret | `bootstrap/prod` output `ci_workload_identity_provider` |
+| `GCP_PROD_PLANNER_SA` | secret | `bootstrap/prod` output `ci_service_account` |
+| `GCP_PROD_PROJECT_ID` | secret | `envs/prod/terraform.tfvars`, `project_id` |
+| `GCP_PROD_PROJECT_NUMBER` | secret | tfvars, `project_number` |
+| `GCP_PROD_BILLING_ACCOUNT` | secret | tfvars, `billing_account` |
+| `GCP_PROD_SERVICES` | secret | tfvars, `services` as one compact JSON line (below) |
+| `GCP_PROD_STATE_BUCKET` | secret | `bootstrap/prod` output `state_bucket` (also tfvars `state_bucket`) |
+| `GCP_PROD_STATE_KMS_KEY_ID` | secret | `bootstrap/prod` output `kms_key_id` (also tfvars `state_kms_key_id`) |
+| `GCP_PROD_REGION` | variable | tfvars, `region` (the region is not identifying) |
+| `GCP_PROD_NODE_LOCATIONS` | variable | tfvars, `node_locations` as a JSON list |
 
-The planner is not tied to any `apps` value. `TF_PROD_NODE_LOCATIONS` is a variable holding a JSON list of zones, for
+The planner is not tied to any `apps` value. `GCP_PROD_NODE_LOCATIONS` is a variable holding a JSON list of zones, for
 example `["europe-west1-b","europe-west1-c"]` (it must equal `node_locations` in your tfvars). `budget_display_name`
 and `state_prefix` must keep their defaults, because CI cannot set them. A different `state_prefix` makes CI plan
 against an empty state: a full create plan and a drift issue listing every address.
@@ -283,8 +283,8 @@ Set the two outputs without printing them. `GH_REPO` must be unset first, or `gh
 
 ```bash
 unset GH_REPO
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw ci_workload_identity_provider)" | gh secret set TF_PROD_CI_WIF_PROVIDER -R "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap/prod output -raw ci_service_account)" | gh secret set TF_PROD_CI_SA -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw ci_workload_identity_provider)" | gh secret set GCP_PROD_PLANNER_WIF_PROVIDER -R "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap/prod output -raw ci_service_account)" | gh secret set GCP_PROD_PLANNER_SA -R "${LODESTAR_REPO}"
 ```
 
 The string keys come from `envs/prod/terraform.tfvars`. The function reads one key and pipes it to `gh`:
@@ -293,11 +293,11 @@ The string keys come from `envs/prod/terraform.tfvars`. The function reads one k
 set_prod_secret() {
   sed -n "s/^${2} *= *\"\(.*\)\"\$/\1/p" envs/prod/terraform.tfvars | head -n 1 | tr -d '\n' | gh secret set "${1}" -R "${LODESTAR_REPO}"
 }
-set_prod_secret TF_PROD_PROJECT_ID project_id
-set_prod_secret TF_PROD_PROJECT_NUMBER project_number
-set_prod_secret TF_PROD_BILLING_ACCOUNT billing_account
-set_prod_secret TF_PROD_STATE_BUCKET state_bucket
-set_prod_secret TF_PROD_STATE_KMS_KEY_ID state_kms_key_id
+set_prod_secret GCP_PROD_PROJECT_ID project_id
+set_prod_secret GCP_PROD_PROJECT_NUMBER project_number
+set_prod_secret GCP_PROD_BILLING_ACCOUNT billing_account
+set_prod_secret GCP_PROD_STATE_BUCKET state_bucket
+set_prod_secret GCP_PROD_STATE_KMS_KEY_ID state_kms_key_id
 ```
 
 `services` is a map of objects, so it goes in as one secret holding compact JSON. `tofu console` evaluates the
@@ -305,20 +305,20 @@ variable from the tfvars file and `jq -c` makes it one line (GitHub masks a mult
 pretty-printed value would mask `{` and `}`). Nothing is printed:
 
 ```bash
-printf 'jsonencode(var.services)' | tofu -chdir=envs/prod console | jq -r . | jq -c . | gh secret set TF_PROD_SERVICES -R "${LODESTAR_REPO}"
+printf 'jsonencode(var.services)' | tofu -chdir=envs/prod console | jq -r . | jq -c . | gh secret set GCP_PROD_SERVICES -R "${LODESTAR_REPO}"
 ```
 
 If `tofu console` asks for a backend, run `tofu -chdir=envs/prod init` first. Then the region variable:
 
 ```bash
-sed -n 's/^region *= *"\(.*\)"$/\1/p' envs/prod/terraform.tfvars | head -n 1 | tr -d '\n' | gh variable set TF_PROD_REGION -R "${LODESTAR_REPO}"
+sed -n 's/^region *= *"\(.*\)"$/\1/p' envs/prod/terraform.tfvars | head -n 1 | tr -d '\n' | gh variable set GCP_PROD_REGION -R "${LODESTAR_REPO}"
 ```
 
-If `region` is not in the tfvars, the default is `europe-west1`: set it with `gh variable set TF_PROD_REGION --body europe-west1 -R "${LODESTAR_REPO}"`.
+If `region` is not in the tfvars, the default is `europe-west1`: set it with `gh variable set GCP_PROD_REGION --body europe-west1 -R "${LODESTAR_REPO}"`.
 The zones (not identifying):
 
 ```bash
-gh variable set TF_PROD_NODE_LOCATIONS --body '["europe-west1-b","europe-west1-c"]' -R "${LODESTAR_REPO}"
+gh variable set GCP_PROD_NODE_LOCATIONS --body '["europe-west1-b","europe-west1-c"]' -R "${LODESTAR_REPO}"
 ```
 
 Check the names (never the values):
@@ -330,7 +330,7 @@ gh variable list -R "${LODESTAR_REPO}" | cut -f1 | grep '^TF_PROD_'
 
 Expect 8 secrets and 2 variables.
 
-How the logs stay clean: every value is a secret, so GitHub masks it. For `TF_PROD_SERVICES` the job also parses the JSON
+How the logs stay clean: every value is a secret, so GitHub masks it. For `GCP_PROD_SERVICES` the job also parses the JSON
 with `jq` before any `tofu` command and registers every string and number in it with `::add-mask::`, plus the owner
 and the repository of every `<owner>/<repo>` value. The same values go to the literal redaction of error lines,
 longest first. The JSON is read from the environment and never echoed; invalid JSON fails the job without printing it.
@@ -371,11 +371,11 @@ and the scan above would not find the escaped one, so also run `grep -c` for eac
 Delete the 8 secrets and the 2 variables:
 
 ```bash
-for name in TF_PROD_CI_WIF_PROVIDER TF_PROD_CI_SA TF_PROD_PROJECT_ID TF_PROD_PROJECT_NUMBER TF_PROD_BILLING_ACCOUNT TF_PROD_SERVICES TF_PROD_STATE_BUCKET TF_PROD_STATE_KMS_KEY_ID; do
+for name in GCP_PROD_PLANNER_WIF_PROVIDER GCP_PROD_PLANNER_SA GCP_PROD_PROJECT_ID GCP_PROD_PROJECT_NUMBER GCP_PROD_BILLING_ACCOUNT GCP_PROD_SERVICES GCP_PROD_STATE_BUCKET GCP_PROD_STATE_KMS_KEY_ID; do
   gh secret delete "${name}" -R "${LODESTAR_REPO}"
 done
-gh variable delete TF_PROD_REGION -R "${LODESTAR_REPO}"
-gh variable delete TF_PROD_NODE_LOCATIONS -R "${LODESTAR_REPO}"
+gh variable delete GCP_PROD_REGION -R "${LODESTAR_REPO}"
+gh variable delete GCP_PROD_NODE_LOCATIONS -R "${LODESTAR_REPO}"
 ```
 
 The production jobs then skip with the "not configured yet" notice.
@@ -390,14 +390,40 @@ secrets, so only a job that passed the approval can read them:
 
 | Name | Environment | Source |
 |---|---|---|
-| `APPLY_WIF_PROVIDER` | `infra-apply-apps` | `bootstrap` output `applier_workload_identity_provider` |
-| `APPLY_SA` | `infra-apply-apps` | `bootstrap` output `applier_service_account` |
-| `APPLY_WIF_PROVIDER` | `infra-apply-prod` | `bootstrap/prod` output `applier_workload_identity_provider` |
-| `APPLY_SA` | `infra-apply-prod` | `bootstrap/prod` output `applier_service_account` |
+| `GCP_APPS_APPLIER_WIF_PROVIDER` | `infra-apply-apps` | `bootstrap` output `applier_workload_identity_provider` |
+| `GCP_APPS_APPLIER_SA` | `infra-apply-apps` | `bootstrap` output `applier_service_account` |
+| `GCP_PROD_APPLIER_WIF_PROVIDER` | `infra-apply-prod` | `bootstrap/prod` output `applier_workload_identity_provider` |
+| `GCP_PROD_APPLIER_SA` | `infra-apply-prod` | `bootstrap/prod` output `applier_service_account` |
 
 The commands, the environments (code in `github/`, see [its README](../github/README.md)) and the order are in
 [CI applies, rollout step 2](operations/ci-applies.md#step-2-the-apps-project-by-hand) (`apps`) and
 [step 5](operations/ci-applies.md#step-5-production) (production). An apply job that says
-`not configured: APPLY_WIF_PROVIDER APPLY_SA (APPLY_* are secrets of the environment infra-apply-<root>)` stops before
+`not configured: GCP_<ROOT>_APPLIER_WIF_PROVIDER GCP_<ROOT>_APPLIER_SA (GCP_<ROOT>_APPLIER_* are secrets of the environment infra-apply-<root>)` stops before
 it logs in: set the two secrets, then start a new run. How approvals, dry runs and failures work:
 [CI applies](operations/ci-applies.md).
+
+## 11. Moving to the new secret names
+
+The names in sections 6, 9 and 10 are `GCP_<ROOT>_<ROLE>_<THING>`. Until the old ones are dropped, the workflows read the new name and, if it is empty, the old one (`TF_*`, `GCP_CI_*`, `APPLY_*`), so a repository that still has the old names keeps working. The order:
+
+1. Set every new name: the commands of sections 6, 9 and 10, and `APPLY_MODE` (`apply` where `APPLY_ENABLED` is `true`, `plan` where it is `plan`, `off` otherwise) as in [CI applies, section 4](operations/ci-applies.md#4-the-three-apply_mode-states). Nothing changes yet: a set `APPLY_MODE` wins over `APPLY_ENABLED`.
+2. Run a PR plan, a manual `drift.yml` and an `apply.yml` dry run (`mode=plan`). Each must be green with the same result as before.
+3. Merge the pull request that stops reading the old names (task I8e2).
+4. Only then delete the old names:
+
+```bash
+unset GH_REPO
+for name in GCP_CI_WIF_PROVIDER GCP_CI_SA TF_PROJECT_ID TF_PROJECT_NUMBER TF_BILLING_ACCOUNT TF_BUDGET_ID TF_BUDGET_DISPLAY_NAME TF_GITHUB_OWNER_ID TF_GITHUB_REPO_ID TF_STATE_BUCKET TF_STATE_KMS_KEY_ID \
+  TF_PROD_CI_WIF_PROVIDER TF_PROD_CI_SA TF_PROD_PROJECT_ID TF_PROD_PROJECT_NUMBER TF_PROD_BILLING_ACCOUNT TF_PROD_SERVICES TF_PROD_STATE_BUCKET TF_PROD_STATE_KMS_KEY_ID; do
+  gh secret delete "${name}" -R "${LODESTAR_REPO}"
+done
+for env in infra-apply-apps infra-apply-prod; do
+  gh secret delete APPLY_WIF_PROVIDER --env "${env}" -R "${LODESTAR_REPO}"
+  gh secret delete APPLY_SA --env "${env}" -R "${LODESTAR_REPO}"
+done
+for name in TF_REGION TF_ZONE TF_PROD_REGION TF_PROD_NODE_LOCATIONS APPLY_ENABLED; do
+  gh variable delete "${name}" -R "${LODESTAR_REPO}"
+done
+```
+
+Expect: no output for a name that is gone, and `HTTP 404` for one that was never set (harmless). The old names map one to one: `GCP_CI_*` to `GCP_APPS_PLANNER_*`, `TF_PROD_CI_*` to `GCP_PROD_PLANNER_*`, `APPLY_WIF_PROVIDER` and `APPLY_SA` to `GCP_<ROOT>_APPLIER_*`, and `TF_<X>` and `TF_PROD_<X>` to `GCP_APPS_<X>` and `GCP_PROD_<X>`.

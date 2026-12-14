@@ -2,9 +2,10 @@
 # The policy guards on a plan, before approval (design 5.4).
 #
 # Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
+#        scripts/ci-plan-policy.sh -h | --help   (usage on stdout, exit 0)
 #
 # Reads `tofu show -json` with jq (exactly one object with format_version, else exit 1) and appends one line per hit
-# to the summary, inside a fenced text block; the address passes through safe_addr (scripts/lib-redact.sh):
+# to the summary, inside a fenced text block; the address passes through safe_addr (scripts/lib/redaction.sh):
 #   - <guard>: <address> (<actions>[, <role name>])
 # Stdout (the public log) gets the hit count only.
 # Guards:
@@ -32,24 +33,50 @@
 #                        defensively, gcp-ci-planner and gcp-ci-applier), by module_address or address, and any google_iam_workload_identity_pool or _provider anywhere (item 1).
 # A role that is unknown at plan time counts as privileged and is printed as "(unknown role)".
 # Only addresses, actions and role names from the list are written, never an attribute value; every line goes
-# through redact() (scripts/lib-redact.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
-# Env: CI_MASK_JSON (mask_json in scripts/lib-redact.sh: its leaves are masked in this step and redacted from every
+# through redaction::redact() (scripts/lib/redaction.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
+# Env: CI_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
 # line), ALLOW_DESTROY (destroy, deletion-protection), ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE: true|false.
 # Exits 3 when a hit isn't allowed, 0 otherwise. Each allow_* set to true is printed in the summary.
+# Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
+# true|false, invalid CI_MASK_JSON, or a missing argument; 3 a hit that no allow input lets through.
+#
+# standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
+#   exit 2 (frozen: the I1 goldens pin it).
+# standard S50, S51: the script sets no trap at all (no ERR trap, no cleanup registry); it keeps no temp files.
+# standard S55: exit 3 is the standard's policy refusal and apply.yml tests `-eq 3`; exit 1, not 2, is used for
+#   bad input (frozen, C07); there is no need_cmd, so a missing jq exits 1, not 127.
 set -Eeuo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF_USAGE'
+Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
+Checks `tofu show -json` output against the policy guards and appends one line per hit to <summary-file>;
+stdout gets the hit count only.
+Env: CI_MASK_JSON, ALLOW_DESTROY, ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE (true|false),
+TF_VAR_*, REDACT_*.
+Exit: 0 no unallowed hit; 1 unreadable JSON or bad input; 3 a hit that is not allowed.
+EOF_USAGE
+    exit 0
+    ;;
+esac
 
 json="${1:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 summary="${2:?usage: ci-plan-policy.sh <plan-json> <summary-file>}"
 here="$(dirname "${BASH_SOURCE[0]}")"
-# shellcheck source-path=SCRIPTDIR source=lib-redact.sh
-. "$here/lib-redact.sh"
-mask_json
+# shellcheck source-path=SCRIPTDIR source=lib/redaction.sh
+. "${here}/lib/redaction.sh"
+redaction::mask_json
 
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
-  case "${!v:-false}" in true | false) ;; *) echo "::error::${v} must be true or false"; exit 1 ;; esac
+  case "${!v:-false}" in true | false) ;; *)
+    echo "::error::${v} must be true or false"
+    exit 1
+    ;;
+  esac
 done
 
-hits="$(jq -sr --rawfile roles "$here/ci-privileged-roles.txt" "$SAFE_ADDR_JQ"'
+hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${REDACTION_SAFE_ADDR_JQ}"'
   if length == 1 and (.[0] | type == "object" and has("format_version")) then .[0] else error("not a plan") end
   | def strip: gsub("\\[(\"([^\"\\\\]|\\\\.)*\"|[0-9]+)\\]"; "");
   def calls($p): to_entries[] | ($p + "module." + .key) as $m
@@ -98,31 +125,38 @@ hits="$(jq -sr --rawfile roles "$here/ci-privileged-roles.txt" "$SAFE_ADDR_JQ"'
        else empty end)
     ] | unique[]
   | "\(.[0])\t- \(.[0]): \($addr | safe_addr) (\($a)\(if .[1] then ", " + .[1] else "" end))"
-' "$json" 2>/dev/null)" || { echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"; exit 1; }
+' "${json}" 2>/dev/null)" || {
+  echo "::error::the plan JSON could not be read by the policy check; nothing of it is printed"
+  exit 1
+}
 
 block=0
 while IFS=$'\t' read -r guard _; do
-  case "$guard" in
+  case "${guard}" in
     github-destroy) allow="${ALLOW_GITHUB_DESTROY:-false}" ;;
     destroy | deletion-protection) allow="${ALLOW_DESTROY:-false}" ;;
     privileged-iam) allow="${ALLOW_PRIVILEGED_IAM:-false}" ;;
     identity) allow="${ALLOW_IDENTITY_CHANGE:-false}" ;;
     *) continue ;;
   esac
-  [[ "$allow" == true ]] || block=1
-done <<<"$hits"
+  [[ "${allow}" == true ]] || block=1
+done <<<"${hits}"
 
 {
   for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
     if [[ "${!v:-false}" == true ]]; then echo "- \`${v,,}\` used"; fi
   done
-  if [[ -n "$hits" ]]; then printf '%s\n' '```text'; cut -f2- <<<"$hits"; printf '%s\n' '```'; fi
-} | redact >>"$summary"
+  if [[ -n "${hits}" ]]; then
+    printf '%s\n' '```text'
+    cut -f2- <<<"${hits}"
+    printf '%s\n' '```'
+  fi
+} | redaction::redact >>"${summary}"
 
 n=0
-if [[ -n "$hits" ]]; then n="$(wc -l <<<"$hits")"; fi
+if [[ -n "${hits}" ]]; then n="$(wc -l <<<"${hits}")"; fi
 echo "policy: ${n} hits, see the summary"
-if [[ "$block" -eq 1 ]]; then
+if [[ "${block}" -eq 1 ]]; then
   echo "::error::the plan hits a policy guard that no allow_* input allows; see the summary"
   exit 3
 fi

@@ -26,7 +26,7 @@ help:
 	  policy-check "checkov over the roots; tests excluded, a parse failure fails" \
 	  lint "tofu-lint, then policy-check" \
 	  test "tofu test per root with a tests/ directory, then bats tests/" \
-	  scripts-lint "shellcheck over scripts/*.sh" \
+	  scripts-lint "shellcheck over scripts/*.sh, scripts/lib/*.sh and tests/*.bats, then shfmt -d (never rewrites) over the scripts" \
 	  secrets-check "gitleaks over the git history" \
 	  actions-check "actionlint and zizmor (offline) over .github/" \
 	  names-check "Report the names that break NAMING.md (report-only for now)" \
@@ -85,8 +85,10 @@ endif
 	  echo "secret values must never go through OpenTofu"; exit 1; fi
 	@bats tests/
 
+# shfmt skips tests/*.bats: shfmt -ln bats also rewrites `;` into newlines, which is more than whitespace (I4b ruling).
 scripts-lint:
-	@shellcheck scripts/*.sh
+	@shellcheck scripts/*.sh scripts/lib/*.sh tests/*.bats
+	@shfmt -d -i 2 -ci scripts/*.sh scripts/lib/*.sh
 
 secrets-check:
 	@gitleaks git --redact --no-banner .
