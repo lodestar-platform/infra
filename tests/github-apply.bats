@@ -38,7 +38,11 @@ STUB
   echo '{"format_version":"1.2","resource_changes":[{"address":"module.repository[\"x\"].github_repository.this","type":"github_repository","change":{"actions":["update"]}}]}' > "$PLAN_JSON"
 }
 
-run_apply() { PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c "printf '%s\n' \"\$1\" | \"$D/scripts/github-apply.sh\"" _ "$1"; }
+# The prompt reads /dev/tty, so the script runs on a pseudo-terminal (util-linux script) with the answer typed in.
+# A pipe on stdin no longer answers it. Assertions see the terminal's \r\n, so the helper strips \r.
+run_apply_tty() {
+  PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c 'set -o pipefail; printf "%s\n" "$1" | script -qec "$2" /dev/null | tr -d "\r"' _ "$1" "\"$D/scripts/github-apply.sh\""
+}
 
 @test "it refuses to start without GITHUB_TOKEN" {
   PATH="$D/bin:$PATH" run env -u GITHUB_TOKEN "$D/scripts/github-apply.sh"
@@ -47,7 +51,7 @@ run_apply() { PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c "print
 }
 
 @test "typing apply applies only the saved plan file, in order, and prints no token or ID" {
-  run_apply apply
+  run_apply_tty apply
   [ "$status" -eq 0 ]
   out="$output"
   grep -q '^Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace\.$' <<<"$output"
@@ -64,7 +68,7 @@ run_apply() { PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c "print
 @test "any other answer applies nothing and exits 0" {
   for a in yes Apply "" "apply now"; do
     : > "$TOFU_LOG"
-    run_apply "$a"
+    run_apply_tty "$a"
     [ "$status" -eq 0 ]
     run ! grep -q ' apply ' "$TOFU_LOG"
   done
@@ -72,7 +76,7 @@ run_apply() { PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c "print
 
 @test "a policy hit exits non-zero before the prompt and applies nothing" {
   echo '{"format_version":"1.2","resource_changes":[{"address":"github_repository.x","type":"github_repository","change":{"actions":["delete"]}}]}' > "$PLAN_JSON"
-  run_apply apply
+  run_apply_tty apply
   [ "$status" -eq 3 ]
   out="$output"
   grep -q 'github-destroy' <<<"$out"
@@ -83,7 +87,7 @@ run_apply() { PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run bash -c "print
 
 @test "the plan files are removed on exit" {
   TMPDIR="$D/tmp" ; mkdir -p "$TMPDIR"
-  PATH="$D/bin:$PATH" GITHUB_TOKEN=t TMPDIR="$TMPDIR" run bash -c "echo no | \"$D/scripts/github-apply.sh\""
+  TMPDIR="$TMPDIR" run_apply_tty no
   [ "$status" -eq 0 ]
   [ -z "$(ls -A "$TMPDIR")" ]
 }
@@ -100,7 +104,7 @@ JSON
 
 @test "each change is listed with its attribute names and no value, and the counts include imports" {
   rich_plan
-  run_apply no
+  run_apply_tty no
   out="$output"
   grep -qx 'Plan: 2 to import, 1 to add, 1 to change, 1 to destroy, 0 to replace.' <<<"$out"
   grep -qx 'import a.imported' <<<"$out"
@@ -112,7 +116,7 @@ JSON
 
 @test "GITHUB_APPLY_SHOW_FULL=1 prints the warning and the full plan before the prompt" {
   rich_plan
-  GITHUB_APPLY_SHOW_FULL=1 run_apply no
+  GITHUB_APPLY_SHOW_FULL=1 run_apply_tty no
   out="$output"
   grep -qx 'The full plan below holds IDs; keep it on this screen and do not paste it anywhere.' <<<"$out"
   grep -q 'STUB FULL PLAN' <<<"$out"
@@ -126,11 +130,32 @@ JSON
  {"address":"m.many","change":{"actions":["update"],"before":{"a":1,"b":1,"c":1,"d":1,"e":1,"f":1,"g":1,"h":1,"i":1,"j":1},"after":{"a":3888888,"b":2,"c":2,"d":2,"e":2,"f":2,"g":2,"h":2,"i":2,"j":2}}},
  {"address":"p.provider","change":{"actions":["update"],"before":{"name":"x"},"after":{"name":"x","archive_on_destroy":true}}}]}
 JSON
-  run_apply no
+  run_apply_tty no
   out="$output"
   grep -qx 'update n.nested (changed: rules.0.pr.0.count)' <<<"$out"
   grep -qx 'import+update s.sens (sensitivity only: same values)' <<<"$out"
   grep -qx 'update m.many (changed: a, b, c, d, e, f, g, h, +2 more)' <<<"$out"
   grep -qx 'update p.provider (changed: archive_on_destroy)' <<<"$out"
   run ! grep -E '2777777|3888888' <<<"$out"
+}
+
+@test "with no terminal it exits 2 before tofu init, even when apply is piped in" {
+  PATH="$D/bin:$PATH" GITHUB_TOKEN=tok-secret-123 run setsid -w bash -c "printf 'apply\n' | \"$D/scripts/github-apply.sh\""
+  [ "$status" -eq 2 ]
+  grep -q 'Not applied: no terminal. Run `make github-apply` in a terminal.' <<<"$output"
+  [ ! -s "$TOFU_LOG" ]
+}
+
+@test "a typed apply on a terminal applies the saved plan" {
+  run_apply_tty apply
+  [ "$status" -eq 0 ]
+  grep -qx 'Applied\.' <<<"$output"
+  grep -qE ' apply .* [^ ]+/plan$' "$TOFU_LOG"
+}
+
+@test "another typed word on a terminal says Not applied and exits 0" {
+  run_apply_tty yes
+  [ "$status" -eq 0 ]
+  grep -qx 'Not applied\.' <<<"$output"
+  run ! grep -q ' apply ' "$TOFU_LOG"
 }
