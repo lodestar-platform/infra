@@ -63,11 +63,12 @@ fi
 
 code=0
 "$here/ci-plan-policy.sh" "$work/plan.json" "$work/policy.md" >/dev/null || code=$?
-cat "$work/policy.md"
-if [[ "$code" -eq 1 ]]; then
+if [[ "$code" -eq 1 ]]; then # no summary file is written on this path
   echo "✗ the policy check failed (unreadable plan JSON); nothing was applied" >&2
   exit 1
-elif [[ "$code" -ne 0 ]]; then
+fi
+cat "$work/policy.md"
+if [[ "$code" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
   exit "$code"
 fi
