@@ -20,13 +20,12 @@ case "${1:-}" in
   *) usage_error "unexpected argument: $1" ;;
 esac
 
-need_env GITHUB_TOKEN
+[[ -n "${GITHUB_TOKEN:-}" ]] || die "GITHUB_TOKEN is not set: export a short-lived, fine-grained write token limited to the organization (see github/README.md)" 2
 # The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
 { : </dev/tty; } 2>/dev/null || die "Not applied: no terminal. Run \`make github-apply\` in a terminal." 2
 root="$(dirname "${here}")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 cleanup_add "${work}"
-# shellcheck disable=SC2154 # GITHUB_TOKEN comes from the caller; need_env checked it
 export GH_TOKEN="${GITHUB_TOKEN}"
 for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
 
@@ -81,10 +80,10 @@ fi
 echo "Policy: no hits."
 
 # confirm_word dies on a wrong answer; a subshell keeps that to "Not applied." and exit 0 (the library's message is the reason, on stderr).
-confirmed=0
-(confirm_word apply) || confirmed=1
+declined=0
+(confirm_word apply) || declined=1
 echo # the line break after the answer, on stdout as before
-if [[ "${confirmed}" -ne 0 ]]; then
+if [[ "${declined}" -ne 0 ]]; then
   echo "Not applied."
   exit 0
 fi

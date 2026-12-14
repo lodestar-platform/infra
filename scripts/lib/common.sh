@@ -264,7 +264,7 @@ confirm_word() {
   { : </dev/tty; } 2>/dev/null || die "type ${word} on a terminal to confirm: there is none, so nothing was changed" 2
   printf '%sType %s to continue: %s' "${_LIB_BOLD}" "${word}" "${_LIB_OFF}" >&2
   IFS= read -r ans </dev/tty || ans=''
-  [[ "${ans}" == "${word}" ]] || die "not confirmed (you typed '${ans}', not ${word}); nothing was changed"
+  [[ "${ans}" == "${word}" ]] || die "not confirmed (the answer was not ${word}); nothing was changed"
 }
 
 # --- cleanup, signals and errors --------------------------------------------------------------------------------------------
