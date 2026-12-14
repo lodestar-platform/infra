@@ -18,11 +18,11 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  SCRIPT="$ROOT/scripts/ci-plan.sh"
-  D="$BATS_TEST_TMPDIR"
-  mkdir -p "$D/bin"
-  cat > "$D/bin/tofu" <<'STUB'
+  ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
+  SCRIPT="${ROOT}/scripts/ci-plan.sh"
+  D="${BATS_TEST_TMPDIR}"
+  mkdir -p "${D}/bin"
+  cat > "${D}/bin/tofu" <<'STUB'
 #!/usr/bin/env bash
 args=" $* "
 esc=$'\033[31m'; off=$'\033[0m'
@@ -98,149 +98,149 @@ JSON
 fi
 exit 0
 STUB
-  chmod +x "$D/bin/tofu"
-  export PATH="$D/bin:$PATH"
-  export RUNNER_TEMP="$D"
-  export GITHUB_OUTPUT="$D/out"
+  chmod +x "${D}/bin/tofu"
+  export PATH="${D}/bin:${PATH}"
+  export RUNNER_TEMP="${D}"
+  export GITHUB_OUTPUT="${D}/out"
   export TF_VAR_project_id="SENTINEL-PROJECT-4242"
   export TF_VAR_zone="europe-west1-b"
   export REDACT_SA="sa-SENTINEL@example.invalid"
-  : > "$GITHUB_OUTPUT"
+  : > "${GITHUB_OUTPUT}"
 }
 
 @test "the summary holds counts and addresses with actions, and nothing else" {
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 1 to add, 1 to change, 1 to destroy, 1 to replace." ]
-  [ "$(sed -n 3p "$D/summary.md")" = '```text' ]
-  grep -qxF -- '- module.a.google_x.one: create' "$D/summary.md"
-  grep -qxF -- '- module.b.google_y.three: delete, create' "$D/summary.md"
-  [ "$(tail -n 1 "$D/summary.md")" = '```' ]
-  run ! grep -q 'five\|six' "$D/summary.md"
-  run ! grep -q SENTINEL "$D/summary.md"
-  grep -qx 'exitcode=2' "$GITHUB_OUTPUT"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 1 to add, 1 to change, 1 to destroy, 1 to replace." ]
+  [ "$(sed -n 3p "${D}/summary.md")" = '```text' ]
+  grep -qxF -- '- module.a.google_x.one: create' "${D}/summary.md"
+  grep -qxF -- '- module.b.google_y.three: delete, create' "${D}/summary.md"
+  [ "$(tail -n 1 "${D}/summary.md")" = '```' ]
+  run ! grep -q 'five\|six' "${D}/summary.md"
+  run ! grep -q SENTINEL "${D}/summary.md"
+  grep -qx 'exitcode=2' "${GITHUB_OUTPUT}"
 }
 
 @test "imports are counted and listed, with addresses and actions only" {
-  TOFU_IMPORT=1 run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  [ "$(sed -n 1p "$D/summary.md")" = "Plan: 2 to import, 1 to add, 1 to change, 0 to destroy, 0 to replace." ]
-  grep -qxF -- '- module.r.github_repository.a: import' "$D/summary.md"
-  grep -qxF -- '- module.r.github_repository.b: import+update' "$D/summary.md"
-  grep -qxF -- '- module.r.github_repository.c: create' "$D/summary.md"
-  run ! grep -q 'github_repository.d\|SENTINEL' "$D/summary.md"
+  TOFU_IMPORT=1 run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 2 to import, 1 to add, 1 to change, 0 to destroy, 0 to replace." ]
+  grep -qxF -- '- module.r.github_repository.a: import' "${D}/summary.md"
+  grep -qxF -- '- module.r.github_repository.b: import+update' "${D}/summary.md"
+  grep -qxF -- '- module.r.github_repository.c: create' "${D}/summary.md"
+  run ! grep -q 'github_repository.d\|SENTINEL' "${D}/summary.md"
 }
 
 @test "a ruleset update that only adds a bypass list is hidden: not counted, listed apart, exitcode 0" {
-  TOFU_RS=hidden run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace. (1 ruleset bypass list(s) not visible to the read-only App)" ]
-  grep -qxF -- '- module.r.github_repository_ruleset.x: bypass actors not visible to the read-only App' "$D/summary.md"
-  grep -qx 'exitcode=0' "$GITHUB_OUTPUT"
+  TOFU_RS=hidden run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace. (1 ruleset bypass list(s) not visible to the read-only App)" ]
+  grep -qxF -- '- module.r.github_repository_ruleset.x: bypass actors not visible to the read-only App' "${D}/summary.md"
+  grep -qx 'exitcode=0' "${GITHUB_OUTPUT}"
 }
 
 @test "a bypass diff with another attribute diff, visible bypass actors before, or a non-ruleset type is a normal change" {
   for m in other visible nonruleset; do
-    : > "$GITHUB_OUTPUT"
-    TOFU_RS=$m run "$SCRIPT" "$D/summary.md"
-    [ "$status" -eq 0 ]
-    [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace." ]
-    grep -qxF -- '- module.r.'"$( [ "$m" = nonruleset ] && echo github_repository || echo github_repository_ruleset )"'.x: update' "$D/summary.md"
-    grep -qx 'exitcode=2' "$GITHUB_OUTPUT"
+    : > "${GITHUB_OUTPUT}"
+    TOFU_RS=${m} run "${SCRIPT}" "${D}/summary.md"
+    [ "${status}" -eq 0 ]
+    [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace." ]
+    grep -qxF -- '- module.r.'"$( [ "${m}" = nonruleset ] && echo github_repository || echo github_repository_ruleset )"'.x: update' "${D}/summary.md"
+    grep -qx 'exitcode=2' "${GITHUB_OUTPUT}"
   done
 }
 
 @test "nothing of the plan or of the init output is printed" {
-  run "$SCRIPT" "$D/summary.md"
-  out="$output"
-  run ! grep -q SENTINEL <<<"$out"
+  run "${SCRIPT}" "${D}/summary.md"
+  out="${output}"
+  run ! grep -q SENTINEL <<<"${out}"
 }
 
 @test "no changes reports exitcode 0 and no resource list" {
-  TOFU_EMPTY=1 TOFU_CODE=0 run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  grep -qx 'exitcode=0' "$GITHUB_OUTPUT"
-  [ "$(cat "$D/summary.md")" = "$(printf 'Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace.\n\nNo changes.')" ]
+  TOFU_EMPTY=1 TOFU_CODE=0 run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qx 'exitcode=0' "${GITHUB_OUTPUT}"
+  [ "$(cat "${D}/summary.md")" = "$(printf 'Plan: 0 to import, 0 to add, 0 to change, 0 to destroy, 0 to replace.\n\nNo changes.')" ]
 }
 
 @test "a failing plan prints only the error line, uncoloured, and exits 1" {
-  TOFU_FAIL=plan run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  grep -qF 'Error: reading ***masked*** failed' <<<"$out"
-  run ! grep -q 'SENTINEL' <<<"$out"
-  run ! grep -q $'\033' <<<"$out"
+  TOFU_FAIL=plan run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  grep -qF 'Error: reading ***masked*** failed' <<<"${out}"
+  run ! grep -q 'SENTINEL' <<<"${out}"
+  run ! grep -q $'\033' <<<"${out}"
 }
 
 @test "a failing init prints only the error line and exits 1" {
-  TOFU_FAIL=init run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  grep -qF 'Error: backend' <<<"$out"
-  run ! grep -q 'SENTINEL' <<<"$out"
-  run ! grep -q $'\033' <<<"$out"
+  TOFU_FAIL=init run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  grep -qF 'Error: backend' <<<"${out}"
+  run ! grep -q 'SENTINEL' <<<"${out}"
+  run ! grep -q $'\033' <<<"${out}"
 }
 
 @test "a long error line is not cut and its identifying value is redacted whole" {
-  TOFU_FAIL=long run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  [ "$(grep -c '^Error: ' <<<"$out")" -eq 1 ]
-  grep -qF -- '*** xxx' <<<"$out"
-  run ! grep -q 'SENTINEL' <<<"$out"
-  run ! grep -q 'PROJECT' <<<"$out"
-  [ "$(grep "^Error: " <<<"$out" | wc -c)" -gt 600 ]
+  TOFU_FAIL=long run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  [ "$(grep -c '^Error: ' <<<"${out}")" -eq 1 ]
+  grep -qF -- '*** xxx' <<<"${out}"
+  run ! grep -q 'SENTINEL' <<<"${out}"
+  run ! grep -q 'PROJECT' <<<"${out}"
+  [ "$(grep "^Error: " <<<"${out}" | wc -c)" -gt 600 ]
 }
 
 @test "a failing show prints no plan text" {
-  TOFU_FAIL=show run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  run ! grep -q 'SENTINEL' <<<"$out"
+  TOFU_FAIL=show run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  run ! grep -q 'SENTINEL' <<<"${out}"
 }
 
 @test "a failing show keeps its error line (stderr reaches the log) and still prints no plan text" {
-  TOFU_FAIL=show run "$SCRIPT" "$D/summary.md"
-  out="$output"
-  grep -qF 'Error: show failed' <<<"$out"
+  TOFU_FAIL=show run "${SCRIPT}" "${D}/summary.md"
+  out="${output}"
+  grep -qF 'Error: show failed' <<<"${out}"
 }
 
 @test "an API headline prints only its clause and its Error code" {
-  TOFU_FAIL=api run --separate-stderr "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  [ -z "$stderr" ]
-  [ "$(grep -v '^::' <<<"$output")" = "Error: reading bucket (Error 404)" ]
-  for v in SENTINEL example.invalid 192.0.2.77 98765432109 projects/; do run ! grep -qF "$v" <<<"$output"; done
+  TOFU_FAIL=api run --separate-stderr "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  [ -z "${stderr}" ]
+  [ "$(grep -v '^::' <<<"${output}")" = "Error: reading bucket (Error 404)" ]
+  for v in SENTINEL example.invalid 192.0.2.77 98765432109 projects/; do run ! grep -qF "${v}" <<<"${output}"; done
 }
 
 @test "REDACT_SA is replaced in an error line" {
-  TOFU_FAIL=sa run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  grep -qxF 'Error: denied for ***' <<<"$out"
-  run ! grep -q 'SENTINEL' <<<"$out"
+  TOFU_FAIL=sa run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  grep -qxF 'Error: denied for ***' <<<"${out}"
+  run ! grep -q 'SENTINEL' <<<"${out}"
 }
 
 @test "a value that contains another value is redacted whole, longest first" {
   export TF_VAR_nested="${TF_VAR_project_id}-suffix"
-  TOFU_FAIL=nested run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$output"
-  grep -qxF 'Error: see ***' <<<"$out"
-  run ! grep -q 'suffix' <<<"$out"
+  TOFU_FAIL=nested run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="${output}"
+  grep -qxF 'Error: see ***' <<<"${out}"
+  run ! grep -q 'suffix' <<<"${out}"
 }
 
 @test "the plan file and the log are removed on exit" {
-  run "$SCRIPT" "$D/summary.md"
-  [ -z "$(find "$D" -maxdepth 1 -name 'ci-plan.*')" ]
-  TOFU_FAIL=plan run "$SCRIPT" "$D/summary.md"
-  [ -z "$(find "$D" -maxdepth 1 -name 'ci-plan.*')" ]
+  run "${SCRIPT}" "${D}/summary.md"
+  [ -z "$(find "${D}" -maxdepth 1 -name 'ci-plan.*')" ]
+  TOFU_FAIL=plan run "${SCRIPT}" "${D}/summary.md"
+  [ -z "$(find "${D}" -maxdepth 1 -name 'ci-plan.*')" ]
 }
 
 @test "a missing summary path is a usage error" {
-  run "$SCRIPT"
-  [ "$status" -ne 0 ]
+  run "${SCRIPT}"
+  [ "${status}" -ne 0 ]
 }
 
 # Fake services JSON: every value is a leaf that must be masked and redacted.
@@ -253,110 +253,110 @@ JSON
 @test "every leaf of a structured input is masked before tofu runs, and owner and repo too" {
   TF_VAR_services="$(services_json)"
   export TF_VAR_services CI_MASK_JSON=TF_VAR_services
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
   for leaf in shop-SENTINEL acme-SENTINEL/shop-SENTINEL 424242 777 repo:acme-SENTINEL@424242/shop-SENTINEL@777 \
     deployer-SENTINEL KEY_ONE_SENTINEL KEY_TWO_SENTINEL acme-SENTINEL; do
-    grep -qxF "::add-mask::${leaf}" <<<"$output"
+    grep -qxF "::add-mask::${leaf}" <<<"${output}"
   done
-  run ! grep -v '^::add-mask::' <<<"$output"
+  run ! grep -v '^::add-mask::' <<<"${output}"
 }
 
 @test "the leaves are redacted from an error line, and the unmasked JSON is never printed" {
   TF_VAR_services="$(services_json)"
   export TF_VAR_services CI_MASK_JSON=TF_VAR_services
-  TOFU_FAIL=leaf run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  out="$(grep -v '^::add-mask::' <<<"$output")"
-  grep -qxF 'Error: denied for ***, owner *** and prefix ***' <<<"$out"
-  run ! grep -q 'SENTINEL\|424242' <<<"$out"
+  TOFU_FAIL=leaf run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  out="$(grep -v '^::add-mask::' <<<"${output}")"
+  grep -qxF 'Error: denied for ***, owner *** and prefix ***' <<<"${out}"
+  run ! grep -q 'SENTINEL\|424242' <<<"${out}"
 }
 
 @test "invalid JSON in a masked input fails without printing it" {
   export TF_VAR_services="not json SENTINEL-BAD" CI_MASK_JSON=TF_VAR_services
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  run ! grep -q 'SENTINEL' <<<"$output"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  run ! grep -q 'SENTINEL' <<<"${output}"
 }
 
 @test "without CI_MASK_JSON nothing is masked" {
-  run "$SCRIPT" "$D/summary.md"
-  run ! grep -q '::add-mask::' <<<"$output"
+  run "${SCRIPT}" "${D}/summary.md"
+  run ! grep -q '::add-mask::' <<<"${output}"
 }
 
 @test "the summary file is redacted: a TF_VAR value and a leaf inside an address" {
   TF_VAR_services="$(services_json)"
   export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_ADDR=1
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  grep -qxF -- '- module.x.this["***:pull_request"]: create' "$D/summary.md"
-  run ! grep -q 'SENTINEL' "$D/summary.md"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qxF -- '- module.x.this["***:pull_request"]: create' "${D}/summary.md"
+  run ! grep -q 'SENTINEL' "${D}/summary.md"
 }
 
 @test "masking happens before tofu init" {
   TF_VAR_services="$(services_json)"
   export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_NEED_MASK=1
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
 }
 
 @test "the escaped forms of a dotted repository name are masked" {
   export TF_VAR_services='{"a":{"github_repository":"own/my.repo"}}' CI_MASK_JSON=TF_VAR_services
-  run "$SCRIPT" "$D/summary.md"
-  grep -qxF '::add-mask::my\.repo' <<<"$output"
-  grep -qxF '::add-mask::my\\.repo' <<<"$output"
+  run "${SCRIPT}" "${D}/summary.md"
+  grep -qxF '::add-mask::my\.repo' <<<"${output}"
+  grep -qxF '::add-mask::my\\.repo' <<<"${output}"
 }
 
 @test "with CI_PLAN_OUT and CI_PLAN_JSON the plan file and its JSON are kept there" {
-  CI_PLAN_OUT="$D/kept.tfplan" CI_PLAN_JSON="$D/kept.json" run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  [ "$(cat "$D/kept.tfplan")" = opaque ]
-  jq -e '.resource_changes | length == 6' "$D/kept.json"
-  [ "$(sed -n 1p "$D/summary.md")" = "Plan: 0 to import, 1 to add, 1 to change, 1 to destroy, 1 to replace." ]
-  [ -z "$(find "$D" -maxdepth 1 -name 'ci-plan.*')" ]
-  run ! grep -q SENTINEL <<<"$output"
+  CI_PLAN_OUT="${D}/kept.tfplan" CI_PLAN_JSON="${D}/kept.json" run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  [ "$(cat "${D}/kept.tfplan")" = opaque ]
+  jq -e '.resource_changes | length == 6' "${D}/kept.json"
+  [ "$(sed -n 1p "${D}/summary.md")" = "Plan: 0 to import, 1 to add, 1 to change, 1 to destroy, 1 to replace." ]
+  [ -z "$(find "${D}" -maxdepth 1 -name 'ci-plan.*')" ]
+  run ! grep -q SENTINEL <<<"${output}"
 }
 
 @test "an address with workflow commands, markdown and a newline is rendered harmlessly" {
-  TOFU_INJECT=1 run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
-  grep -qxF -- '- module.x.this["??[warning]x?::stop-commands::x????--???????y??"]: create' "$D/summary.md"
-  [ "$(grep -c '```' "$D/summary.md")" -eq 2 ]
-  run ! grep -q '##\|<\|&' "$D/summary.md"
+  TOFU_INJECT=1 run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
+  grep -qxF -- '- module.x.this["??[warning]x?::stop-commands::x????--???????y??"]: create' "${D}/summary.md"
+  [ "$(grep -c '```' "${D}/summary.md")" -eq 2 ]
+  run ! grep -q '##\|<\|&' "${D}/summary.md"
 }
 
 @test "CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths" {
-  CI_PLAN_OUT=rel.tfplan run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
-  grep -qF 'must be absolute paths' <<<"$output"
-  CI_PLAN_JSON=rel.json run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 1 ]
+  CI_PLAN_OUT=rel.tfplan run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
+  grep -qF 'must be absolute paths' <<<"${output}"
+  CI_PLAN_JSON=rel.json run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 1 ]
 }
 
 @test "a state address holding the infra repo's subject prefix is redacted by REDACT_CI_SUB_CLAIM_PREFIX" {
   prefix="repo:acme-SENTINEL@424242/infra-SENTINEL@777777"
   export TOFU_FORGET="${prefix}" REDACT_CI_SUB_CLAIM_PREFIX="${prefix}" REDACT_CI_GITHUB_REPO_ID="777777"
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  grep -qxF -- '- module.ci_planner.google_service_account_iam_member.wif["***:pull_request"]: forget' "$D/summary.md"
-  run ! grep -qF -- "${prefix}" "$D/summary.md"
-  run ! grep -q 'SENTINEL\|777777' "$D/summary.md"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  grep -qxF -- '- module.ci_planner.google_service_account_iam_member.wif["***:pull_request"]: forget' "${D}/summary.md"
+  run ! grep -qF -- "${prefix}" "${D}/summary.md"
+  run ! grep -q 'SENTINEL\|777777' "${D}/summary.md"
 }
 
 @test "an empty REDACT_CI_* value is ignored: the summary is unchanged" {
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  cp "$D/summary.md" "$D/want.md"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  cp "${D}/summary.md" "${D}/want.md"
   export REDACT_CI_SUB_CLAIM_PREFIX="" REDACT_CI_GITHUB_REPO_ID="" REDACT_CI_GITHUB_REPOSITORY=""
-  run "$SCRIPT" "$D/summary.md"
-  [ "$status" -eq 0 ]
-  cmp "$D/want.md" "$D/summary.md"
-  run ! grep -qF '***' "$D/summary.md"
+  run "${SCRIPT}" "${D}/summary.md"
+  [ "${status}" -eq 0 ]
+  cmp "${D}/want.md" "${D}/summary.md"
+  run ! grep -qF '***' "${D}/summary.md"
 }
 
 @test "redaction::redact() ignores an empty REDACT_* value" {
-  . "$ROOT/scripts/lib/redaction.sh"
+  . "${ROOT}/scripts/lib/redaction.sh"
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="" redaction::redact)" = 'repo:x@1/y@2 line' ]
   [ "$(printf 'repo:x@1/y@2 line\n' | REDACT_CI_GITHUB_REPO_ID="2" redaction::redact)" = 'repo:x@1/y@*** line' ]
 }
