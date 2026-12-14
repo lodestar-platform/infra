@@ -74,24 +74,46 @@ sentinel_ids() { sed -i -e 's/"id":111/"id":"SENTINEL-111"/' -e 's/"id":222/"id"
   cmp "$D/expected.tf" "$D/github/imports.local.tf"
 }
 
-# Today's behaviour, pinned even though it looks wrong (candidate findings, no fix named in the plan):
-@test "a rulesets call that fails on a PUBLIC repository is read as none, quietly (candidate finding)" {
-  # bug: fixed in I2b
-  sed -i -e 's|printf .infra false\\ndeploy true\\n.|printf '"'"'infra false\\ndeploy false\\n'"'"'|' "$D/bin/gh"
+PUBLIC_DEPLOY="s|printf .infra false\\ndeploy true\\n.|printf 'infra false\\ndeploy false\\n'|"
+
+@test "a rulesets call that fails with 403 on a PUBLIC repository is an error, and no file is written" {
+  sed -i -e "$PUBLIC_DEPLOY" "$D/bin/gh"
+  PATH="$D/bin:$PATH" run --separate-stderr "$D/s/github-import-ids.sh" o
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"error: cannot list the rulesets of deploy"* ]]
+  [ ! -e "$D/github/imports.local.tf" ]
+}
+
+@test "a rulesets call that fails with 403 on a private repository is none (success)" {
   PATH="$D/bin:$PATH" run --separate-stderr "$D/s/github-import-ids.sh" o
   [ "$status" -eq 0 ]
-  [ "$output" = "wrote 2 import blocks" ]
   [ -z "$stderr" ]
   run ! grep -qF '"deploy"' "$D/github/imports.local.tf"
 }
 
-@test "the file is truncated before the reads, so a failed run leaves only the header (candidate finding)" {
-  # bug: fixed in I2b
-  printf 'import {\n  id = "SENTINEL-old"\n}\n' > "$D/github/imports.local.tf"
-  sed -i -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
-    -e 's|printf .infra false\\ndeploy true\\n.|printf '"'"'infra false\\ndeploy false\\n'"'"'|' "$D/bin/gh"
+@test "a failed repository list is an error and keeps the old file" {
+  printf 'SENTINEL-old\n' > "$D/github/imports.local.tf"
+  sed -i -e 's|"api orgs/o/repos"\*) .*|"api orgs/o/repos"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' "$D/bin/gh"
+  PATH="$D/bin:$PATH" run --separate-stderr "$D/s/github-import-ids.sh" o
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"error: cannot list the repositories of o"* ]]
+  [ "$(cat "$D/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
+@test "a failed deployment-policies call (500) is an error and keeps the old file" {
+  printf 'SENTINEL-old\n' > "$D/github/imports.local.tf"
+  sed -i -e 's|"api repos/o/infra/environments/prod/deployment-branch-policies") .*|"api repos/o/infra/environments/prod/deployment-branch-policies") echo "gh: HTTP 500" >\&2; exit 1 ;;|' "$D/bin/gh"
   PATH="$D/bin:$PATH" run "$D/s/github-import-ids.sh" o
-  [ "$status" -ne 0 ]
-  run ! grep -q SENTINEL-old "$D/github/imports.local.tf"
-  [ "$(grep -c '^import' "$D/github/imports.local.tf")" -eq 2 ]
+  [ "$status" -eq 1 ]
+  [ "$(cat "$D/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
+@test "an error mid-loop keeps the old file, leaves no temp file, and exits 1" {
+  printf 'SENTINEL-old\n' > "$D/github/imports.local.tf"
+  sed -i -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
+    -e "$PUBLIC_DEPLOY" "$D/bin/gh"
+  PATH="$D/bin:$PATH" run "$D/s/github-import-ids.sh" o
+  [ "$status" -eq 1 ]
+  [ "$(cat "$D/github/imports.local.tf")" = "SENTINEL-old" ]
+  [ "$(ls "$D/github")" = "imports.local.tf" ]
 }
