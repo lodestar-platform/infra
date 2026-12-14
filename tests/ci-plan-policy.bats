@@ -91,6 +91,18 @@ plan() {
   run ! grep -q SENTINEL "${S}"
 }
 
+@test "github-destroy: any github_* type, including the deployment policy and the organization permissions" {
+  for t in github_repository_environment_deployment_policy github_actions_organization_permissions github_actions_organization_workflow_permissions; do
+    one_change "${t}" delete
+    : > "${S}"
+    ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    [ "${status}" -eq 3 ]
+    grep -qxF -- "- github-destroy: ${t}.x (delete)" "${S}"
+    ALLOW_GITHUB_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    [ "${status}" -eq 0 ]
+  done
+}
+
 @test "github-destroy: an update of a repository passes" {
   one_change github_repository update
   run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
