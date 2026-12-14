@@ -76,6 +76,7 @@ sentinel_ids() { sed -i -e 's/"id":111/"id":"SENTINEL-111"/' -e 's/"id":222/"id"
 
 # Today's behaviour, pinned even though it looks wrong (candidate findings, no fix named in the plan):
 @test "a rulesets call that fails on a PUBLIC repository is read as none, quietly (candidate finding)" {
+  # bug: fixed in I2b
   sed -i -e 's|printf .infra false\\ndeploy true\\n.|printf '"'"'infra false\\ndeploy false\\n'"'"'|' "$D/bin/gh"
   PATH="$D/bin:$PATH" run --separate-stderr "$D/s/github-import-ids.sh" o
   [ "$status" -eq 0 ]
@@ -85,6 +86,7 @@ sentinel_ids() { sed -i -e 's/"id":111/"id":"SENTINEL-111"/' -e 's/"id":222/"id"
 }
 
 @test "the file is truncated before the reads, so a failed run leaves only the header (candidate finding)" {
+  # bug: fixed in I2b
   printf 'import {\n  id = "SENTINEL-old"\n}\n' > "$D/github/imports.local.tf"
   sed -i -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' \
     -e 's|printf .infra false\\ndeploy true\\n.|printf '"'"'infra false\\ndeploy false\\n'"'"'|' "$D/bin/gh"

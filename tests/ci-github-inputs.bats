@@ -68,6 +68,8 @@ STUB
   APPVAR="" run --separate-stderr "$S" o
   [ "$status" -eq 1 ]
   [[ "$output" == *"::error::a private input is empty"* ]]
+  # bug: fixed in I2d (the empty value is masked as a bare ::add-mask:: line before the refusal)
+  grep -qx '::add-mask::' <<<"$output"
   [ ! -s "$GITHUB_ENV" ]
   run ! grep -q SENTINEL-token <<<"$output$stderr"
 }

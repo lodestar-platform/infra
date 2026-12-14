@@ -85,6 +85,7 @@ sh() {
 }
 
 @test "mask_json: a name that is not set masks nothing and succeeds (an unset input is silent)" {
+  # bug: recorded in OPEN (apply path, a later PR of its own)
   run sh 'CI_MASK_JSON=NOPE' -- 'mask_json; echo "rc=$?"'
   [ "$output" = "rc=0" ]
 }
