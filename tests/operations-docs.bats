@@ -87,6 +87,19 @@ oldblocks() {
     -e "s/export LODESTAR_SUB_PREFIX=[^[:cntrl:]]*\f//" \
     -e 's/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}" "${LODESTAR_SUB_PREFIX}"/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}"/' \
     -e "s/tofu -chdir=envs\/apps import 'module.github_wif.google_service_account_iam_member.drift[^[:cntrl:]]*\f//" \
+    -e 's/\bGCP_CI_WIF_PROVIDER\b/GCP_APPS_PLANNER_WIF_PROVIDER/g' \
+    -e 's/\bGCP_CI_SA\b/GCP_APPS_PLANNER_SA/g' \
+    -e 's/\bTF_PROJECT_ID\b/GCP_APPS_PROJECT_ID/g' \
+    -e 's/\bTF_PROJECT_NUMBER\b/GCP_APPS_PROJECT_NUMBER/g' \
+    -e 's/\bTF_BILLING_ACCOUNT\b/GCP_APPS_BILLING_ACCOUNT/g' \
+    -e 's/\bTF_BUDGET_ID\b/GCP_APPS_BUDGET_ID/g' \
+    -e 's/\bTF_BUDGET_DISPLAY_NAME\b/GCP_APPS_BUDGET_DISPLAY_NAME/g' \
+    -e 's/\bTF_GITHUB_OWNER_ID\b/GCP_APPS_GITHUB_OWNER_ID/g' \
+    -e 's/\bTF_GITHUB_REPO_ID\b/GCP_APPS_GITHUB_REPO_ID/g' \
+    -e 's/\bTF_STATE_BUCKET\b/GCP_APPS_STATE_BUCKET/g' \
+    -e 's/\bTF_STATE_KMS_KEY_ID\b/GCP_APPS_STATE_KMS_KEY_ID/g' \
+    -e 's/\bTF_REGION\b/GCP_APPS_REGION/g' \
+    -e 's/\bTF_ZONE\b/GCP_APPS_ZONE/g' \
     -e 's/make secrets\f/make secrets-check\f/' \
     -e 's/# Repository variables\f//' \
     -e 's/# Environment variables (the same provider, a different deployer each)\f//' \
@@ -100,7 +113,7 @@ oldblocks() {
     -e 's|gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < ~/Downloads/<the-file>.private-key.pem \\\f  \&\& rm -f ~/Downloads/<the-file>.private-key.pem|KEY_FILE="${HOME}/Downloads/paste-the-file-name.private-key.pem"\fgh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < "${KEY_FILE}" \\\f  \&\& rm -f "${KEY_FILE}"|'
 }
 
-@test "every fenced block of the old file (with the 8 documented edits) is still in the new set, verbatim, once" {
+@test "every fenced block of the old file (with the documented edits) is still in the new set, verbatim, once" {
   oldblocks | LC_ALL=C sort > "$BATS_TEST_TMPDIR/old"
   blocks "${NEW[@]}" | LC_ALL=C sort > "$BATS_TEST_TMPDIR/new"
   [ "$(wc -l < "$BATS_TEST_TMPDIR/old")" -gt 100 ]
