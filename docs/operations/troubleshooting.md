@@ -50,6 +50,7 @@
 | `scripts/github-import-ids.sh` stops with `error: cannot list the repositories of <org>` | the organization's repository list could not be read: a wrong org name, no access, or a rate limit | check the org name and `gh auth status`, then rerun; the previous `github/imports.local.tf` was kept |
 | `scripts/github-import-ids.sh` stops with `error: cannot list the environments of <repo>` | the environments call failed on a public repository (a private one answers 403 and counts as none) | as above; the previous `github/imports.local.tf` was kept |
 | a `grep '^Plan:'` on tofu output prints nothing | tofu prints `Plan:` in bold, so a color code comes before it and `^Plan:` never matches | add `-no-color` to the tofu command (`tofu -chdir=bootstrap plan -input=false -no-color 2>&1 \| grep -E '^Plan:\|No changes\|^Error'`); the test `piped tofu commands in the docs use -no-color` in `tests/operations-docs.bats` fails on any piped tofu command in the docs without it |
+| `gh secret set` prints `HTTP 403: Resource not accessible by personal access token` | an apply token is exported as `GITHUB_TOKEN` (or `GH_TOKEN`): `gh` prefers it over its stored login, and the fine-grained apply token cannot write secrets | `unset GITHUB_TOKEN GH_TOKEN`, then rerun the command |
 
 ## 11. Troubleshooting
 
