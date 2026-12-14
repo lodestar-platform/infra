@@ -71,7 +71,7 @@ export PATH="${PWD}/.tools/bin:${PATH}"
 completeness, not from the session: the owner's own install command for `yq`, `helm` and `kubectl` is not in
 the record, so the no-argument form here is the documented one.)
 
-✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's
+✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, shfmt, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's
 root. It needs `uv`, `curl`, `make` and `bash`.
 
 ```bash

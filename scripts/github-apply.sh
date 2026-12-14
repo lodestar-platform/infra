@@ -17,20 +17,20 @@ if ! { : </dev/tty; } 2>/dev/null; then
   exit 2
 fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$(dirname "$here")"
+root="$(dirname "${here}")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-export GH_TOKEN="$GITHUB_TOKEN"
-for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "$v=false"; done
+export GH_TOKEN="${GITHUB_TOKEN}"
+for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
 
 # The private inputs: the CI script writes TF_VAR_* lines to $GITHUB_ENV; read them back without printing.
-GITHUB_ENV="$work/env" "$here/ci-github-inputs.sh" >/dev/null
-while IFS='=' read -r k v; do export "$k=$v"; done <"$work/env"
+GITHUB_ENV="${work}/env" "${here}/ci-github-inputs.sh" >/dev/null
+while IFS='=' read -r k v; do export "${k}=${v}"; done <"${work}/env"
 
-"$here/github-import-ids.sh" >/dev/null
-tofu -chdir="$root/github" init -no-color -input=false >/dev/null
-tofu -chdir="$root/github" plan -no-color -input=false -out="$work/plan" >/dev/null
-tofu -chdir="$root/github" show -no-color -json "$work/plan" >"$work/plan.json"
+"${here}/github-import-ids.sh" >/dev/null
+tofu -chdir="${root}/github" init -no-color -input=false >/dev/null
+tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
+tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
 
 # Counts and one line per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
 # that only sensitivity markers differ; never a value.
@@ -54,23 +54,23 @@ jq -r '
         (if ($k | length) > 0 then " (changed: \($k[:8] | join(", "))" + (if ($k | length) > 8 then ", +\($k | length - 8) more" else "" end) + ")"
          elif $sens then " (sensitivity only: same values)" else "" end)
       else "" end))
-' "$work/plan.json"
+' "${work}/plan.json"
 
 if [[ "${GITHUB_APPLY_SHOW_FULL:-}" == 1 ]]; then
   echo "The full plan below holds IDs; keep it on this screen and do not paste it anywhere."
-  tofu -chdir="$root/github" show -no-color "$work/plan"
+  tofu -chdir="${root}/github" show -no-color "${work}/plan"
 fi
 
 code=0
-"$here/ci-plan-policy.sh" "$work/plan.json" "$work/policy.md" >/dev/null || code=$?
-if [[ "$code" -eq 1 ]]; then # no summary file is written on this path
+"${here}/ci-plan-policy.sh" "${work}/plan.json" "${work}/policy.md" >/dev/null || code=$?
+if [[ "${code}" -eq 1 ]]; then # no summary file is written on this path
   echo "✗ the policy check failed (unreadable plan JSON); nothing was applied" >&2
   exit 1
 fi
-cat "$work/policy.md"
-if [[ "$code" -ne 0 ]]; then
+cat "${work}/policy.md"
+if [[ "${code}" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
-  exit "$code"
+  exit "${code}"
 fi
 echo "Policy: no hits."
 
@@ -80,8 +80,11 @@ confirm_word() {
   printf '%s' "$1"
   read -r answer </dev/tty || answer=""
   echo
-  [[ "$answer" == "$2" ]]
+  [[ "${answer}" == "$2" ]]
 }
-if ! confirm_word "Type apply to apply this plan: " apply; then echo "Not applied."; exit 0; fi
-tofu -chdir="$root/github" apply -no-color -input=false "$work/plan" >/dev/null
+if ! confirm_word "Type apply to apply this plan: " apply; then
+  echo "Not applied."
+  exit 0
+fi
+tofu -chdir="${root}/github" apply -no-color -input=false "${work}/plan" >/dev/null
 echo "Applied."

@@ -26,7 +26,7 @@ help:
 	  policy-check "checkov over the roots; tests excluded, a parse failure fails" \
 	  lint "tofu-lint, then policy-check" \
 	  test "tofu test per root with a tests/ directory, then bats tests/" \
-	  scripts-lint "shellcheck over scripts/*.sh" \
+	  scripts-lint "shellcheck, then shfmt -d (never rewrites), over scripts/*.sh and scripts/lib/*.sh" \
 	  secrets-check "gitleaks over the git history" \
 	  actions-check "actionlint and zizmor (offline) over .github/" \
 	  names-check "Report the names that break NAMING.md (report-only for now)" \
@@ -87,6 +87,7 @@ endif
 
 scripts-lint:
 	@shellcheck scripts/*.sh scripts/lib/*.sh
+	@shfmt -d -i 2 -ci scripts/*.sh scripts/lib/*.sh
 
 secrets-check:
 	@gitleaks git --redact --no-banner .

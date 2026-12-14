@@ -26,6 +26,11 @@ repos:
         entry: ./.tools/bin/shellcheck
         language: system
         files: ^scripts/.*\.sh$
+      - id: shfmt
+        name: shfmt
+        entry: ./.tools/bin/shfmt -d -i 2 -ci
+        language: system
+        files: ^scripts/.*\.sh$
       - id: gitleaks
         name: gitleaks
         entry: ./.tools/bin/gitleaks git --pre-commit --staged --redact --no-banner
