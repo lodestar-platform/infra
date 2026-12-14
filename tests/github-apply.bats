@@ -57,7 +57,7 @@ run_apply_tty() {
   [ "${status}" -eq 0 ]
   out="${output}"
   grep -q '^Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace\.$' <<<"${output}"
-  grep -q 'Type apply to apply this plan' <<<"${output}"
+  grep -q 'Type apply to continue' <<<"${output}"
   run ! grep -E '900[1-4]|tok-secret-123' <<<"${out}"
   [ "$(grep -c . "${TOFU_LOG}")" -eq 4 ]
   sed -n 1p "${TOFU_LOG}" | grep -q ' init '
@@ -100,7 +100,7 @@ run_apply_tty() {
   echo '{"resource_changes":[]}' > "${PLAN_JSON}"
   run_apply_tty apply
   [ "${status}" -eq 1 ]
-  grep -qx '✗ the policy check failed (unreadable plan JSON); nothing was applied' <<<"${output}"
+  grep -q 'github-apply.sh: .*✗.* the policy check failed (unreadable plan JSON); nothing was applied' <<<"${output}"
   run ! grep -q 'Policy: hit' <<<"${output}"
   run ! grep -q 'Type apply' <<<"${output}"
   run ! grep -q ' apply ' "${TOFU_LOG}"
@@ -179,4 +179,43 @@ JSON
   [ "${status}" -eq 0 ]
   grep -qx 'Not applied\.' <<<"${output}"
   run ! grep -q ' apply ' "${TOFU_LOG}"
+}
+
+# I5b: the library's output and behaviour (stderr only; stdout data lines are pinned above).
+@test "-h prints the usage and exits 0; an unknown argument is a usage error, exit 2, nothing run" {
+  run bash "${D}/scripts/github-apply.sh" -h
+  [ "${status}" -eq 0 ]
+  grep -q '^Usage: GITHUB_TOKEN=' <<<"${output}"
+  PATH="${D}/bin:${PATH}" GITHUB_TOKEN=tok-secret-123 run bash "${D}/scripts/github-apply.sh" --nope
+  [ "${status}" -eq 2 ]
+  grep -q 'github-apply.sh: .*unexpected argument: --nope' <<<"${output}"
+  [ ! -s "${TOFU_LOG}" ]
+}
+
+@test "a missing GITHUB_TOKEN names the variable in the library's format, exit 2, never the value" {
+  PATH="${D}/bin:${PATH}" run env -u GITHUB_TOKEN bash "${D}/scripts/github-apply.sh"
+  [ "${status}" -eq 2 ]
+  grep -q 'github-apply.sh: .*GITHUB_TOKEN is not set' <<<"${output}"
+}
+
+@test "a wrong answer says why on stderr (the typed word, never a token) and still exits 0 with Not applied." {
+  run_apply_tty yes
+  [ "${status}" -eq 0 ]
+  grep -q "not confirmed (you typed 'yes', not apply); nothing was changed" <<<"${output}"
+  run ! grep -q 'tok-secret-123' <<<"${output}"
+}
+
+@test "a failing tofu step is reported once with its file:line and the plan files are removed" {
+  mkdir -p "${D}/tmp"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "${D}/bin/tofu"
+  TMPDIR="${D}/tmp" run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q 'scripts/github-apply.sh:[0-9]*: command failed (exit 1)' <<<"${output}"
+  [ -z "$(ls -A "${D}/tmp")" ]
+}
+
+@test "it sources the library and never hard-codes the organization or a retry (no gh call of its own)" {
+  grep -q 'source "${here}/lib/common.sh"' "${ROOT}/scripts/github-apply.sh"
+  run ! grep -q 'lodestar-platform' "${ROOT}/scripts/github-apply.sh"
+  run ! grep -Eq '(^|[^_a-z])gh ' "${ROOT}/scripts/github-apply.sh"
 }
