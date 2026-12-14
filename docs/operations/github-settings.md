@@ -71,9 +71,9 @@ unset GITHUB_TOKEN
 
 Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
 printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...`, one line per change and the policy
-result, then asks `Type apply to apply this plan:`. Only `apply` applies the saved plan; anything else exits 0 and applies
+result, then asks `Type apply to continue:`. Only `apply` applies the saved plan; anything else prints `✗ not confirmed (you typed '<word>', not apply); nothing was changed` on stderr, then `Not applied.`, exits 0 and applies
 nothing. The answer is read from the terminal only: a pipe (`yes apply | make github-apply`) no longer answers it, and with no
-terminal the script prints `Not applied: no terminal.` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
+terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
 
 If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
