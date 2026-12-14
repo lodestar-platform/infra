@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # The apply path against the real, pinned tofu (.tools/bin/tofu, made by `make tools`), with no cloud: a fixture root
 # under BATS_TEST_TMPDIR holds one builtin terraform_data resource (no provider, so no network), local state, and an
 # `encryption` block with a throwaway pbkdf2 passphrase. ci-plan.sh -> ci-plan-encrypted.sh -> ci-apply.sh run on it

@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Proves that the split of the old operations runbook into docs/operations/ lost nothing: every fenced block, Expect
 # line, table row and heading of the pre-split file (tests/fixtures/operations-runbook.pre-split.md, a committed
 # copy so a shallow clone needs no git history) is in the new set. Also: links resolve, blocks parse, no new style
@@ -50,7 +52,7 @@ bashfiles() {
 }
 
 # GitHub heading slug
-slug() { tr 'A-Z' 'a-z' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
+slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
 
 # usage: headings <file>...: heading text without its number
 headings() { outside "$@" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//; s/^[0-9]+(\.[0-9]+)*\.? +//' | LC_ALL=C sort -u; }
@@ -207,7 +209,7 @@ oldblocks() {
 
 @test "every bash block passes bash -n" {
   bashfiles "$BATS_TEST_TMPDIR/b"
-  [ "$(ls "$BATS_TEST_TMPDIR/b" | wc -l)" -gt 100 ]
+  [ "$(find "$BATS_TEST_TMPDIR/b" -mindepth 1 -maxdepth 1 | wc -l)" -gt 100 ]
   for f in "$BATS_TEST_TMPDIR"/b/*.sh; do bash -n "$f" || { echo "bash -n failed: $f"; return 1; }; done
 }
 

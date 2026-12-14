@@ -1,4 +1,7 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2012 # lists the module's own .tf files; ls fails on no match, which printf of the glob would not
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # The applier's role lists (modules/gcp-ci-applier/roles/<root>.json) against each root's module tree. Offline.
 # Why each role is there: docs/operations/ci-applier-roles.md.
 
@@ -60,7 +63,7 @@ tree() {
 
 # usage: rolelines <root>: "<file>\t<enclosing resource type or ->\t<expression>" for every *role(s) = line
 rolelines() {
-  cd "$ROOT"
+  cd "$ROOT" || return 1
   tree "$1" | xargs awk '
     FNR == 1 { t = "-" }
     /^resource "/ { t = $2; gsub(/"/, "", t) }
@@ -162,8 +165,8 @@ granted() {
 @test "every roles/ literal in a tree is counted by a grant" {
   for r in apps prod; do
     lits="$(cd "$ROOT" && tree "$r" | xargs grep -ohE '"roles/[A-Za-z0-9_.]+"' | tr -d '"' | LC_ALL=C sort -u)"
-    seen="$( { granted "$r" | grep -v '^KEY ' | cut -f2; rolelines "$r" | awk -F'\t' '{ print $3 }' | tr -d '"'; } | LC_ALL=C sort -u)"
-    left="$(LC_ALL=C comm -23 <(printf '%s\n' "$lits") <(printf '%s\n' "$seen"))"
+    granted_roles="$( { granted "$r" | grep -v '^KEY ' | cut -f2; rolelines "$r" | awk -F'\t' '{ print $3 }' | tr -d '"'; } | LC_ALL=C sort -u)"
+    left="$(LC_ALL=C comm -23 <(printf '%s\n' "$lits") <(printf '%s\n' "$granted_roles"))"
     [ -z "$left" ] || { echo "$r: role literal(s) no grant accounts for: $left"; return 1; }
   done
 }

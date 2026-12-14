@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/github-apply.sh against stub gh and tofu on PATH: nothing here reaches GitHub or a backend.
 
 bats_require_minimum_version 1.5.0

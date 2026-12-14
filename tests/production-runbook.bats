@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Static checks of docs/production-runbook.md: links resolve, code blocks parse in bash and zsh, and the
 # style rules hold (no comments, braced variables, printf, an Expect line after every block, no real values).
 
@@ -20,12 +22,12 @@ blocks() {
 }
 
 # GitHub heading slug
-slug() { tr 'A-Z' 'a-z' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
+slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
 
 @test "the runbook exists and has a block per step" {
   [ -f "$DOC" ]
   blocks "$BATS_TEST_TMPDIR/b"
-  [ "$(ls "$BATS_TEST_TMPDIR/b" | wc -l)" -gt 30 ]
+  [ "$(find "$BATS_TEST_TMPDIR/b" -mindepth 1 -maxdepth 1 | wc -l)" -gt 30 ]
 }
 
 @test "every relative link resolves, anchors included" {

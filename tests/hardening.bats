@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Static checks for the L1.4 hardening that a mock-provider test cannot see. Offline.
 
 bats_require_minimum_version 1.5.0

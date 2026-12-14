@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-github-inputs.sh against a stub gh on PATH (contract: its GITHUB_ENV keys, its ::add-mask:: lines and their
 # order). Every ID is a SENTINEL-* literal. Nothing here reaches GitHub.
 #   ADMIN, APPVAR  what the stub answers for the first admin id and for RELEASE_APP_ID ("" answers nothing)

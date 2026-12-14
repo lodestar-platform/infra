@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-plan-policy.sh over hand-written `tofu show -json` fixtures (tests/fixtures/plans/*.json). Offline.
 # Every fixture carries SENTINEL-VALUE-DO-NOT-PRINT in its attribute values; no path may print it.
 

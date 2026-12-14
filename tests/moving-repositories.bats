@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # docs/operations/moving-repositories.md against the code: its plan counts are derived from the modules and roots, the
 # transfer owner ID is wired in every root and every workflow job that sets the owner ID, the Actions allow-list is
 # what the workflows use, and the removed repository-name input is gone.

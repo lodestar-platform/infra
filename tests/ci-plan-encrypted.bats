@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-plan-encrypted.sh against real plans that the pinned tofu makes here, offline, from
 # tests/fixtures/plans/{plain,encrypted}/main.tf (no provider, local backend; README.md there).
 

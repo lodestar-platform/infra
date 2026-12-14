@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-changed.sh: which root's plan a pull request's changed files trigger.
 
 setup() {

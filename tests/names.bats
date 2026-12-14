@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/names.sh, the names gate (NAMING.md section 17). Each test builds a throwaway git repository in BATS_TEST_TMPDIR, copies the
 # script and NAMING.md into it (so the toplevel is the scratch repository) and tracks only the files the test names: the gate reads git ls-files.
 # Per rule: one violating tree is reported with its rule id and one conforming tree is not; then the modes, the exceptions, the tree and the checksum.

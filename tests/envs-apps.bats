@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Static checks on envs/apps (imports use variables only; targets exist) and the mock-provider
 # composition test. Offline: no credentials, no API calls.
 

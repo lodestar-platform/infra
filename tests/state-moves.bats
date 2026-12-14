@@ -1,4 +1,7 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2013 # the words are identifiers matched by [a-z_]+, never spaces or globs
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # bootstrap/ is the LIVE root holding the owner's state bucket. Its plan must show moves only, so every
 # resource it held before the module refactor either keeps its address there or has a moved block into the module.
 
@@ -57,7 +60,7 @@ PM="modules/gcp-ci-planner/main.tf"
   [ "$got" = "$want" ] || { diff <(echo "$want") <(echo "$got"); false; }
   # for_each'd resources are imported per instance, the others once
   for r in $(grep -B3 -E '^  for_each = ' "$ROOT/$PM" | sed -nE 's/^resource "([a-z_]+)" "([a-z_]+)" \{$/\1.\2/p'); do
-    grep -qF "to       = module.ci_planner.$r[each.key]" "$B/imports.tf" || { echo "$r: not imported per instance"; false; }
+    grep -qF "to       = module.ci_planner.${r}[each.key]" "$B/imports.tf" || { echo "$r: not imported per instance"; false; }
   done
 }
 

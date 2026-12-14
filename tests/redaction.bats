@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/lib/redaction.sh pinned directly (contracts: lib/redaction.sh). Every secret-like value is a SENTINEL-* literal.
 # Each case runs in `env -i bash -c` so no TF_VAR_* or REDACT_* of the caller leaks in, and so exports are visible.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Static checks of the github/ root's repository map (its imports keep a mock-provider test from planning it). Offline.
 
 bats_require_minimum_version 1.5.0

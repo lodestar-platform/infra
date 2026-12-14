@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/github-settings-check.sh against a stub gh on PATH: canned JSON per endpoint, nothing reaches GitHub.
 # The stub answers `gh api <path>` from $D/api/<path with / ? = replaced by _>; a file named <that>.403 answers 403.
 

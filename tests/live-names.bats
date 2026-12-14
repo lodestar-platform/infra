@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # The workflows read each CI secret and variable by its new name, else the old one (task I8e1): `${{ secrets.NEW || secrets.OLD }}`.
 # tests/fixtures/live-names.tsv is the table: kind, new name, old name, GitHub environment. I8e2 drops the old names and this file's third column.
 
@@ -28,7 +29,7 @@ without_mode() { sed -e "s/$(sed 's/[][\.*^$/|&]/\\&/g' <<<"$MODE")/MODE/g" "$1"
 }
 
 @test "every table row is read by some workflow, as the pair and as a bare old name nowhere" {
-  while IFS=$'\t' read -r kind new old env; do
+  while IFS=$'\t' read -r kind new old _; do
     [[ "$kind" == '#'* ]] && continue
     k=secrets; [ "$kind" = variable ] && k=vars
     grep -qF "${k}.${new} || ${k}.${old}" "${WF[@]}" || { echo "${kind} ${new} || ${old} is read by no workflow"; return 1; }
@@ -43,7 +44,7 @@ without_mode() { sed -e "s/$(sed 's/[][\.*^$/|&]/\\&/g' <<<"$MODE")/MODE/g" "$1"
 }
 
 @test "no env key of a workflow is a bare old name, and the missing-check loops name the new ones" {
-  while IFS=$'\t' read -r kind new old env; do
+  while IFS=$'\t' read -r kind new old _; do
     [[ "$kind" == '#'* ]] && continue
     run ! grep -E "^ +${old}: " "${WF[@]}"
   done <"$TSV"

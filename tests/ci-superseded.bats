@@ -1,13 +1,14 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-superseded.sh against a throwaway git repository: is this run's apply of a root superseded?
 
 bats_require_minimum_version 1.5.0
 
 setup() {
   SCRIPT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/scripts/ci-superseded.sh"
-  cd "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return 1
   git init -q -b main repo
-  cd repo
+  cd repo || return 1
   git config user.email ci@example.invalid
   git config user.name ci
   export GITHUB_OUTPUT="$BATS_TEST_TMPDIR/out"
@@ -97,7 +98,7 @@ commit() { for f in "$@"; do mkdir -p "$(dirname "$f")"; echo "$RANDOM" >> "$f";
 # usage: approved_clone <sha>: clone the remote into work, detach to <sha>, assert HEAD
 approved_clone() {
   git clone -q --branch main "$BATS_TEST_TMPDIR/remote.git" "$BATS_TEST_TMPDIR/work"
-  cd "$BATS_TEST_TMPDIR/work"
+  cd "$BATS_TEST_TMPDIR/work" || return 1
   # the detach of apply.yml's "Check out this run's commit", without a checkout: HEAD to the commit, then its tree
   git update-ref --no-deref HEAD "$1"
   git read-tree --reset -u HEAD

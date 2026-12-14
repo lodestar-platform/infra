@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/github-import-ids.sh against a stub gh on PATH: nothing here reaches GitHub.
 
 bats_require_minimum_version 1.5.0

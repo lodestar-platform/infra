@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Golden files for every exit path of the apply-path scripts (contract C01, task I1b): ci-apply.sh, ci-plan.sh,
 # ci-plan-policy.sh and ci-plan-encrypted.sh against stub tofu binaries on PATH. Nothing here reaches a cloud API.
 #

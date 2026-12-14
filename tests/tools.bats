@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # Installer tests for scripts/tools.sh. Offline: pins point at local file:// artifacts
 # (TOOLS_PROTO=file lets curl read them); nothing here touches the network.
 
@@ -117,7 +118,7 @@ PY
 }
 
 @test "every shipped pin has a 64-hex sha256 or a hashed requirements file" {
-  while IFS=$'\t' read -r name ver plat url sha; do
+  while IFS=$'\t' read -r name ver _ url sha; do
     case "$name" in '#'*|'') continue ;; esac
     if [[ "$url" == uv:python ]]; then continue; fi
     if [[ "$url" == uv:* ]]; then

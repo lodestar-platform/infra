@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2030,SC2031 # bats runs each @test in its own subshell, so an export is per test by design
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-apply.sh against a stub tofu on PATH: nothing here reaches a cloud API.
 # The stub records its arguments (one per line, a blank line between calls) in $D/args and the mode of the
 # directory its output goes to in $D/mode. It prints SENTINEL-VALUE-DO-NOT-PRINT in a value line on stdout and in a
@@ -250,7 +252,7 @@ clean_output() {
   [ "$status" -eq 1 ]
   run "$SCRIPT" "$PLAN" "$SUM"
   [ "$status" -ne 0 ]
-  CI_PLAN_DIR= run "$SCRIPT" "$PLAN" "$SUM" "$S"
+  CI_PLAN_DIR="" run "$SCRIPT" "$PLAN" "$SUM" "$S"
   [ "$status" -ne 0 ]
   [ ! -e "$D/args" ]
   [ -z "$(ls -A "$D/rt")" ]

@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2030,SC2031 # bats runs each @test in its own subshell, so an export is per test by design
+# shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-plan.sh against a stub tofu on PATH: nothing here reaches a cloud API.
 # The stub writes a recognisable value into its plan output and into the attribute values of the JSON,
 # so the tests can prove neither reaches stdout, stderr or the summary.
@@ -249,7 +251,8 @@ JSON
 }
 
 @test "every leaf of a structured input is masked before tofu runs, and owner and repo too" {
-  export TF_VAR_services="$(services_json)" CI_MASK_JSON=TF_VAR_services
+  TF_VAR_services="$(services_json)"
+  export TF_VAR_services CI_MASK_JSON=TF_VAR_services
   run "$SCRIPT" "$D/summary.md"
   [ "$status" -eq 0 ]
   for leaf in shop-SENTINEL acme-SENTINEL/shop-SENTINEL 424242 777 repo:acme-SENTINEL@424242/shop-SENTINEL@777 \
@@ -260,7 +263,8 @@ JSON
 }
 
 @test "the leaves are redacted from an error line, and the unmasked JSON is never printed" {
-  export TF_VAR_services="$(services_json)" CI_MASK_JSON=TF_VAR_services
+  TF_VAR_services="$(services_json)"
+  export TF_VAR_services CI_MASK_JSON=TF_VAR_services
   TOFU_FAIL=leaf run "$SCRIPT" "$D/summary.md"
   [ "$status" -eq 1 ]
   out="$(grep -v '^::add-mask::' <<<"$output")"
@@ -281,7 +285,8 @@ JSON
 }
 
 @test "the summary file is redacted: a TF_VAR value and a leaf inside an address" {
-  export TF_VAR_services="$(services_json)" CI_MASK_JSON=TF_VAR_services TOFU_ADDR=1
+  TF_VAR_services="$(services_json)"
+  export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_ADDR=1
   run "$SCRIPT" "$D/summary.md"
   [ "$status" -eq 0 ]
   grep -qxF -- '- module.x.this["***:pull_request"]: create' "$D/summary.md"
@@ -289,7 +294,8 @@ JSON
 }
 
 @test "masking happens before tofu init" {
-  export TF_VAR_services="$(services_json)" CI_MASK_JSON=TF_VAR_services TOFU_NEED_MASK=1
+  TF_VAR_services="$(services_json)"
+  export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_NEED_MASK=1
   run "$SCRIPT" "$D/summary.md"
   [ "$status" -eq 0 ]
 }
