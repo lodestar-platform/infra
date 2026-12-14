@@ -56,7 +56,7 @@ run "ip_endpoint_can_be_disabled" {
   command = plan
 
   variables {
-    enable_public_endpoint = false
+    public_endpoint_enabled = false
   }
 
   assert {
@@ -283,8 +283,8 @@ run "insecure_rbac_bindings_can_be_allowed" {
   command = plan
 
   variables {
-    enable_insecure_binding_system_unauthenticated = true
-    enable_insecure_binding_system_authenticated   = true
+    insecure_binding_system_unauthenticated_enabled = true
+    insecure_binding_system_authenticated_enabled   = true
   }
 
   assert {
@@ -381,18 +381,18 @@ run "production_values_render" {
   command = plan
 
   variables {
-    cluster_name           = "prod"
-    location               = "europe-west1"
-    node_locations         = ["europe-west1-b", "europe-west1-c"]
-    location_policy        = "BALANCED"
-    min_node_count         = 1
-    max_node_count         = 2
-    spot                   = false
-    enable_public_endpoint = false
-    labels                 = { cluster = "prod" }
-    maintenance_start_time = "2026-12-01T00:00:00Z"
-    maintenance_end_time   = "2026-12-01T08:00:00Z"
-    maintenance_recurrence = "FREQ=WEEKLY;BYDAY=TU,WE"
+    cluster_name            = "prod"
+    location                = "europe-west1"
+    node_locations          = ["europe-west1-b", "europe-west1-c"]
+    location_policy         = "BALANCED"
+    min_node_count          = 1
+    max_node_count          = 2
+    spot                    = false
+    public_endpoint_enabled = false
+    labels                  = { cluster = "prod" }
+    maintenance_start_time  = "2026-12-01T00:00:00Z"
+    maintenance_end_time    = "2026-12-01T08:00:00Z"
+    maintenance_recurrence  = "FREQ=WEEKLY;BYDAY=TU,WE"
   }
 
   assert {

@@ -20,11 +20,11 @@ output "ci_service_account" {
 }
 
 output "applier_workload_identity_provider" {
-  description = "Workload Identity provider full name for apply.yml (null until enable_applier)."
+  description = "Workload Identity provider full name for apply.yml (null until applier_enabled)."
   value       = one(module.applier[*].applier_workload_identity_provider)
 }
 
 output "applier_service_account" {
-  description = "Applier service account e-mail (null until enable_applier)."
+  description = "Applier service account e-mail (null until applier_enabled)."
   value       = one(module.applier[*].applier_service_account)
 }

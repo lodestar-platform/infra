@@ -50,8 +50,8 @@ variable "allowed_environment" {
   }
 
   validation {
-    condition     = var.allowed_environment == null || (!var.enable_previews && (!var.enable_drift || toset(coalesce(var.drift_environments, var.environments)) == toset([var.allowed_environment])))
-    error_message = "With allowed_environment set, enable_previews must be off, and enable_drift is allowed only with drift_environments exactly [allowed_environment]: any other provider admits other environment subjects into the same pool."
+    condition     = var.allowed_environment == null || (!var.previews_enabled && (!var.drift_enabled || toset(coalesce(var.drift_environments, var.environments)) == toset([var.allowed_environment])))
+    error_message = "With allowed_environment set, previews_enabled must be off, and drift_enabled is allowed only with drift_environments exactly [allowed_environment]: any other provider admits other environment subjects into the same pool."
   }
 }
 
@@ -133,13 +133,13 @@ variable "create_custom_connect_role" {
   default     = false
 }
 
-variable "enable_previews" {
+variable "previews_enabled" {
   type        = bool
   description = "Create the pull request preview provider and deployer."
   default     = false
 }
 
-variable "enable_drift" {
+variable "drift_enabled" {
   type        = bool
   description = "Create one live-drift provider and reader per environment."
   default     = false
@@ -147,7 +147,7 @@ variable "enable_drift" {
 
 variable "drift_environments" {
   type        = list(string)
-  description = "Environments that get a drift reader when enable_drift is on. null means every environment in var.environments."
+  description = "Environments that get a drift reader when drift_enabled is on. null means every environment in var.environments."
   default     = null
 
   validation {

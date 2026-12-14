@@ -71,7 +71,7 @@ plan() {
 
 @test "github-destroy: a delete of the SETTINGS_AS_CODE variable" {
   hit github-actions-variable-delete ALLOW_GITHUB_DESTROY \
-    '- github-destroy: module.repository["infra"].github_actions_variable.settings_as_code (delete)'
+    '- github-destroy: module.repository["infra"].github_actions_variable.this (delete)'
 }
 
 @test "github-destroy: a replace of a ruleset" {

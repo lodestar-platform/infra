@@ -9,5 +9,5 @@ The ring and the key carry `prevent_destroy = true`: losing the key makes every 
 unreadable (and Cloud KMS never deletes a ring or key name anyway). The `key_id` output waits for the
 grant (`depends_on`), so the cluster never references the key before the agent may use it.
 
-Inputs: `project_id`, `project_number` (digits only; both required), `region`, `key_ring_name`, `key_name`,
+Inputs: `project_id`, `project_number` (digits only; both required), `region`, `kms_key_ring_name`, `kms_key_name`,
 `rotation_period` (default `7776000s`). Outputs: `key_id`.

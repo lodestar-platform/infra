@@ -28,11 +28,11 @@ module "project" {
 module "gke_secrets_key" {
   source = "../../modules/gcp-gke-secrets-key"
 
-  project_id     = var.project_id
-  project_number = var.project_number
-  region         = var.region
-  key_ring_name  = "prod-gke"
-  key_name       = "prod-secrets"
+  project_id        = var.project_id
+  project_number    = var.project_number
+  region            = var.region
+  kms_key_ring_name = "prod-gke"
+  kms_key_name      = "prod-secrets"
 
   # The GKE service agent exists only once the container API is enabled; the key's grant to it waits for that.
   depends_on = [module.project]
@@ -92,11 +92,11 @@ module "gke" {
   maintenance_recurrence = "FREQ=WEEKLY;BYDAY=TU,WE"
 
   # A newly created cluster would get an internet-reachable IP endpoint; production uses the DNS endpoint only.
-  enable_public_endpoint = false
-  deletion_protection    = true
+  public_endpoint_enabled = false
+  deletion_protection     = true
 
-  enable_insecure_binding_system_unauthenticated = false
-  enable_insecure_binding_system_authenticated   = false
+  insecure_binding_system_unauthenticated_enabled = false
+  insecure_binding_system_authenticated_enabled   = false
 
   database_encryption_key = module.gke_secrets_key.key_id
 
@@ -118,8 +118,8 @@ module "github_wif" {
   deployer_account_ids       = { production = each.value.deployer_account_id }
   deployer_cluster_role      = "projects/${var.project_id}/roles/${local.dns_connect_role_id}"
   create_custom_connect_role = false
-  enable_previews            = false
-  enable_drift               = true
+  previews_enabled           = false
+  drift_enabled              = true
   drift_environments         = ["production"]
   drift_account_ids          = { production = "gh-drift-${each.key}" } # 12 to 29 characters for a 3 to 20 character key
 

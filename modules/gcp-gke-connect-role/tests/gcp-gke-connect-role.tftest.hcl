@@ -8,11 +8,11 @@ run "exact_role" {
   command = plan
 
   assert {
-    condition     = google_project_iam_custom_role.connect.role_id == "gkeDnsConnect" && google_project_iam_custom_role.connect.title == "GKE DNS endpoint connect" && google_project_iam_custom_role.connect.stage == "GA"
+    condition     = google_project_iam_custom_role.this.role_id == "gkeDnsConnect" && google_project_iam_custom_role.this.title == "GKE DNS endpoint connect" && google_project_iam_custom_role.this.stage == "GA"
     error_message = "role id, title and stage"
   }
   assert {
-    condition     = toset(google_project_iam_custom_role.connect.permissions) == toset(["container.clusters.get", "container.clusters.connect"])
+    condition     = toset(google_project_iam_custom_role.this.permissions) == toset(["container.clusters.get", "container.clusters.connect"])
     error_message = "get and connect only"
   }
 }

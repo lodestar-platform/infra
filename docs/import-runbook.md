@@ -55,7 +55,7 @@ rm -f bootstrap/bootstrap.tfplan
 ```
 
 If you applied the bootstrap before `serviceusage.googleapis.com` was added, `tofu -chdir=bootstrap plan -out=bootstrap.tfplan`
-now shows exactly `1 to add` (`google_project_service.apis["serviceusage.googleapis.com"]`). Apply that saved plan,
+now shows exactly `1 to add` (`google_project_service.this["serviceusage.googleapis.com"]`). Apply that saved plan,
 delete it, and wait 2-3 minutes for the API to propagate before step 2.
 
 If the apply fails with `SERVICE_DISABLED` right after the Cloud KMS API was enabled, wait a minute and
@@ -285,12 +285,12 @@ tofu -chdir=envs/apps plan
 Expected: `No changes. Your infrastructure matches the configuration.` Anything else: stop and paste it.
 
 ```bash
-tofu -chdir=envs/apps output
+tofu -chdir=envs/apps output -json github_variables | jq .
 rm -f envs/apps/import.tfplan
 ```
 
-The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
-`dns_endpoint`) are the GitHub variables from Platform Setup.
+The `github_variables` output (keys `GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+and the rest; `dns_endpoint` stays its own output) holds the GitHub variables from Platform Setup.
 
 ## 4. Three quick checks against the live setup
 

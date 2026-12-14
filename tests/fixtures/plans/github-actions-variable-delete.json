@@ -24,7 +24,7 @@
   },
   "resource_changes": [
     {
-      "address": "module.repository[\"infra\"].github_actions_variable.settings_as_code",
+      "address": "module.repository[\"infra\"].github_actions_variable.this",
       "type": "github_actions_variable",
       "change": {
         "actions": [

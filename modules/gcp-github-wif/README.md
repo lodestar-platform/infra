@@ -12,19 +12,19 @@ guide section 12.
 
 ## Optional parts (off by default)
 
-- `enable_previews`: provider `github-oidc-preview` (only `preview.yml`, environment `preview`) and the
+- `previews_enabled`: provider `github-oidc-preview` (only `preview.yml`, environment `preview`) and the
   `gh-deployer-preview` account.
-- `enable_drift`: per environment a provider `github-oidc-drift-<env>` (only `drift.yml` on `main`,
+- `drift_enabled`: per environment a provider `github-oidc-drift-<env>` (only `drift.yml` on `main`,
   environment `drift-<env>`) and a `gh-drift-<env>` reader holding only the connect role.
 
 Inputs: `project_id`, `project_number`, `github_owner_id`, `github_repo_id` (all required), `environments`, `pool_id`, `pool_display_name`, `provider_id`,
-`provider_display_name`, `deployer_cluster_role`, `create_custom_connect_role`, `enable_previews`,
-`enable_drift`, `allowed_environment` (also pins `assertion.environment` in the main provider; default
+`provider_display_name`, `deployer_cluster_role`, `create_custom_connect_role`, `previews_enabled`,
+`drift_enabled`, `allowed_environment` (also pins `assertion.environment` in the main provider; default
 `null`), `deployer_account_ids` (service account ID per environment; default `gh-deployer-<env>`), `drift_environments` (default `null`: every environment; else a subset) and `drift_account_ids` (default `gh-drift-<env>`).
 The module serves one repository. For several, call it once per repository with its own `pool_id`. Some names are
 project-wide, so every call in one project must follow these rules: pass `environments = ["production"]`; give each
 call a unique `deployer_account_ids` entry and, with drift on, a unique `drift_account_ids` entry (the default `gh-drift-<env>` collides); let at most one call set `create_custom_connect_role` (the role
-`gkeDnsConnect`); keep `enable_previews` off (`gh-deployer-preview`; refused while `allowed_environment` is set); `enable_drift` is allowed with `allowed_environment` only when `drift_environments` is exactly `[allowed_environment]` (refused
+`gkeDnsConnect`); keep `previews_enabled` off (`gh-deployer-preview`; refused while `allowed_environment` is set); `drift_enabled` is allowed with `allowed_environment` only when `drift_environments` is exactly `[allowed_environment]` (refused
 otherwise). Every deployer and drift ID, default or given, is validated to 6 to 30 characters.
 Outputs: `workload_identity_provider`, `deployer_emails`, `preview_workload_identity_provider`,
 `drift_workload_identity_providers`, `drift_service_accounts`, `drift_condition`, `drift_cluster_roles`, `drift_wif_members`.

@@ -14,7 +14,7 @@ setup() {
 }
 
 @test "the key output waits for the service agent grant" {
-  grep -q 'depends_on = \[google_kms_crypto_key_iam_member.gke_agent\]' "${ROOT}/modules/gcp-gke-secrets-key/outputs.tf"
+  grep -q 'depends_on = \[google_kms_crypto_key_iam_member.this\]' "${ROOT}/modules/gcp-gke-secrets-key/outputs.tf"
 }
 
 @test "the audit config never logs DATA_READ" {

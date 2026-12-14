@@ -10,17 +10,17 @@ mock_provider "google" {
 }
 
 variables {
-  project_id         = "my-project-id"
-  project_number     = "123456789012"
-  state_bucket_name  = "my-tofu-state-bucket"
-  billing_account    = "000000-000000-000000"
-  ci_github_owner_id = "111111111"
-  ci_github_repo_id  = "333333333"
-  import_ci_planner  = false
+  project_id        = "my-project-id"
+  project_number    = "123456789012"
+  state_bucket_name = "my-tofu-state-bucket"
+  billing_account   = "000000-000000-000000"
+  github_owner_id   = "111111111"
+  ci_github_repo_id = "333333333"
+  import_ci_planner = false
 }
 
 override_resource {
-  target = module.ci_planner.google_service_account.planner
+  target = module.ci_planner.google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-planner@my-project-id.iam.gserviceaccount.com"
     email = "tofu-planner@my-project-id.iam.gserviceaccount.com"
@@ -28,7 +28,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.applier[0].google_service_account.applier
+  target = module.applier[0].google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-applier@my-project-id.iam.gserviceaccount.com"
     email = "tofu-applier@my-project-id.iam.gserviceaccount.com"
@@ -39,11 +39,11 @@ run "apis_include_serviceusage" {
   command = plan
 
   assert {
-    condition     = contains(keys(google_project_service.apis), "serviceusage.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "serviceusage.googleapis.com")
     error_message = "Service Usage must be enabled (envs/apps bills requests to the project)"
   }
   assert {
-    condition     = length(google_project_service.apis) == 4
+    condition     = length(google_project_service.this) == 4
     error_message = "cloudkms, storage, serviceusage and secretmanager"
   }
 }
@@ -115,7 +115,7 @@ run "applier_enabled" {
   command = plan
 
   variables {
-    enable_applier = true
+    applier_enabled = true
   }
 
   assert {
@@ -141,7 +141,7 @@ run "conditions_use_the_owner_id_only" {
   command = plan
 
   variables {
-    ci_github_owner_id = "444444444"
+    github_owner_id = "444444444"
   }
 
   assert {
@@ -155,14 +155,80 @@ run "github_app_secrets_readable_only_by_the_planner" {
   command = plan
 
   assert {
-    condition     = toset(keys(google_secret_manager_secret.github_app)) == toset(["lodestar-github-app-id", "lodestar-github-key"])
+    condition     = toset(keys(google_secret_manager_secret.this)) == toset(["lodestar-github-app-id", "lodestar-github-key"])
     error_message = "exactly the two GitHub App secret containers"
   }
   assert {
-    condition = length(google_secret_manager_secret_iam_member.github_app_planner) == 2 && alltrue([
-      for _, b in google_secret_manager_secret_iam_member.github_app_planner :
+    condition = length(google_secret_manager_secret_iam_member.this) == 2 && alltrue([
+      for _, b in google_secret_manager_secret_iam_member.this :
       b.role == "roles/secretmanager.secretAccessor" && b.member == "serviceAccount:${module.ci_planner.ci_service_account}"
     ])
     error_message = "one secret-level secretAccessor member per secret, the planner only"
   }
+}
+
+# Deprecated until 2027-01-15: the old names still work, and the new ones win.
+run "deprecated_enable_applier_still_works" {
+  command = plan
+
+  variables {
+    enable_applier = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 1
+    error_message = "enable_applier alone creates the applier"
+  }
+}
+
+run "applier_enabled_wins_over_enable_applier" {
+  command = plan
+
+  variables {
+    applier_enabled = false
+    enable_applier  = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 0
+    error_message = "applier_enabled = false beats enable_applier = true"
+  }
+}
+
+run "deprecated_ci_github_owner_id_still_works" {
+  command = plan
+
+  variables {
+    github_owner_id    = null
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='555555555' && ")
+    error_message = "ci_github_owner_id alone is the owner id"
+  }
+}
+
+run "github_owner_id_wins_over_ci_github_owner_id" {
+  command = plan
+
+  variables {
+    github_owner_id    = "444444444"
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='444444444' && ")
+    error_message = "github_owner_id beats the deprecated name"
+  }
+}
+
+run "an_owner_id_is_required" {
+  command = plan
+
+  variables {
+    github_owner_id = null
+  }
+
+  expect_failures = [var.github_owner_id]
 }
