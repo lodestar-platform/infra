@@ -14,7 +14,10 @@ setup() {
   cat >> "${W}/main.tf" <<'TF'
 locals {
   repositories = {
-    a = { environments = { kept = {}, explicit = { import_enabled = true }, created = { import_enabled = false } } }
+    a = {
+      environments = { kept = {}, explicit = { import_enabled = true }, created = { import_enabled = false, branch_patterns = ["main"], tag_patterns = ["v*"] } }
+      rulesets     = { main = {} }
+    }
     b = { visibility = "public" }
     c = { environments = { created = { import_enabled = false } } }
   }
@@ -31,4 +34,50 @@ TF
   for e in apply-apps apply-prod; do
     grep -qE "^ +${e} = \{.*import_enabled = false" "${ROOT}/github/repositories.tf"
   done
+}
+
+console() { (cd "${W}" && echo "$1" | tofu console); }
+
+@test "deployment_policy_keys has the declared branch and tag patterns, and not an undeclared environment or pattern" {
+  [ "$(console 'join(",", sort(local.deployment_policy_keys))')" = '"a:created/branch/main,a:created/tag/v*"' ]
+}
+
+@test "ruleset_keys has the declared rulesets only" {
+  [ "$(console 'join(",", sort(local.ruleset_keys))')" = '"a:main"' ]
+}
+
+@test "a generated-style map filtered by the keys drops what the configuration no longer declares" {
+  [ "$(console 'join(",", sort(keys({ for k, v in { "a:created/branch/main" = 1, "a:old-env/branch/main" = 2, "a:created/branch/dev" = 3 } : k => v if contains(local.deployment_policy_keys, k) })))')" = '"a:created/branch/main"' ]
+  [ "$(console 'join(",", sort(keys({ for k, v in { "a:main" = 1, "a:gone" = 2 } : k => v if contains(local.ruleset_keys, k) })))')" = '"a:main"' ]
+}
+
+# `validate` does not plan imports, so this proves only that a generated file in the new shape (one declared and one
+# undeclared policy, referencing local.deployment_policy_keys and local.ruleset_keys of imports.tf) is valid configuration.
+@test "a generated file with one declared and one undeclared policy validates in a copy of github/" {
+  V="${BATS_TEST_TMPDIR}/v"
+  mkdir -p "${V}"
+  cp "${ROOT}"/github/*.tf "${ROOT}"/github/*.json "${V}/"
+  rm "${V}/backend.tf"
+  sed -i "s#\.\./modules#${ROOT}/modules#" "${V}"/*.tf
+  cat > "${V}/imports.local.tf" <<'TF'
+import {
+  for_each = { for k, v in {
+    "infra:main" = { repo = "infra", name = "main", id = "infra:1" }
+  } : k => v if contains(local.ruleset_keys, k) }
+  to = module.repository[each.value.repo].github_repository_ruleset.this[each.value.name]
+  id = each.value.id
+}
+
+import {
+  for_each = { for k, v in {
+    "infra:apply-apps/branch/main"       = { repo = "infra", name = "apply-apps/branch/main", id = "infra:apply-apps:2" }
+    "infra:infra-apply-apps/branch/main" = { repo = "infra", name = "infra-apply-apps/branch/main", id = "infra:infra-apply-apps:3" }
+  } : k => v if contains(local.deployment_policy_keys, k) }
+  to = module.repository[each.value.repo].github_repository_environment_deployment_policy.this[each.value.name]
+  id = each.value.id
+}
+TF
+  cd "${V}"
+  tofu init -backend=false -input=false >/dev/null
+  tofu validate
 }

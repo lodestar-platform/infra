@@ -28,6 +28,9 @@ Set them in an untracked `*.local.tfvars` file (git-ignored) or as `TF_VAR_*`:
 
 `imports.tf` holds the import blocks keyed by name. Blocks that need a numeric ID (rulesets, deployment policies)
 are generated into the untracked `imports.local.tf` by `scripts/github-import-ids.sh` (read-only).
+The generated file lists what GitHub has, and each of its blocks filters that list by what the configuration declares
+(`local.ruleset_keys` and `local.deployment_policy_keys` in `imports.tf`), so removing an environment, a branch or tag
+pattern or a ruleset from the configuration never leaves an import for an address that no longer exists.
 
 The root adopts settings that already exist, so every environment of `repositories.tf` gets an import block, and a plan fails
 with `Cannot import non-existent remote object` for one that is not on GitHub yet. A new environment sets
