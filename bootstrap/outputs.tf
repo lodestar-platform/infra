@@ -8,7 +8,7 @@ output "kms_key_id" {
   value       = module.state.kms_key_id
 }
 
-# CI identity of this repository: the secrets GCP_CI_WIF_PROVIDER and GCP_CI_SA (moved from envs/apps).
+# CI identity of this repository: the secrets GCP_APPS_PLANNER_WIF_PROVIDER and GCP_APPS_PLANNER_SA.
 output "ci_workload_identity_provider" {
   description = "Workload Identity provider full name for the plan and drift workflows."
   value       = module.ci_planner.ci_workload_identity_provider

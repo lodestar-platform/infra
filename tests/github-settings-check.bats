@@ -71,7 +71,7 @@ STUB
   put repos_o_fullstack_template_rulesets '[{"id":1,"name":"main"},{"id":2,"name":"release-tags"}]'
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":424242,"actor_type":"Integration"}],"rules":[]}'
   put repos_o_fullstack_template_actions_variables_RELEASE_APP_ID '{"name":"RELEASE_APP_ID","value":"424242"}'
-  put repos_o_infra_environments '{"environments":[{"name":"infra-apply-apps","protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User"}]}]},{"name":"infra-apply-prod","protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User"}]}]}]}'
+  put repos_o_infra_environments '{"environments":[{"name":"apply-apps","protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User"}]}]},{"name":"apply-prod","protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User"}]}]}]}'
   put repos_o_fullstack_template_environments '{"environments":[{"name":"dev","protection_rules":[]},{"name":"production","protection_rules":[{"type":"wait_timer"},{"type":"required_reviewers","reviewers":[{"type":"User"}]}]}]}'
   put repos_o_fullstack_template_actions_variables '{"variables":[{"name":"DEPLOY_ENABLED"},{"name":"DEPLOY_ENVS"},{"name":"GCP_PROJECT_ID"},{"name":"GKE_CLUSTER"},{"name":"GKE_LOCATION"},{"name":"RELEASE_APP_ID"},{"name":"SERVICE_NAME"}]}'
   local e

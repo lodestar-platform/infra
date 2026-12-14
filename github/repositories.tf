@@ -64,8 +64,8 @@ locals {
         }
       }
       environments = {
-        infra-apply-apps = { reviewers_owner = true, branch_patterns = ["main"] }
-        infra-apply-prod = { reviewers_owner = true, wait_timer = 5, branch_patterns = ["main"] }
+        apply-apps = { reviewers_owner = true, branch_patterns = ["main"] }
+        apply-prod = { reviewers_owner = true, wait_timer = 5, branch_patterns = ["main"] }
       }
     }
 

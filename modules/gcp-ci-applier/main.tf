@@ -52,7 +52,7 @@ resource "google_service_account" "this" {
 resource "google_service_account_iam_member" "this" {
   service_account_id = google_service_account.this.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/infra-apply-${var.root}"
+  member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/apply-${var.root}"
 }
 
 # Roles without IAM-granting power; a role in resource_conditions is limited to the resources it names.

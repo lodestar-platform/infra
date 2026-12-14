@@ -8,7 +8,7 @@ output "kms_key_id" {
   value       = module.state.kms_key_id
 }
 
-# CI identity of this repository for envs/prod: the secrets TF_PROD_CI_WIF_PROVIDER and TF_PROD_CI_SA.
+# CI identity of this repository for envs/prod: the secrets GCP_PROD_PLANNER_WIF_PROVIDER and GCP_PROD_PLANNER_SA.
 output "ci_workload_identity_provider" {
   description = "Workload Identity provider full name for the production plan and drift jobs."
   value       = module.ci_planner.ci_workload_identity_provider

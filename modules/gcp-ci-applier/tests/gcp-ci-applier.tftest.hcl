@@ -69,7 +69,7 @@ run "exactly_one_wif_member" {
   assert {
     condition = (
       google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
-      && google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps"
+      && google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/apply-apps"
     )
     error_message = "exactly the repository-ID member"
   }
@@ -83,7 +83,7 @@ run "prod_root_changes_environment_and_provider" {
   }
 
   assert {
-    condition     = endswith(google_service_account_iam_member.this.member, "/456/infra-apply-prod") && google_iam_workload_identity_pool_provider.this.workload_identity_pool_provider_id == "lodestar-infra-apply-prod"
+    condition     = endswith(google_service_account_iam_member.this.member, "/456/apply-prod") && google_iam_workload_identity_pool_provider.this.workload_identity_pool_provider_id == "lodestar-infra-apply-prod"
     error_message = "prod environment and provider id"
   }
 }
@@ -643,7 +643,7 @@ run "repo_env_attribute_and_member_by_id" {
     error_message = "attribute.repo_env maps the repository ID and the environment"
   }
   assert {
-    condition     = google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps" && google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
+    condition     = google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/apply-apps" && google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
     error_message = "the principalSet member on the repository ID and the apply environment"
   }
 }

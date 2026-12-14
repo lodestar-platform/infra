@@ -52,7 +52,7 @@ variable "pool_display_name" {
 
 variable "root" {
   type        = string
-  description = "The root this applier serves; the GitHub environment is infra-apply-<root>."
+  description = "The root this applier serves; the GitHub environment is apply-<root>."
 
   validation {
     condition     = contains(["apps", "prod"], var.root)
