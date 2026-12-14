@@ -111,6 +111,8 @@ scripts/github-import-ids.sh "<org>"
 
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.
 
+The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `error: ...` on stderr and exit 1 (see the [troubleshooting index](troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
+
 ### 9.1 The vars-file
 
 The settings script sets repository and environment variables from a file kept **outside** the repository

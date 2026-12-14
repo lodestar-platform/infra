@@ -134,7 +134,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
   run ! grep -qE 'pull_request|github\.event\.pull_request|github\.head_ref' <<<"$(grep -v '^#' "$f")"
   grep -qx '  push:' <<<"$on"
   grep -qx '    branches: \[main\]' <<<"$on"
-  for p in 'envs/apps/\*\*' 'envs/prod/\*\*' 'bootstrap/\*\*' 'modules/\*\*' 'scripts/ci-\*\.sh' 'scripts/lib-redact\.sh'; do
+  for p in 'envs/apps/\*\*' 'envs/prod/\*\*' 'bootstrap/\*\*' 'modules/\*\*' 'scripts/ci-\*\.sh' 'scripts/lib/redaction\.sh'; do
     grep -qE "^      - \"${p}\"$" <<<"$on"
   done
   [ "$(grep -cE '^      [a-z_]+:$' <<<"$(sed -n '/^    inputs:/,$p' <<<"$on")")" -eq 5 ]
@@ -454,7 +454,7 @@ run_block() { step "$1" "$2" | awk '/^        run: \|$/ {on=1; next} on' | sed '
   mapfile -t globs < <(sed -n '/^    paths:/,/^  [a-z]/p' <<<"$on" | sed -nE 's/^      - "(.*)"$/\1/p')
   [ "${#globs[@]}" -ge 5 ]
   mapfile -t files < <(cd "$ROOT" && git ls-files; printf '%s\n' envs/apps/new/deep.tf envs/prod/x.tf bootstrap/prod/x.tf \
-    modules/new/x.tf scripts/ci-plan.sh scripts/ci-changed.sh scripts/lib-redact.sh scripts/ci-plan-policy.sh \
+    modules/new/x.tf scripts/ci-plan.sh scripts/ci-changed.sh scripts/lib/redaction.sh scripts/ci-plan-policy.sh \
     scripts/ci-plan-encrypted.sh .github/workflows/plan.yml .github/workflows/apply.yml)
   uncovered=()
   for f in "${files[@]}"; do
@@ -691,13 +691,13 @@ STUB
   done
 }
 
-@test "apply.yml calls exactly mask_json and error_clauses from lib-redact.sh, sourced in two steps" {
+@test "apply.yml calls exactly redaction::mask_json and redaction::error_clauses from lib/redaction.sh, sourced in two steps" {
   f="$ROOT/.github/workflows/apply.yml"
-  [ "$(grep -c '^ *\. scripts/lib-redact\.sh$' "$f")" -eq 2 ]
+  [ "$(grep -c '^ *\. scripts/lib/redaction\.sh$' "$f")" -eq 2 ]
   used=""
-  for fn in $(grep -oE '^[a-z_]+\(\)' "$ROOT/scripts/lib-redact.sh" | tr -d '()'); do
+  for fn in $(grep -oE '^[a-z_:]+\(\)' "$ROOT/scripts/lib/redaction.sh" | tr -d '()'); do
     if grep -qE "^ *(${fn}( |\$)|[^#]*[ |;(]${fn}( |$))" <(grep -v '^ *#' "$f"); then used="$used $fn"; fi
   done
-  [ "$used" = " mask_json error_clauses" ]
-  run ! grep -E 'SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "$f"
+  [ "$used" = " redaction::mask_json redaction::error_clauses" ]
+  run ! grep -E 'REDACTION_SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "$f"
 }
