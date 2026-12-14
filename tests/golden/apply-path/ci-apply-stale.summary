@@ -1,0 +1,5 @@
+stale: re-run the workflow (the state changed after the plan; nothing was applied)
+
+```text
+Error: Saved plan is stale
+```

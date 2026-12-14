@@ -1,0 +1,8 @@
+Plan: 0 to import, 1 to add, 1 to change, 1 to destroy, 1 to replace.
+
+```text
+- module.a.google_x.one: create
+- module.a.google_x.two["k"]: update
+- module.b.google_y.three: delete, create
+- module.b.google_y.four: delete
+```

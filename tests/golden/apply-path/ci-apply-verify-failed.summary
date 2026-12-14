@@ -1,0 +1,7 @@
+Apply: 3 added, 1 changed, 2 destroyed.
+
+tofu verify plan failed
+
+```text
+Error: verify *** broke
+```

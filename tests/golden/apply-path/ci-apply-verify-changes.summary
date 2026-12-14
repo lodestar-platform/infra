@@ -1,0 +1,9 @@
+Apply: 3 added, 1 changed, 2 destroyed.
+
+Verify: apply left changes.
+
+```text
+- module.a.google_x.one["***"]
+- module.b.google_y.two
+- module.c.google_w.four
+```
