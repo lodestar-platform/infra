@@ -58,7 +58,7 @@ variable "services_range_name" {
   default     = "services"
 }
 
-variable "enable_public_endpoint" {
+variable "public_endpoint_enabled" {
   type        = bool
   description = "Keep the public IP control-plane endpoint. The DNS endpoint stays on either way."
   default     = true
@@ -157,13 +157,13 @@ variable "spot" {
   default     = true
 }
 
-variable "enable_insecure_binding_system_unauthenticated" {
+variable "insecure_binding_system_unauthenticated_enabled" {
   type        = bool
   description = "Allow RBAC bindings to system:anonymous and system:unauthenticated."
   default     = false
 }
 
-variable "enable_insecure_binding_system_authenticated" {
+variable "insecure_binding_system_authenticated_enabled" {
   type        = bool
   description = "Allow RBAC bindings to system:authenticated."
   default     = false

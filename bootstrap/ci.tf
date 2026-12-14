@@ -2,6 +2,9 @@
 # applier. Both stay out of reach of any CI apply, next to the state backend.
 
 locals {
+  github_owner_id = coalesce(var.github_owner_id, var.ci_github_owner_id)
+  applier_enabled = coalesce(var.applier_enabled, var.enable_applier, false)
+
   # The applier's role data, with every placeholder (docs/operations/ci-applier-roles.md) substituted.
   applier_roles_raw = jsondecode(file("${path.module}/../modules/gcp-ci-applier/roles/apps.json"))
   applier_roles = {
@@ -18,7 +21,7 @@ module "ci_planner" {
 
   project_id       = var.project_id
   project_number   = var.project_number
-  github_owner_id  = var.ci_github_owner_id
+  github_owner_id  = local.github_owner_id
   github_repo_id   = var.ci_github_repo_id
   state_bucket     = module.state.state_bucket
   state_kms_key_id = module.state.kms_key_id
@@ -28,11 +31,11 @@ module "ci_planner" {
 
 module "applier" {
   source = "../modules/gcp-ci-applier"
-  count  = var.enable_applier ? 1 : 0
+  count  = local.applier_enabled ? 1 : 0
 
   project_id          = var.project_id
   project_number      = var.project_number
-  github_owner_id     = var.ci_github_owner_id
+  github_owner_id     = local.github_owner_id
   github_repo_id      = var.ci_github_repo_id
   root                = "apps"
   project_roles       = local.applier_roles.project_roles

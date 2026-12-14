@@ -19,7 +19,7 @@ variable "services" {
   ]
 }
 
-variable "enable_container_audit_logs" {
+variable "container_audit_logs_enabled" {
   type        = bool
   description = "Data Access audit logs (ADMIN_READ and DATA_WRITE) for the container API."
   default     = true

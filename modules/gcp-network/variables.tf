@@ -51,7 +51,7 @@ variable "nat_name" {
   default     = "apps-nat"
 }
 
-variable "enable_proxy_only_subnet" {
+variable "proxy_only_subnet_enabled" {
   type        = bool
   description = "Create the proxy-only subnet for the internal Gateway (previews)."
   default     = false
@@ -69,7 +69,7 @@ variable "proxy_only_cidr" {
   default     = "10.129.0.0/23"
 }
 
-variable "enable_flow_logs" {
+variable "flow_logs_enabled" {
   type        = bool
   description = "VPC flow logs on the node subnet."
   default     = true

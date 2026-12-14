@@ -10,7 +10,7 @@ resource is authoritative for that one service only. It lives here because it is
 policy next to the project's APIs; a module of its own for one resource would add nothing.
 
 Inputs: `project_id` (required), `services` (default: the nine APIs of the guide),
-`enable_container_audit_logs` (default true).
+`container_audit_logs_enabled` (default true).
 Outputs: `services`.
 
 ## What happens to an API on destroy

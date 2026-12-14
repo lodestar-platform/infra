@@ -98,8 +98,8 @@ slug() { tr 'A-Z' 'a-z' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
   grep -qF 'Apply complete! Resources: 38 added, 0 changed, 0 destroyed.' "$DOC"
   block="$(sed -n '/^cat > bootstrap\/prod\/terraform.tfvars <<EOF$/,/^EOF$/p' "$DOC")"
   required="$(awk '/^variable "/ {n = $2; gsub(/"/, "", n); d = 0} /^  default / {d = 1} /^}/ && n != "" {if (!d) print n; n = ""}' "$ROOT/bootstrap/prod/variables.tf")"
-  [ "$(wc -l <<<"$required")" -ge 6 ]
-  for v in $required enable_applier planner_admits_apply; do
+  [ "$(wc -l <<<"$required")" -ge 5 ]
+  for v in $required github_owner_id applier_enabled planner_admits_apply; do
     grep -qE "^${v} +=" <<<"$block" || { echo "the tfvars block lacks ${v}"; return 1; }
   done
 }

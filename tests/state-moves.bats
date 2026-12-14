@@ -94,13 +94,14 @@ PM="modules/gcp-ci-planner/main.tf"
 
 @test "the planner's call keeps today's inputs, and the applier is behind its flag" {
   grep -qE '^module "ci_planner" \{' "$B/ci.tf"
-  for s in 'github_owner_id  = var.ci_github_owner_id' 'github_repo_id   = var.ci_github_repo_id' \
+  for s in 'github_owner_id  = local.github_owner_id' 'github_repo_id   = var.ci_github_repo_id' \
     'state_bucket     = module.state.state_bucket' 'state_kms_key_id = module.state.kms_key_id' \
     'billing_account  = var.billing_account' 'admits_apply     = var.planner_admits_apply'; do
     grep -qF "  $s" "$B/ci.tf" || { echo "missing: $s"; false; }
   done
-  grep -qF 'count  = var.enable_applier ? 1 : 0' "$B/ci.tf"
-  for v in enable_applier planner_admits_apply; do
-    grep -A3 "variable \"$v\"" "$B/variables.tf" | grep -qF 'default     = false'
-  done
+  grep -qF 'count  = local.applier_enabled ? 1 : 0' "$B/ci.tf"
+  grep -A3 'variable "enable_applier"' "$B/variables.tf" | grep -qF 'default     = false'
+  grep -A4 'variable "applier_enabled"' "$B/variables.tf" | grep -qF 'default     = null'
+  grep -qF 'applier_enabled = coalesce(var.applier_enabled, var.enable_applier, false)' "$B/ci.tf"
+  grep -A3 'variable "planner_admits_apply"' "$B/variables.tf" | grep -qF 'default     = false'
 }

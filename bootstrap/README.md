@@ -14,7 +14,7 @@ default encryption uses the same key. `state_admins` get `roles/storage.objectAd
 and `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key.
 
 It also holds every CI identity of this project (`ci.tf`): the read-only planner `tofu-planner`, moved here from
-`envs/apps` by the import blocks of `imports.tf`, and, with `enable_applier = true`, the applier `tofu-applier` in its
+`envs/apps` by the import blocks of `imports.tf`, and, with `applier_enabled = true`, the applier `tofu-applier` in its
 own pool. Their grants on the state bucket and key are made here, so no CI apply can change them. Setup and secrets:
 [`docs/ci-identity-runbook.md`](../docs/ci-identity-runbook.md); the CI apply flow and its rollout:
 [`docs/operations/ci-applies.md`](../docs/operations/ci-applies.md).

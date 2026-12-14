@@ -346,8 +346,8 @@ A normal runbook step, not break-glass: each part is its own reviewed plan and a
 apply may run between 2a and 2b (`APPLY_ENABLED` stays unset).
 
 **2a. `bootstrap/`, the move.** The planner is imported into `bootstrap/` as it is (`bootstrap/imports.tf`). The
-bootstrap needs the planner's inputs, copied once from `envs/apps/terraform.tfvars`; `ci_github_owner_id` is the
-`github_owner_id` the planner was built with.
+bootstrap needs the planner's inputs, copied once from `envs/apps/terraform.tfvars`; `github_owner_id` is the same
+value the planner was built with (it was `ci_github_owner_id` here before 2027-01-15; the old name still works).
 
 ✏️ Local files only; nothing is printed.
 
@@ -360,10 +360,10 @@ copy_var() {
 }
 copy_var project_number project_number
 copy_var billing_account billing_account
-copy_var ci_github_owner_id github_owner_id
+copy_var github_owner_id github_owner_id
 copy_var ci_github_repo_id ci_github_repo_id
 tofu fmt bootstrap/terraform.tfvars
-grep -cE '^(project_number|billing_account|ci_github_owner_id|ci_github_repo_id) ' bootstrap/terraform.tfvars
+grep -cE '^(project_number|billing_account|github_owner_id|ci_github_repo_id) ' bootstrap/terraform.tfvars
 ```
 
 Expect: `4`. Fewer: a key is missing in `envs/apps/terraform.tfvars`; add it by hand. `import_ci_planner` must stay
@@ -457,7 +457,7 @@ Expect: `region: same`. `region: DIFFERENT` (or an error from `gh`): stop. Set `
 ✏️ Local file, then a saved plan.
 
 ```bash
-grep -q '^enable_applier ' bootstrap/terraform.tfvars || printf 'enable_applier = true\n' >> bootstrap/terraform.tfvars
+grep -qE '^(applier_enabled|enable_applier) ' bootstrap/terraform.tfvars || printf 'applier_enabled = true\n' >> bootstrap/terraform.tfvars
 grep -q '^planner_admits_apply ' bootstrap/terraform.tfvars || printf 'planner_admits_apply = true\n' >> bootstrap/terraform.tfvars
 tofu fmt bootstrap/terraform.tfvars
 tofu -chdir=bootstrap plan -out=ci-applier.tfplan
@@ -551,7 +551,7 @@ scan() {
 for key in project_id project_number billing_account budget_id state_bucket state_kms_key_id github_owner_id github_repo_id; do
   scan envs/apps/terraform.tfvars "${key}"
 done
-for key in ci_github_owner_id ci_github_repo_id; do
+for key in github_owner_id ci_github_owner_id ci_github_repo_id; do
   scan bootstrap/terraform.tfvars "${key}"
 done
 rm -f "${LOG}"
@@ -590,7 +590,7 @@ its applier from the start.
 **Prerequisite:** the owner follow-up 1 of section 10, a detection control for the CI identities' IAM, has landed
 before production gets an applier. Don't start step 5 without it.
 
-1. **`bootstrap/prod`** (production runbook step 2.1, with `enable_applier` and `planner_admits_apply` already `true`
+1. **`bootstrap/prod`** (production runbook step 2.1, with `applier_enabled` and `planner_admits_apply` already `true`
    in its tfvars): first the region check of step 2c, in the production terminal, with `bootstrap/prod` in place of
    `bootstrap` and `TF_PROD_REGION` in place of `TF_REGION` (expect `region: same`; stop otherwise). Then
    `Plan: 38 to add, 0 to change, 0 to destroy.`, all creates (computed from the config, not yet observed in a real plan; if your plan differs, stop and compare the resource list with `tofu state list`/the plan's resource addresses). Stop on anything else.

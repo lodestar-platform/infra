@@ -22,7 +22,7 @@ locals {
 
   pool_name  = "projects/${var.project_number}/locations/global/workloadIdentityPools/${var.pool_id}"
   envs       = toset(var.environments)
-  drift_envs = var.enable_drift ? toset(coalesce(var.drift_environments, var.environments)) : toset([])
+  drift_envs = var.drift_enabled ? toset(coalesce(var.drift_environments, var.environments)) : toset([])
 }
 
 resource "google_iam_workload_identity_pool" "this" {
@@ -86,7 +86,7 @@ resource "google_project_iam_member" "cluster" {
 # Optional: pull request previews (guide 12.5).
 resource "google_iam_workload_identity_pool_provider" "preview" {
   # checkov:skip=CKV_GCP_125:the condition pins the immutable owner ID and repository ID, a workflow file of the calling repository (startsWith on the repository claim) and the file and ref by pattern, which is stricter than the repository-name check
-  count = var.enable_previews ? 1 : 0
+  count = var.previews_enabled ? 1 : 0
 
   project                            = var.project_id
   workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
@@ -101,7 +101,7 @@ resource "google_iam_workload_identity_pool_provider" "preview" {
 }
 
 resource "google_service_account" "preview" {
-  count = var.enable_previews ? 1 : 0
+  count = var.previews_enabled ? 1 : 0
 
   project      = var.project_id
   account_id   = "gh-deployer-preview"
@@ -109,7 +109,7 @@ resource "google_service_account" "preview" {
 }
 
 resource "google_service_account_iam_member" "preview_wif_by_id" {
-  count = var.enable_previews ? 1 : 0
+  count = var.previews_enabled ? 1 : 0
 
   service_account_id = google_service_account.preview[0].name
   role               = "roles/iam.workloadIdentityUser"
@@ -119,7 +119,7 @@ resource "google_service_account_iam_member" "preview_wif_by_id" {
 }
 
 resource "google_project_iam_member" "preview" {
-  count = var.enable_previews ? 1 : 0
+  count = var.previews_enabled ? 1 : 0
 
   project = var.project_id
   role    = local.cluster_role

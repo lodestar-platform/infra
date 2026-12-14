@@ -211,9 +211,9 @@ project_id           = "${PROD_PROJECT_ID}"
 project_number       = "${PROD_PROJECT_NUMBER}"
 state_bucket_name    = "${PROD_PROJECT_ID}-tofu-state"
 billing_account      = "${BILLING_ACCOUNT}"
-ci_github_owner_id   = "${LODESTAR_OWNER_ID}"
+github_owner_id      = "${LODESTAR_OWNER_ID}"
 ci_github_repo_id    = "${LODESTAR_REPO_ID}"
-enable_applier       = true
+applier_enabled      = true
 planner_admits_apply = true
 EOF
 grep -c '= ""' bootstrap/prod/terraform.tfvars
@@ -566,7 +566,7 @@ gcloud container clusters describe "${PROD_CLUSTER}" --region "${PROD_REGION}" -
 ```
 
 Expect: `dnsEndpointConfig` with `allowExternalTraffic: true` and an `endpoint` host name, and `ipEndpointsConfig` with
-`enabled: false`: the module sets `enabled = var.enable_public_endpoint` and `envs/prod` passes `false`. No public
+`enabled: false`: the module sets `enabled = var.public_endpoint_enabled` and `envs/prod` passes `false`. No public
 address may appear anywhere in it. The exact field layout of this output was not seen in a run (the `apps` runbook
 checks `enablePublicEndpoint: false`, the field of the earlier private-endpoint switch); if the layout differs but
 there is still an IP address, paste it, because that is the one result that must not happen.

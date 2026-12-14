@@ -3,7 +3,7 @@
 The Standard zonal GKE cluster `apps` and its autoscaled node pool `default-pool`, as two resources
 (`google_container_cluster.this`, `google_container_node_pool.this`). Private nodes, the DNS-based
 control-plane endpoint (external traffic allowed; the public IP endpoint is on by default and
-`enable_public_endpoint = false` turns it off), Dataplane V2, a Workload Identity pool, Gateway API
+`public_endpoint_enabled = false` turns it off), Dataplane V2, a Workload Identity pool, Gateway API
 standard, Shielded nodes with Secure Boot, a release channel, a weekly Saturday/Sunday 8-hour maintenance
 window, managed Prometheus plus system and workload logging, a spot node pool running as the dedicated
 node service account, and labels. Binary Authorization is off until `binary_authorization_mode` is set
@@ -31,8 +31,8 @@ owns it) and `initial_node_count` (create-only). `deletion_protection` is a prov
 All in-place changes on the live cluster, each behind a variable whose default is the hardened value:
 
 - `rbac_binding_config`: bindings to `system:anonymous`, `system:unauthenticated` and
-  `system:authenticated` are refused (`enable_insecure_binding_system_unauthenticated` and
-  `enable_insecure_binding_system_authenticated`, both false).
+  `system:authenticated` are refused (`insecure_binding_system_unauthenticated_enabled` and
+  `insecure_binding_system_authenticated_enabled`, both false).
 - `database_encryption`: application-layer Secrets encryption with `database_encryption_key` (the
   `key_id` output of `gcp-gke-secrets-key`). Null leaves Secrets DECRYPTED.
 - `security_posture_config`: mode `BASIC` (free). Enterprise is paid and refused. `vulnerability_mode` is

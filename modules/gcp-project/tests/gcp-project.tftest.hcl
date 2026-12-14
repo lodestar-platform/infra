@@ -67,7 +67,7 @@ run "container_audit_config_can_be_disabled" {
   command = plan
 
   variables {
-    enable_container_audit_logs = false
+    container_audit_logs_enabled = false
   }
 
   assert {

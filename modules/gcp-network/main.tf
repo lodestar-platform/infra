@@ -15,7 +15,7 @@ resource "google_compute_subnetwork" "this" {
   private_ip_google_access = true
 
   dynamic "log_config" {
-    for_each = var.enable_flow_logs ? [1] : []
+    for_each = var.flow_logs_enabled ? [1] : []
     content {
       aggregation_interval = var.flow_log_aggregation_interval
       flow_sampling        = var.flow_log_sampling
@@ -35,7 +35,7 @@ resource "google_compute_subnetwork" "this" {
 }
 
 resource "google_compute_subnetwork" "proxy_only" {
-  count = var.enable_proxy_only_subnet ? 1 : 0
+  count = var.proxy_only_subnet_enabled ? 1 : 0
 
   project       = var.project_id
   name          = var.proxy_only_subnet_name

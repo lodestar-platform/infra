@@ -10,13 +10,13 @@ mock_provider "google" {
 }
 
 variables {
-  project_id         = "my-project-id"
-  project_number     = "123456789012"
-  state_bucket_name  = "my-tofu-state-bucket"
-  billing_account    = "000000-000000-000000"
-  ci_github_owner_id = "111111111"
-  ci_github_repo_id  = "333333333"
-  import_ci_planner  = false
+  project_id        = "my-project-id"
+  project_number    = "123456789012"
+  state_bucket_name = "my-tofu-state-bucket"
+  billing_account   = "000000-000000-000000"
+  github_owner_id   = "111111111"
+  ci_github_repo_id = "333333333"
+  import_ci_planner = false
 }
 
 override_resource {
@@ -115,7 +115,7 @@ run "applier_enabled" {
   command = plan
 
   variables {
-    enable_applier = true
+    applier_enabled = true
   }
 
   assert {
@@ -141,7 +141,7 @@ run "conditions_use_the_owner_id_only" {
   command = plan
 
   variables {
-    ci_github_owner_id = "444444444"
+    github_owner_id = "444444444"
   }
 
   assert {

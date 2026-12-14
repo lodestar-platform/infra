@@ -43,7 +43,7 @@ resource "google_container_cluster" "this" {
       allow_external_traffic = true
     }
     ip_endpoints_config {
-      enabled = var.enable_public_endpoint
+      enabled = var.public_endpoint_enabled
     }
   }
 
@@ -79,8 +79,8 @@ resource "google_container_cluster" "this" {
   }
 
   rbac_binding_config {
-    enable_insecure_binding_system_unauthenticated = var.enable_insecure_binding_system_unauthenticated
-    enable_insecure_binding_system_authenticated   = var.enable_insecure_binding_system_authenticated
+    enable_insecure_binding_system_unauthenticated = var.insecure_binding_system_unauthenticated_enabled
+    enable_insecure_binding_system_authenticated   = var.insecure_binding_system_authenticated_enabled
   }
 
   # Free tier only. vulnerability_mode is left unset: GKE removed workload vulnerability scanning.
