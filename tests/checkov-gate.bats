@@ -3,6 +3,8 @@
 #   CK_JSON  the JSON the stub prints; with LOG_LEVEL=DEBUG it instead names an unparsed file
 #   CK_RC    the stub's exit code (default 1, as checkov exits when it has findings)
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   SCRIPT="$BATS_TEST_DIRNAME/../scripts/checkov-gate.sh"
   D="$BATS_TEST_TMPDIR"
@@ -75,4 +77,33 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
   run bash "$SCRIPT"
   [ "$status" -eq 0 ]
   grep -q '^| 9.9.9 | 5 | 0 | 1 | 0 |$' "$D/sum.md"
+}
+
+# Data-stream characterization: the step summary text and the stdout line, byte for byte.
+@test "step summary: exactly this heading and table, stdout line exactly as printed, exit 0" {
+  export CK_JSON="$(json 0 0 '[]')" CK_RC=0 GITHUB_STEP_SUMMARY="$D/sum.md"
+  run --separate-stderr bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [ "$output" = "checkov 9.9.9: Passed checks: 5, Failed checks: 0, Skipped checks: 1, Parsing errors: 0" ]
+  [ -z "$stderr" ]
+  [ "$(cat "$D/sum.md")" = "$(printf '%s\n' '### IaC security scan (checkov)' \
+    '| version | passed | failed | skipped | parsing errors |' '| --- | --- | --- | --- | --- |' '| 9.9.9 | 5 | 0 | 1 | 0 |')" ]
+}
+
+@test "step summary on failure: written before the exit 1, counts only, no resource or file name in it" {
+  export CK_JSON="$(json 2 0 '[{"check_id":"CKV_X_1","resource":"SENTINEL-res","file_path":"/SENTINEL-file.tf"}]')" GITHUB_STEP_SUMMARY="$D/sum.md"
+  run --separate-stderr bash "$SCRIPT"
+  [ "$status" -eq 1 ]
+  [ "$(cat "$D/sum.md")" = "$(printf '%s\n' '### IaC security scan (checkov)' \
+    '| version | passed | failed | skipped | parsing errors |' '| --- | --- | --- | --- | --- |' '| 9.9.9 | 5 | 2 | 1 | 0 |')" ]
+  [[ "$stderr" == *"failed checks:"* ]]
+  run ! grep -q SENTINEL "$D/sum.md"
+}
+
+@test "step summary is appended, not replaced" {
+  export CK_JSON="$(json 0 0 '[]')" CK_RC=0 GITHUB_STEP_SUMMARY="$D/sum.md"
+  echo "earlier step" > "$D/sum.md"
+  run bash "$SCRIPT"
+  [ "$(head -1 "$D/sum.md")" = "earlier step" ]
+  [ "$(wc -l < "$D/sum.md")" -eq 5 ]
 }

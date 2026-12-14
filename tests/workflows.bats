@@ -685,3 +685,14 @@ STUB
     [ "$first" -lt "$(grep -n 'GITHUB_STEP_SUMMARY' <<<"$step" | head -1 | cut -d: -f1)" ]
   done
 }
+
+@test "apply.yml calls exactly mask_json and error_clauses from lib-redact.sh, sourced in two steps" {
+  f="$ROOT/.github/workflows/apply.yml"
+  [ "$(grep -c '^ *\. scripts/lib-redact\.sh$' "$f")" -eq 2 ]
+  used=""
+  for fn in $(grep -oE '^[a-z_]+\(\)' "$ROOT/scripts/lib-redact.sh" | tr -d '()'); do
+    if grep -qE "^ *(${fn}( |\$)|[^#]*[ |;(]${fn}( |$))" <(grep -v '^ *#' "$f"); then used="$used $fn"; fi
+  done
+  [ "$used" = " mask_json error_clauses" ]
+  run ! grep -E 'SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "$f"
+}

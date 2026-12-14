@@ -2,6 +2,8 @@
 # scripts/github-settings-check.sh against a stub gh on PATH: canned JSON per endpoint, nothing reaches GitHub.
 # The stub answers `gh api <path>` from $D/api/<path with / ? = replaced by _>; a file named <that>.403 answers 403.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   D="$BATS_TEST_TMPDIR"
@@ -244,4 +246,40 @@ run_check() { PATH="$D/bin:$PATH" run "$ROOT/scripts/github-settings-check.sh" o
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[{"actor_id":424242,"actor_type":"Integration"}],"rules":[]}'
   run_check
   grep -qx 'OK release-tags-bypass' <<<"$output"
+}
+
+# Data-stream characterization: stdout is the product (drift.yml and plan.yml cat it into the step summary), so the
+# exact lines, their order and the exit code are pinned, and stderr is kept apart.
+run_split() { GH_TOKEN=SENTINEL-gh-token PATH="$D/bin:$PATH" run --separate-stderr "$ROOT/scripts/github-settings-check.sh" o; }
+
+@test "stdout, healthy: exactly these lines in this order, exit 0, nothing on stderr" {
+  run_split
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf '%s\n' \
+    'OK org-settings' 'OK org-workflow-token' 'OK org-actions-policy' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
+    'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
+    'INFO merge-settings-rest: hidden')" ]
+  [ -z "$stderr" ]
+  run ! grep -q SENTINEL <<<"$output$stderr"
+}
+
+@test "stdout, failing: the FAIL line replaces the OK line in place, the rest is unchanged, exit 1" {
+  put orgs_o '{"two_factor_requirement_enabled":false,"default_repository_permission":"none","members_can_change_repo_visibility":false,"members_can_delete_repositories":false}'
+  run_split
+  [ "$status" -eq 1 ]
+  [ "$output" = "$(printf '%s\n' \
+    'FAIL org-settings: two_factor_requirement_enabled is off' \
+    'OK org-workflow-token' 'OK org-actions-policy' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
+    'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
+    'INFO merge-settings-rest: hidden')" ]
+  run ! grep -q SENTINEL <<<"$output$stderr"
+}
+
+@test "stdout, every line starts with OK, FAIL, SKIP or INFO, and a FAIL anywhere gives exit 1" {
+  put repos_o_o.github.io_pages '{"build_type":"legacy"}'
+  run_split
+  [ "$status" -eq 1 ]
+  out="$output"
+  grep -q '^FAIL ' <<<"$out"
+  run ! grep -vE '^(OK|FAIL|SKIP|INFO) ' <<<"$out"
 }
