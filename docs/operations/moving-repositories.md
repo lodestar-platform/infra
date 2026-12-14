@@ -135,7 +135,7 @@ shows only **in-place provider updates** and **added members**. The counts, deri
 
 | Root | Changes (in place) | Adds | Plan line |
 | --- | --- | --- | --- |
-| `bootstrap/` | the planner's provider, and the applier's provider when `enable_applier` is `true` | the planner's member, and the applier's | `Plan: 2 to add, 2 to change, 0 to destroy.` (applier on; `1` and `1` with it off) |
+| `bootstrap/` | the planner's provider, and the applier's provider when `applier_enabled` is `true` | the planner's member, and the applier's | `Plan: 2 to add, 2 to change, 0 to destroy.` (applier on; `1` and `1` with it off) |
 | `bootstrap/prod/` | the same | the same | `Plan: 2 to add, 2 to change, 0 to destroy.` (applier on) |
 | `envs/apps` | the main provider and the two drift providers (dev, qa) | one member per environment (dev, qa, production) and one per drift environment (dev, qa) | `Plan: 5 to add, 3 to change, 0 to destroy.` |
 | `envs/prod` | per service: the main provider and the drift provider | per service: the production member and the drift member | `Plan: 2 * S to add, 2 * S to change, 0 to destroy.` with S services (4 and 4 for two) |
@@ -435,10 +435,10 @@ OLD_OWNER="paste-the-old-owner-login-here"
 ORG_ID="$(gh api orgs/lodestar-platform --jq .id)"
 OLD_ID="$(gh api "users/${OLD_OWNER}" --jq .id)"
 for f in bootstrap/terraform.tfvars bootstrap/prod/terraform.tfvars; do
-  [[ -f "${f}" ]] && sed -i.bak -e "s/^ci_github_owner_id .*/ci_github_owner_id = \"${ORG_ID}\"/" -e "s/^ci_github_transfer_owner_id .*/ci_github_transfer_owner_id = \"${OLD_ID}\"/" "${f}"
+  [[ -f "${f}" ]] && sed -i.bak -e "s/^\(ci_\)\{0,1\}github_owner_id .*/github_owner_id = \"${ORG_ID}\"/" -e "s/^ci_github_transfer_owner_id .*/ci_github_transfer_owner_id = \"${OLD_ID}\"/" "${f}"
   rm -f "${f}.bak"
 done
-grep -c "^ci_github_owner_id = \"${ORG_ID}\"" bootstrap/terraform.tfvars
+grep -c "^github_owner_id = \"${ORG_ID}\"" bootstrap/terraform.tfvars
 ```
 
 Expect: `1`. The `ci_sub_claim_prefix` line keeps the old owner until the transition is removed again; the validation accepts a prefix built from

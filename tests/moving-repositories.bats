@@ -16,8 +16,8 @@ setup() {
 resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 
 @test "bootstrap counts: the planner's and the applier's member and provider" {
-  adds=$(( $(resources "${ROOT}/modules/gcp-ci-planner/main.tf" google_service_account_iam_member wif_by_id) + $(resources "${ROOT}/modules/gcp-ci-applier/main.tf" google_service_account_iam_member wif_by_id) ))
-  changes=$(( $(resources "${ROOT}/modules/gcp-ci-planner/main.tf" google_iam_workload_identity_pool_provider ci) + $(resources "${ROOT}/modules/gcp-ci-applier/main.tf" google_iam_workload_identity_pool_provider applier) ))
+  adds=$(( $(resources "${ROOT}/modules/gcp-ci-planner/main.tf" google_service_account_iam_member this) + $(resources "${ROOT}/modules/gcp-ci-applier/main.tf" google_service_account_iam_member this) ))
+  changes=$(( $(resources "${ROOT}/modules/gcp-ci-planner/main.tf" google_iam_workload_identity_pool_provider this) + $(resources "${ROOT}/modules/gcp-ci-applier/main.tf" google_iam_workload_identity_pool_provider this) ))
   [ "${adds}" -eq 2 ]
   [ "${changes}" -eq 2 ]
   grep -qF "Plan: ${adds} to add, ${changes} to change, 0 to destroy." "${DOC}"
@@ -28,8 +28,8 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
 @test "envs/apps counts: members per environment and per drift environment, providers main plus drift" {
   envs="$(sed -n 's/^  environments = \[\(.*\)\]$/\1/p' "${ROOT}/envs/apps/main.tf" | tr ',' '\n' | grep -c '"')"
   drift="$(sed -n 's/^.*drift_environments *= *\[\(.*\)\].*$/\1/p' "${ROOT}/envs/apps/main.tf" | tr ',' '\n' | grep -c '"')"
-  grep -qE 'enable_previews += false' "${ROOT}/envs/apps/main.tf"
-  grep -qE 'enable_drift += true' "${ROOT}/envs/apps/main.tf"
+  grep -qE 'previews_enabled += false' "${ROOT}/envs/apps/main.tf"
+  grep -qE 'drift_enabled += true' "${ROOT}/envs/apps/main.tf"
   adds=$((envs + drift))
   changes=$((1 + drift))
   [ "${adds}" -eq 5 ]
@@ -41,7 +41,7 @@ resources() { grep -cE "^resource \"$2\" \"$3\" \{" "$1"; }
   main="${ROOT}/envs/prod/main.tf"
   grep -qF 'environments               = ["production"]' "${main}"
   grep -qF 'drift_environments         = ["production"]' "${main}"
-  grep -qE 'enable_previews += false' "${main}"
+  grep -qE 'previews_enabled += false' "${main}"
   grep -qF 'Plan: 2 * S to add, 2 * S to change, 0 to destroy.' "${DOC}"
   grep -qF 'Plan: 0 to add, 2 to change, 0 to destroy.` per swapped service' "${DOC}" || grep -qF '0 to add, 2 to change, 0 to' "${DOC}"
   s="$(grep -c '^    service_name ' "${ROOT}/envs/prod/terraform.tfvars.example")"

@@ -93,7 +93,7 @@ run "proxy_only_subnet_when_enabled" {
   command = plan
 
   variables {
-    enable_proxy_only_subnet = true
+    proxy_only_subnet_enabled = true
   }
 
   assert {
@@ -141,7 +141,7 @@ run "subnet_flow_logs_can_be_disabled" {
   command = plan
 
   variables {
-    enable_flow_logs = false
+    flow_logs_enabled = false
   }
 
   assert {

@@ -100,15 +100,15 @@ slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-
   grep -qF 'Apply complete! Resources: 38 added, 0 changed, 0 destroyed.' "${DOC}"
   block="$(sed -n '/^cat > bootstrap\/prod\/terraform.tfvars <<EOF$/,/^EOF$/p' "${DOC}")"
   required="$(awk '/^variable "/ {n = $2; gsub(/"/, "", n); d = 0} /^  default / {d = 1} /^}/ && n != "" {if (!d) print n; n = ""}' "${ROOT}/bootstrap/prod/variables.tf")"
-  [ "$(wc -l <<<"${required}")" -ge 6 ]
-  for v in ${required} enable_applier planner_admits_apply; do
+  [ "$(wc -l <<<"${required}")" -ge 5 ]
+  for v in ${required} github_owner_id applier_enabled planner_admits_apply; do
     grep -qE "^${v} +=" <<<"${block}" || { echo "the tfvars block lacks ${v}"; return 1; }
   done
 }
 
 @test "the add-count awk groups a sample plan by module" {
   out="$(printf '%s\n' \
-    '  # module.project.google_project_service.apis["a.googleapis.com"] will be created' \
+    '  # module.project.google_project_service.this["a.googleapis.com"] will be created' \
     '  # module.github_wif["web"].google_iam_workload_identity_pool.this will be created' \
     '  # module.github_wif["web"].google_iam_workload_identity_pool_provider.this will be created' \
     '  # module.gke.google_container_cluster.this will be updated in-place' \

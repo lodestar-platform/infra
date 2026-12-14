@@ -17,37 +17,37 @@ locals {
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_iam_workload_identity_pool.ci
+  to       = module.ci_planner.google_iam_workload_identity_pool.this
   id       = local.planner_pool
 }
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_iam_workload_identity_pool_provider.ci
+  to       = module.ci_planner.google_iam_workload_identity_pool_provider.this
   id       = "${local.planner_pool}/providers/lodestar-infra"
 }
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_service_account.planner
+  to       = module.ci_planner.google_service_account.this
   id       = "projects/${var.project_id}/serviceAccounts/${local.planner_sa}"
 }
 
 import {
   for_each = var.import_ci_planner ? toset(local.planner_project_roles) : toset([])
-  to       = module.ci_planner.google_project_iam_member.planner[each.key]
+  to       = module.ci_planner.google_project_iam_member.this[each.key]
   id       = "${var.project_id} ${each.key} serviceAccount:${local.planner_sa}"
 }
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_storage_bucket_iam_member.state
+  to       = module.ci_planner.google_storage_bucket_iam_member.this
   id       = "b/${var.state_bucket_name} roles/storage.objectViewer serviceAccount:${local.planner_sa}"
 }
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_kms_crypto_key_iam_member.state
+  to       = module.ci_planner.google_kms_crypto_key_iam_member.this
   id       = "projects/${var.project_id}/locations/${var.region}/keyRings/${var.kms_key_ring_name}/cryptoKeys/${var.kms_key_name} roles/cloudkms.cryptoKeyEncrypterDecrypter serviceAccount:${local.planner_sa}"
 }
 
@@ -55,12 +55,12 @@ import {
 # leaves disable_on_destroy and disable_dependent_services unset, so the plan sets them in state, in place.
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_project_service.cloudbilling
+  to       = module.ci_planner.google_project_service.this
   id       = "${var.project_id}/cloudbilling.googleapis.com"
 }
 
 import {
   for_each = local.planner_import
-  to       = module.ci_planner.google_billing_account_iam_member.viewer
+  to       = module.ci_planner.google_billing_account_iam_member.this
   id       = "${var.billing_account} roles/billing.viewer serviceAccount:${local.planner_sa}"
 }

@@ -38,25 +38,25 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
     'node_locations = var.node_locations' 'spot = false' 'location_policy = "BALANCED"' \
     'min_node_count = 1' 'max_node_count = 2' 'maintenance_recurrence = "FREQ=WEEKLY;BYDAY=TU,WE"' \
     'maintenance_start_time = "2026-12-01T00:00:00Z"' 'maintenance_end_time = "2026-12-01T08:00:00Z"' \
-    'enable_public_endpoint = false' 'deletion_protection = true' \
-    'enable_insecure_binding_system_unauthenticated = false' 'enable_insecure_binding_system_authenticated = false' \
+    'public_endpoint_enabled = false' 'deletion_protection = true' \
+    'insecure_binding_system_unauthenticated_enabled = false' 'insecure_binding_system_authenticated_enabled = false' \
     'database_encryption_key = module.gke_secrets_key.key_id'; do has gke "${s}"; done
   grep -A2 'variable "node_locations"' "${P}/variables.tf" >/dev/null
   grep -F 'default     = ["europe-west1-b", "europe-west1-c"]' "${P}/variables.tf"
   grep -F 'default     = "europe-west1"' "${P}/variables.tf"
   # 2026-12-01 is a Tuesday
   [ "$(date -u -d 2026-12-01 +%a)" = "Tue" ]
-  if block gke | grep -qE 'enable_public_endpoint = true|spot = true'; then false; fi
+  if block gke | grep -qE 'public_endpoint_enabled = true|spot = true'; then false; fi
 }
 
 @test "network, node account, secrets key, budget, platform secret: exact values" {
   for s in 'network_name = "prod-vpc"' 'subnet_name = "prod-subnet"' 'subnet_cidr = "10.40.0.0/20"' \
     'pods_cidr = "10.50.0.0/16"' 'services_cidr = "10.60.0.0/20"' 'router_name = "prod-router"' 'nat_name = "prod-nat"' \
     'proxy_only_subnet_name = "prod-proxy-only"' 'proxy_only_cidr = "10.40.16.0/23"'; do has network "${s}"; done
-  if block network | grep -qF 'enable_proxy_only_subnet'; then false; fi
+  if block network | grep -qF 'proxy_only_subnet_enabled'; then false; fi
   has node_sa 'display_name = "GKE nodes (prod)"'
-  has gke_secrets_key 'key_ring_name = "prod-gke"'
-  has gke_secrets_key 'key_name = "prod-secrets"'
+  has gke_secrets_key 'kms_key_ring_name = "prod-gke"'
+  has gke_secrets_key 'kms_key_name = "prod-secrets"'
   for s in 'enabled = true' 'currency_code = "EUR"' 'amount_units = "250"' 'threshold_percents = [0.5, 0.9, 1.0, 1.5]'; do has budget "${s}"; done
   has platform_secrets '"cloudflared-tunnel-token" = { namespace = "cloudflared" }'
 }
@@ -67,7 +67,7 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
 }
 
 @test "deploy identity: one call per service, production only, holding the one custom role bootstrap/prod defines" {
-  for s in 'for_each = var.services' 'environments = ["production"]' 'allowed_environment = "production"' 'enable_previews = false' 'enable_drift = true' 'drift_environments = ["production"]' 'drift_account_ids = { production = "gh-drift-${each.key}" }' \
+  for s in 'for_each = var.services' 'environments = ["production"]' 'allowed_environment = "production"' 'previews_enabled = false' 'drift_enabled = true' 'drift_environments = ["production"]' 'drift_account_ids = { production = "gh-drift-${each.key}" }' \
     'pool_id = "gh-${each.key}"' 'deployer_account_ids = { production = each.value.deployer_account_id }' \
     'github_owner_id = each.value.github_owner_id' 'github_repo_id = each.value.github_repo_id' \
     'create_custom_connect_role = false' 'deployer_cluster_role = "projects/${var.project_id}/roles/${local.dns_connect_role_id}"'; do has github_wif "${s}"; done
@@ -101,8 +101,8 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
 }
 
 @test "principal members wait for their pool" {
-  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "${ROOT}/modules/gcp-github-wif/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.github]'
-  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "${ROOT}/modules/gcp-ci-planner/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.ci]'
+  sed -n '/resource "google_service_account_iam_member" "wif_by_id"/,/^}/p' "${ROOT}/modules/gcp-github-wif/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.this]'
+  sed -n '/resource "google_service_account_iam_member" "this"/,/^}/p' "${ROOT}/modules/gcp-ci-planner/main.tf" | grep -qF 'depends_on = [google_iam_workload_identity_pool.this]'
 }
 
 @test "secrets: one call per service, production only" {
@@ -116,7 +116,7 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
   for m in secrets platform_secrets; do block "${m}" | grep -E 'depends_on = \[.*module\.gke[],]' >/dev/null || { echo "${m} lacks module.gke"; false; }; done
   # the secrets key's agent grant waits for the container API (module.project enables it), and the cluster waits for the grant
   has gke_secrets_key 'depends_on = [module.project]'
-  grep -B1 -A3 'depends_on = \[google_kms_crypto_key_iam_member.gke_agent\]' "${ROOT}/modules/gcp-gke-secrets-key/outputs.tf" >/dev/null
+  grep -B1 -A3 'depends_on = \[google_kms_crypto_key_iam_member.this\]' "${ROOT}/modules/gcp-gke-secrets-key/outputs.tf" >/dev/null
   [ "$(grep -c '^module "' "${P}/main.tf")" -eq 9 ]
 }
 
@@ -133,9 +133,9 @@ has() { block "$1" | grep -qF -- "$2" || { echo "module $1 lacks: $2"; return 1;
   done
 }
 
-@test "enable_public_endpoint is false, and the module default stays true (apps unchanged)" {
-  grep -qE 'enable_public_endpoint *= *false' "${P}/main.tf"
-  grep -A3 'variable "enable_public_endpoint"' "${ROOT}/modules/gcp-gke/variables.tf" | grep -q 'default     = true'
+@test "public_endpoint_enabled is false, and the module default stays true (apps unchanged)" {
+  grep -qE 'public_endpoint_enabled *= *false' "${P}/main.tf"
+  grep -A3 'variable "public_endpoint_enabled"' "${ROOT}/modules/gcp-gke/variables.tf" | grep -q 'default     = true'
 }
 
 @test "the lock file carries both platforms' hashes and the same provider version as envs/apps" {

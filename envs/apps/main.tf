@@ -70,8 +70,8 @@ module "github_wif" {
   github_repo_id             = var.github_repo_id
   environments               = local.environments
   create_custom_connect_role = false
-  enable_previews            = false
-  enable_drift               = true
+  previews_enabled           = false
+  drift_enabled              = true
   drift_environments         = ["dev", "qa"] # production moves to envs/prod
 }
 

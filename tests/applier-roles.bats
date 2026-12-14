@@ -32,7 +32,7 @@ declare -gA NONLITERAL=(
   # the proxy-only subnet's role (ACTIVE), not an IAM role
   ["modules/gcp-network/main.tf|google_compute_subnetwork|\"ACTIVE\""]="-"
   # the custom branch is off in both roots (create_custom_connect_role = false)
-  ["modules/gcp-github-wif/main.tf|-|var.create_custom_connect_role ? \"projects/\${var.project_id}/roles/\${google_project_iam_custom_role.connect[0].role_id}\" : var.deployer_cluster_role"]="-"
+  ["modules/gcp-github-wif/main.tf|-|var.create_custom_connect_role ? \"projects/\${var.project_id}/roles/\${google_project_iam_custom_role.this[0].role_id}\" : var.deployer_cluster_role"]="-"
   # the deployer, preview and drift grants: var.deployer_cluster_role
   ["modules/gcp-github-wif/main.tf|google_project_iam_member|local.cluster_role"]="@default:deployer_cluster_role"
   # prod passes the custom connect role (defined in bootstrap/prod) into those same gcp-github-wif grants

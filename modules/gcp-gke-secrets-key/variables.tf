@@ -19,13 +19,13 @@ variable "region" {
   default     = "europe-west1"
 }
 
-variable "key_ring_name" {
+variable "kms_key_ring_name" {
   type        = string
   description = "Name of the KMS key ring that holds the secrets key."
   default     = "gke"
 }
 
-variable "key_name" {
+variable "kms_key_name" {
   type        = string
   description = "Name of the KMS key used for application-layer secrets encryption."
   default     = "secrets"

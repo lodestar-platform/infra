@@ -72,7 +72,7 @@ to import. Each line is appended only if its key is absent, so running the block
 key fails every later plan with "Attribute redefined"):
 
 ```bash
-grep -q '^ci_github_owner_id ' bootstrap/terraform.tfvars || printf 'ci_github_owner_id = "%s"\n' "${GH_OWNER_ID}" >> bootstrap/terraform.tfvars
+grep -qE '^(github_owner_id|ci_github_owner_id) ' bootstrap/terraform.tfvars || printf 'github_owner_id = "%s"\n' "${GH_OWNER_ID}" >> bootstrap/terraform.tfvars
 grep -q '^ci_github_repo_id ' bootstrap/terraform.tfvars || printf 'ci_github_repo_id = "%s"\n' "${LODESTAR_REPO_ID}" >> bootstrap/terraform.tfvars
 grep -q '^project_number ' bootstrap/terraform.tfvars || printf 'project_number = "%s"\n' "${PROJECT_NUMBER}" >> bootstrap/terraform.tfvars
 grep -q '^billing_account ' bootstrap/terraform.tfvars || sed -n 's/^billing_account *= *"\(.*\)"$/billing_account = "\1"/p' envs/apps/terraform.tfvars | head -n 1 >> bootstrap/terraform.tfvars
@@ -111,15 +111,15 @@ Plan: 11 to add, 0 to change, 0 to destroy.
 
 The 11 adds, and nothing else:
 
-- `module.ci_planner.google_iam_workload_identity_pool.ci`
-- `module.ci_planner.google_iam_workload_identity_pool_provider.ci`
-- `module.ci_planner.google_service_account.planner`
-- `module.ci_planner.google_service_account_iam_member.wif_by_id` (keyed on the repository ID)
-- 3 x `module.ci_planner.google_project_iam_member.planner[...]` (`roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`)
-- `module.ci_planner.google_storage_bucket_iam_member.state`
-- `module.ci_planner.google_kms_crypto_key_iam_member.state`
-- `module.ci_planner.google_project_service.cloudbilling`
-- `module.ci_planner.google_billing_account_iam_member.viewer`
+- `module.ci_planner.google_iam_workload_identity_pool.this`
+- `module.ci_planner.google_iam_workload_identity_pool_provider.this`
+- `module.ci_planner.google_service_account.this`
+- `module.ci_planner.google_service_account_iam_member.this` (keyed on the repository ID)
+- 3 x `module.ci_planner.google_project_iam_member.this[...]` (`roles/viewer`, `roles/iam.securityReviewer`, `roles/serviceusage.serviceUsageConsumer`)
+- `module.ci_planner.google_storage_bucket_iam_member.this`
+- `module.ci_planner.google_kms_crypto_key_iam_member.this`
+- `module.ci_planner.google_project_service.this`
+- `module.ci_planner.google_billing_account_iam_member.this`
 
 Two mechanical checks:
 
@@ -384,7 +384,7 @@ The production jobs then skip with the "not configured yet" notice.
 
 CI applies (`apply.yml`) use a second identity per project, the applier `tofu-applier`, in its own pool
 `github-infra-apply`. It is defined next to the planner (`module "applier"` in `bootstrap/ci.tf` and
-`bootstrap/prod/ci.tf`, behind `enable_applier`), and it logs in only from `apply.yml` on `main`, in the GitHub
+`bootstrap/prod/ci.tf`, behind `applier_enabled`), and it logs in only from `apply.yml` on `main`, in the GitHub
 environment `infra-apply-<root>`, after your approval. Its two values are secrets of that environment, not repository
 secrets, so only a job that passed the approval can read them:
 

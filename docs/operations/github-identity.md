@@ -368,8 +368,8 @@ cluster, so only three variables are set per environment. An empty output stops 
 source ~/gke-setup.env
 APP_REPO="${GH_REPO}"
 unset GH_REPO
-OUT_WIF="$(tofu -chdir=envs/apps output -json DRIFT_WIF_PROVIDER)"
-OUT_SA="$(tofu -chdir=envs/apps output -json DRIFT_SA)"
+OUT_WIF="$(tofu -chdir=envs/apps output -json github_variables | jq '.DRIFT_WIF_PROVIDER // empty')"
+OUT_SA="$(tofu -chdir=envs/apps output -json github_variables | jq '.DRIFT_SA // empty')"
 if [ -z "${APP_REPO}" ] || [ -z "${OUT_WIF}" ] || [ -z "${OUT_SA}" ]; then
   printf 'a value is empty: stop\n'
 else
@@ -412,7 +412,7 @@ variable `DRIFT_ENABLED` to `true` then (template guide 12.6, part 4). Until it 
 environment and stays green. Production is not part of this step: its readers come from `envs/prod`.
 
 **How to undo.** First unset `DRIFT_ENABLED` in the template repository, so no run uses the identities. Then remove
-them in code: `enable_drift = false` (or drop an environment from `drift_environments`) in `envs/apps/main.tf`. Its
+them in code: `drift_enabled = false` (or drop an environment from `drift_environments`) in `envs/apps/main.tf`. Its
 plan must show only the 4 destroys per environment listed above (`Plan: 0 to add, 0 to change, 8 to destroy.` for
 both), the one destroy this step allows; it goes by hand like the apply above, or, once CI applies are live, by a
 manual run with `allow_destroy`, `allow_identity_change` and `allow_privileged_iam`

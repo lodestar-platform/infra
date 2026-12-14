@@ -187,7 +187,7 @@ resource "github_actions_repository_permissions" "this" {
 }
 
 # The template's settings script refuses --apply where this variable is set: these settings are code here.
-resource "github_actions_variable" "settings_as_code" {
+resource "github_actions_variable" "this" {
   repository    = github_repository.this.name
   variable_name = "SETTINGS_AS_CODE"
   value         = "true"

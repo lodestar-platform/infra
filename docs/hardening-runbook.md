@@ -44,8 +44,8 @@ The last line must read:
 Plan: 4 to add, 2 to change, 0 to destroy.
 ```
 
-- 4 to add: `module.gke_secrets_key.google_kms_key_ring.gke`, `...google_kms_crypto_key.secrets`,
-  `...google_kms_crypto_key_iam_member.gke_agent`, and `module.project.google_project_iam_audit_config.container[0]`.
+- 4 to add: `module.gke_secrets_key.google_kms_key_ring.this`, `...google_kms_crypto_key.this`,
+  `...google_kms_crypto_key_iam_member.this`, and `module.project.google_project_iam_audit_config.this[0]`.
 - 2 to change in place:
   - `module.gke.google_container_cluster.this`: `rbac_binding_config` both `true` to `false`, and
     `database_encryption` `DECRYPTED` to `ENCRYPTED` with the key (`key_name` is a known value, not `(known after apply)`);
@@ -165,11 +165,11 @@ rm -f envs/apps/hardening.tfplan
 
 ## 6. Rollback
 
-- RBAC and flow logs are reversible by variable: set `enable_insecure_binding_system_*` to `true` in the
-  `gke` module call, or `enable_flow_logs = false` in the `network` call, then plan and apply as above.
+- RBAC and flow logs are reversible by variable: set `insecure_binding_system_*_enabled` to `true` in the
+  `gke` module call, or `flow_logs_enabled = false` in the `network` call, then plan and apply as above.
 - Decrypting Secrets is possible (`database_encryption_key = null` gives state `DECRYPTED`), but wait until
   the cluster has been stable for more than 4 hours first, and keep the key: never destroy the key or the
   ring. The ring and key have `prevent_destroy`, and Cloud KMS keeps the names anyway.
-- The audit config is removed with `enable_container_audit_logs = false` in the `project` call. That plan
+- The audit config is removed with `container_audit_logs_enabled = false` in the `project` call. That plan
   shows `1 to destroy` (the audit config only): the one exception to the hard stop. Any other destroy, and
   above all of the KMS key or ring, is still a stop.

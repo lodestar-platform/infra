@@ -22,7 +22,7 @@ run "condition_is_exact" {
   command = plan
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.ci.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')"
     error_message = "attribute condition must be the exact stored text, with the owner and repository IDs and the workflow pins"
   }
 }
@@ -32,14 +32,14 @@ run "pool_provider_and_outputs" {
 
   assert {
     condition = (
-      google_iam_workload_identity_pool.ci.workload_identity_pool_id == "github-infra"
-      && google_iam_workload_identity_pool_provider.ci.workload_identity_pool_provider_id == "lodestar-infra"
-      && one(google_iam_workload_identity_pool_provider.ci.oidc).issuer_uri == "https://token.actions.githubusercontent.com"
+      google_iam_workload_identity_pool.this.workload_identity_pool_id == "github-infra"
+      && google_iam_workload_identity_pool_provider.this.workload_identity_pool_provider_id == "lodestar-infra"
+      && one(google_iam_workload_identity_pool_provider.this.oidc).issuer_uri == "https://token.actions.githubusercontent.com"
     )
     error_message = "default pool id, provider id and issuer"
   }
   assert {
-    condition = google_iam_workload_identity_pool_provider.ci.attribute_mapping == tomap({
+    condition = google_iam_workload_identity_pool_provider.this.attribute_mapping == tomap({
       "google.subject"                = "assertion.sub"
       "attribute.repository_id"       = "assertion.repository_id"
       "attribute.repository_owner_id" = "assertion.repository_owner_id"
@@ -64,13 +64,13 @@ run "service_account_and_exactly_one_member" {
   command = plan
 
   assert {
-    condition     = google_service_account.planner.account_id == "tofu-planner" && google_service_account.planner.display_name == "OpenTofu planner (CI, read-only)"
+    condition     = google_service_account.this.account_id == "tofu-planner" && google_service_account.this.display_name == "OpenTofu planner (CI, read-only)"
     error_message = "account id and display name"
   }
   assert {
     condition = (
-      google_service_account_iam_member.wif_by_id.role == "roles/iam.workloadIdentityUser"
-      && google_service_account_iam_member.wif_by_id.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra/attribute.planner_repo/456"
+      google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
+      && google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra/attribute.planner_repo/456"
     )
     error_message = "exactly the repository-ID member, no subject member"
   }
@@ -81,33 +81,33 @@ run "exact_role_sets_and_scopes" {
 
   assert {
     condition = (
-      length(google_project_iam_member.planner) == 3
-      && toset([for m in google_project_iam_member.planner : m.role]) == toset(["roles/viewer", "roles/iam.securityReviewer", "roles/serviceusage.serviceUsageConsumer"])
-      && alltrue([for m in google_project_iam_member.planner : m.project == "your-project-id" && m.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"])
+      length(google_project_iam_member.this) == 3
+      && toset([for m in google_project_iam_member.this : m.role]) == toset(["roles/viewer", "roles/iam.securityReviewer", "roles/serviceusage.serviceUsageConsumer"])
+      && alltrue([for m in google_project_iam_member.this : m.project == "your-project-id" && m.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"])
     )
     error_message = "exactly the three read-only project roles"
   }
   assert {
     condition = (
-      google_storage_bucket_iam_member.state.bucket == "your-state-bucket"
-      && google_storage_bucket_iam_member.state.role == "roles/storage.objectViewer"
-      && google_storage_bucket_iam_member.state.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
+      google_storage_bucket_iam_member.this.bucket == "your-state-bucket"
+      && google_storage_bucket_iam_member.this.role == "roles/storage.objectViewer"
+      && google_storage_bucket_iam_member.this.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
     )
     error_message = "objectViewer on the state bucket only"
   }
   assert {
     condition = (
-      google_kms_crypto_key_iam_member.state.crypto_key_id == "projects/your-project-id/locations/europe-west1/keyRings/r/cryptoKeys/k"
-      && google_kms_crypto_key_iam_member.state.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-      && google_kms_crypto_key_iam_member.state.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
+      google_kms_crypto_key_iam_member.this.crypto_key_id == "projects/your-project-id/locations/europe-west1/keyRings/r/cryptoKeys/k"
+      && google_kms_crypto_key_iam_member.this.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+      && google_kms_crypto_key_iam_member.this.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
     )
     error_message = "encrypter/decrypter on the state key only"
   }
   assert {
     condition = (
-      google_billing_account_iam_member.viewer.billing_account_id == "000000-000000-000000"
-      && google_billing_account_iam_member.viewer.role == "roles/billing.viewer"
-      && google_billing_account_iam_member.viewer.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
+      google_billing_account_iam_member.this.billing_account_id == "000000-000000-000000"
+      && google_billing_account_iam_member.this.role == "roles/billing.viewer"
+      && google_billing_account_iam_member.this.member == "serviceAccount:tofu-planner@your-project-id.iam.gserviceaccount.com"
     )
     error_message = "billing.viewer on the billing account"
   }
@@ -118,10 +118,10 @@ run "cloud_billing_api_is_enabled_and_kept" {
 
   assert {
     condition = (
-      google_project_service.cloudbilling.service == "cloudbilling.googleapis.com"
-      && google_project_service.cloudbilling.project == "your-project-id"
-      && google_project_service.cloudbilling.disable_on_destroy == false
-      && google_project_service.cloudbilling.disable_dependent_services == false
+      google_project_service.this.service == "cloudbilling.googleapis.com"
+      && google_project_service.this.project == "your-project-id"
+      && google_project_service.this.disable_on_destroy == false
+      && google_project_service.this.disable_dependent_services == false
     )
     error_message = "the Cloud Billing API is enabled in the project and left on at destroy"
   }
@@ -132,9 +132,9 @@ run "no_forbidden_roles_anywhere" {
 
   assert {
     condition = alltrue([for r in concat(
-      [for m in google_project_iam_member.planner : m.role],
-      [google_service_account_iam_member.wif_by_id.role],
-      [google_storage_bucket_iam_member.state.role, google_kms_crypto_key_iam_member.state.role, google_billing_account_iam_member.viewer.role],
+      [for m in google_project_iam_member.this : m.role],
+      [google_service_account_iam_member.this.role],
+      [google_storage_bucket_iam_member.this.role, google_kms_crypto_key_iam_member.this.role, google_billing_account_iam_member.this.role],
       ) : !contains(["roles/editor", "roles/owner", "roles/storage.admin", "roles/storage.objectAdmin", "roles/storage.objectUser", "roles/iam.serviceAccountTokenCreator", "roles/iam.serviceAccountUser", "roles/billing.admin", "roles/billing.user", "roles/cloudkms.admin", "roles/resourcemanager.projectIamAdmin"], r)
       && !endswith(lower(r), "admin") && !strcontains(lower(r), "writer")
     ])
@@ -150,7 +150,7 @@ run "admits_apply_false_is_the_default_condition" {
   }
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.ci.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')"
     error_message = "admits_apply = false keeps the condition without the apply.yml clause"
   }
 }
@@ -163,15 +163,15 @@ run "admits_apply_true_is_two_exact_clauses_and_pins_the_subject" {
   }
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.ci.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && ((assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')) || (assertion.event_name in ['push', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/apply\\\\.yml@refs/heads/main$')))"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && ((assertion.event_name in ['pull_request', 'schedule', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/(plan|drift)\\\\.yml@refs/(heads/main|pull/[0-9]+/merge)$')) || (assertion.event_name in ['push', 'workflow_dispatch'] && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/apply\\\\.yml@refs/heads/main$')))"
     error_message = "exact condition: plan|drift clause as today, apply.yml on main only with push or workflow_dispatch, subject pinned"
   }
   assert {
-    condition     = !strcontains(split(" || ", google_iam_workload_identity_pool_provider.ci.attribute_condition)[0], "'push'")
+    condition     = !strcontains(split(" || ", google_iam_workload_identity_pool_provider.this.attribute_condition)[0], "'push'")
     error_message = "push must not be admitted for plan.yml or drift.yml"
   }
   assert {
-    condition     = !strcontains(split(" || ", google_iam_workload_identity_pool_provider.ci.attribute_condition)[1], "'schedule'")
+    condition     = !strcontains(split(" || ", google_iam_workload_identity_pool_provider.this.attribute_condition)[1], "'schedule'")
     error_message = "schedule must not be admitted for apply.yml"
   }
 }
@@ -180,7 +180,7 @@ run "owner_term_is_the_owner_id_only" {
   command = plan
 
   assert {
-    condition     = startswith(google_iam_workload_identity_pool_provider.ci.attribute_condition, "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && ") && !strcontains(google_iam_workload_identity_pool_provider.ci.attribute_condition, "repository_owner_id in")
+    condition     = startswith(google_iam_workload_identity_pool_provider.this.attribute_condition, "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && ") && !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "repository_owner_id in")
     error_message = "the owner term names one owner ID"
   }
 }
@@ -193,7 +193,7 @@ run "no_condition_contains_the_repository_name" {
   }
 
   assert {
-    condition     = !strcontains(google_iam_workload_identity_pool_provider.ci.attribute_condition, "example.repo") && !strcontains(google_iam_workload_identity_pool_provider.ci.attribute_condition, "example\\\\.repo")
+    condition     = !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "example.repo") && !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "example\\\\.repo")
     error_message = "the condition must not carry the repository name"
   }
 }
@@ -202,11 +202,11 @@ run "planner_repo_attribute_and_one_member_by_id" {
   command = plan
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.ci.attribute_mapping["attribute.planner_repo"] == "assertion.repository_id"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_mapping["attribute.planner_repo"] == "assertion.repository_id"
     error_message = "attribute.planner_repo maps the repository ID"
   }
   assert {
-    condition     = google_service_account_iam_member.wif_by_id.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra/attribute.planner_repo/456" && google_service_account_iam_member.wif_by_id.role == "roles/iam.workloadIdentityUser"
+    condition     = google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra/attribute.planner_repo/456" && google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
     error_message = "exactly one principalSet member on the repository ID"
   }
 }
@@ -215,7 +215,7 @@ run "both_modes_carry_the_subject_and_workflow_home_terms" {
   command = plan
 
   assert {
-    condition     = strcontains(google_iam_workload_identity_pool_provider.ci.attribute_condition, "assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/')")
+    condition     = strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$') && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/')")
     error_message = "admits_apply=false: the subject term keeps environment-bound jobs out of the planner_repo member"
   }
 }
@@ -225,13 +225,13 @@ run "subject_pattern_matches_only_jobs_without_an_environment" {
 
   assert {
     condition = alltrue([for s in ["repo:o@1/r@2:pull_request", "repo:o@1/r@2:ref:refs/heads/main", "repo:owner/name:pull_request"] :
-      can(regex(regex("assertion\\.sub\\.matches\\('([^']+)'\\)", google_iam_workload_identity_pool_provider.ci.attribute_condition)[0], s))
+      can(regex(regex("assertion\\.sub\\.matches\\('([^']+)'\\)", google_iam_workload_identity_pool_provider.this.attribute_condition)[0], s))
     ])
     error_message = "a pull request job and a main job match"
   }
   assert {
     condition = !anytrue([for s in ["repo:o@1/r@2:environment:pull_request", "repo:o@1/r@2:ref:refs/heads/feature", "repo:o@1/r@2:environment:x", "repo:owner/name:environment:x"] :
-      can(regex(regex("assertion\\.sub\\.matches\\('([^']+)'\\)", google_iam_workload_identity_pool_provider.ci.attribute_condition)[0], s))
+      can(regex(regex("assertion\\.sub\\.matches\\('([^']+)'\\)", google_iam_workload_identity_pool_provider.this.attribute_condition)[0], s))
     ])
     error_message = "an environment job, or any other ref, does not match"
   }

@@ -12,7 +12,7 @@ that each root's module tree grants.
   `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the state key. Those two grants are the applier's only access to
   the state backend.
 - **Resource types a root switches off are not given a role.** These are the registry in `envs/apps`
-  (`enabled = false`), previews (`enable_previews = false`) and the custom role in `gcp-github-wif`
+  (`enabled = false`), previews (`previews_enabled = false`) and the custom role in `gcp-github-wif`
   (`create_custom_connect_role = false`). Turning one on means adding its role in bootstrap first.
 - **`grantable_roles` is one list per IAM admin binding.** It is keyed by the `iam_admin_roles` entry, so each
   binding's `hasOnly` lists only the roles that the roots grant through the resource types that role administers.

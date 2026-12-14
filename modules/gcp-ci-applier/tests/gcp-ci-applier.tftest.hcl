@@ -33,11 +33,11 @@ run "condition_is_exact" {
   command = plan
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.applier.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.event_name in ['push', 'workflow_dispatch'] && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/apply\\\\.yml@refs/heads/main$')"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_condition == "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && assertion.event_name in ['push', 'workflow_dispatch'] && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/apply\\\\.yml@refs/heads/main$')"
     error_message = "attribute condition must be the exact stored text, with the owner and repository IDs and the workflow pins"
   }
   assert {
-    condition     = output.applier_attribute_condition == google_iam_workload_identity_pool_provider.applier.attribute_condition
+    condition     = output.applier_attribute_condition == google_iam_workload_identity_pool_provider.this.attribute_condition
     error_message = "condition output"
   }
 }
@@ -47,9 +47,9 @@ run "provider_pool_and_outputs" {
 
   assert {
     condition = (
-      google_iam_workload_identity_pool_provider.applier.workload_identity_pool_id == "github-infra-apply"
-      && google_iam_workload_identity_pool_provider.applier.workload_identity_pool_provider_id == "lodestar-infra-apply-apps"
-      && one(google_iam_workload_identity_pool_provider.applier.oidc).issuer_uri == "https://token.actions.githubusercontent.com"
+      google_iam_workload_identity_pool_provider.this.workload_identity_pool_id == "github-infra-apply"
+      && google_iam_workload_identity_pool_provider.this.workload_identity_pool_provider_id == "lodestar-infra-apply-apps"
+      && one(google_iam_workload_identity_pool_provider.this.oidc).issuer_uri == "https://token.actions.githubusercontent.com"
     )
     error_message = "default pool id, provider id and issuer"
   }
@@ -68,8 +68,8 @@ run "exactly_one_wif_member" {
 
   assert {
     condition = (
-      google_service_account_iam_member.wif_by_id.role == "roles/iam.workloadIdentityUser"
-      && google_service_account_iam_member.wif_by_id.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps"
+      google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
+      && google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps"
     )
     error_message = "exactly the repository-ID member"
   }
@@ -83,7 +83,7 @@ run "prod_root_changes_environment_and_provider" {
   }
 
   assert {
-    condition     = endswith(google_service_account_iam_member.wif_by_id.member, "/456/infra-apply-prod") && google_iam_workload_identity_pool_provider.applier.workload_identity_pool_provider_id == "lodestar-infra-apply-prod"
+    condition     = endswith(google_service_account_iam_member.this.member, "/456/infra-apply-prod") && google_iam_workload_identity_pool_provider.this.workload_identity_pool_provider_id == "lodestar-infra-apply-prod"
     error_message = "prod environment and provider id"
   }
 }
@@ -95,8 +95,8 @@ run "no_forbidden_roles_anywhere" {
     condition = alltrue([for r in concat(
       [for m in google_project_iam_member.applier : m.role],
       [for m in google_project_iam_member.applier_iam_admin : m.role],
-      [google_service_account_iam_member.wif_by_id.role, google_storage_bucket_iam_member.state.role, google_kms_crypto_key_iam_member.state.role],
-      [for m in google_billing_account_iam_member.applier : m.role],
+      [google_service_account_iam_member.this.role, google_storage_bucket_iam_member.this.role, google_kms_crypto_key_iam_member.this.role],
+      [for m in google_billing_account_iam_member.this : m.role],
     ) : !contains(["roles/owner", "roles/editor"], r)])
     error_message = "no owner or editor role"
   }
@@ -130,21 +130,21 @@ run "state_and_billing_grants" {
 
   assert {
     condition = (
-      google_storage_bucket_iam_member.state.bucket == "your-state-bucket"
-      && google_storage_bucket_iam_member.state.role == "roles/storage.objectAdmin"
-      && google_storage_bucket_iam_member.state.member == "serviceAccount:tofu-applier@your-project-id.iam.gserviceaccount.com"
+      google_storage_bucket_iam_member.this.bucket == "your-state-bucket"
+      && google_storage_bucket_iam_member.this.role == "roles/storage.objectAdmin"
+      && google_storage_bucket_iam_member.this.member == "serviceAccount:tofu-applier@your-project-id.iam.gserviceaccount.com"
     )
     error_message = "objectAdmin on the state bucket"
   }
   assert {
     condition = (
-      google_kms_crypto_key_iam_member.state.crypto_key_id == "projects/your-project-id/locations/europe-west1/keyRings/r/cryptoKeys/k"
-      && google_kms_crypto_key_iam_member.state.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+      google_kms_crypto_key_iam_member.this.crypto_key_id == "projects/your-project-id/locations/europe-west1/keyRings/r/cryptoKeys/k"
+      && google_kms_crypto_key_iam_member.this.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
     )
     error_message = "encrypter/decrypter on the state key"
   }
   assert {
-    condition     = length(google_billing_account_iam_member.applier) == 1 && one([for m in google_billing_account_iam_member.applier : m.billing_account_id]) == "000000-000000-000000"
+    condition     = length(google_billing_account_iam_member.this) == 1 && one([for m in google_billing_account_iam_member.this : m.billing_account_id]) == "000000-000000-000000"
     error_message = "billing role on the billing account"
   }
 }
@@ -157,7 +157,7 @@ run "empty_billing_roles_create_no_binding" {
   }
 
   assert {
-    condition     = length(google_billing_account_iam_member.applier) == 0
+    condition     = length(google_billing_account_iam_member.this) == 0
     error_message = "no billing binding"
   }
 }
@@ -176,11 +176,11 @@ run "pool_is_the_appliers_own_and_the_member_names_it" {
   command = plan
 
   assert {
-    condition     = google_iam_workload_identity_pool.applier.workload_identity_pool_id == "github-infra-apply"
+    condition     = google_iam_workload_identity_pool.this.workload_identity_pool_id == "github-infra-apply"
     error_message = "the applier has its own pool, github-infra-apply by default"
   }
   assert {
-    condition     = strcontains(google_service_account_iam_member.wif_by_id.member, "/workloadIdentityPools/github-infra-apply/attribute.repo_env/") && !strcontains(google_service_account_iam_member.wif_by_id.member, "/workloadIdentityPools/github-infra/")
+    condition     = strcontains(google_service_account_iam_member.this.member, "/workloadIdentityPools/github-infra-apply/attribute.repo_env/") && !strcontains(google_service_account_iam_member.this.member, "/workloadIdentityPools/github-infra/")
     error_message = "the WIU member names the applier's pool, never github-infra"
   }
 }
@@ -621,7 +621,7 @@ run "owner_term_is_the_owner_id_only" {
   command = plan
 
   assert {
-    condition     = startswith(google_iam_workload_identity_pool_provider.applier.attribute_condition, "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && ") && !strcontains(google_iam_workload_identity_pool_provider.applier.attribute_condition, "repository_owner_id in")
+    condition     = startswith(google_iam_workload_identity_pool_provider.this.attribute_condition, "assertion.repository_owner_id=='123' && assertion.repository_id=='456' && ") && !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "repository_owner_id in")
     error_message = "the owner term names one owner ID"
   }
 }
@@ -630,7 +630,7 @@ run "no_condition_contains_the_repository_name" {
   command = plan
 
   assert {
-    condition     = !strcontains(google_iam_workload_identity_pool_provider.applier.attribute_condition, "example.repo") && !strcontains(google_iam_workload_identity_pool_provider.applier.attribute_condition, "example\\\\.repo")
+    condition     = !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "example.repo") && !strcontains(google_iam_workload_identity_pool_provider.this.attribute_condition, "example\\\\.repo")
     error_message = "the condition must not carry the repository name"
   }
 }
@@ -639,11 +639,11 @@ run "repo_env_attribute_and_member_by_id" {
   command = plan
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.applier.attribute_mapping["attribute.repo_env"] == "assertion.repository_id + '/' + assertion.environment"
+    condition     = google_iam_workload_identity_pool_provider.this.attribute_mapping["attribute.repo_env"] == "assertion.repository_id + '/' + assertion.environment"
     error_message = "attribute.repo_env maps the repository ID and the environment"
   }
   assert {
-    condition     = google_service_account_iam_member.wif_by_id.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps" && google_service_account_iam_member.wif_by_id.role == "roles/iam.workloadIdentityUser"
+    condition     = google_service_account_iam_member.this.member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-infra-apply/attribute.repo_env/456/infra-apply-apps" && google_service_account_iam_member.this.role == "roles/iam.workloadIdentityUser"
     error_message = "the principalSet member on the repository ID and the apply environment"
   }
 }

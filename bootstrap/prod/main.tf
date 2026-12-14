@@ -2,7 +2,7 @@
 # The APIs belong to the project, not to the state module, so each bootstrap root enables its own.
 # IAM, IAM Credentials and STS are for the CI identities and the custom role in ci.tf: CI exchanges tokens before
 # envs/prod's first apply enables the rest.
-resource "google_project_service" "apis" {
+resource "google_project_service" "this" {
   for_each = toset(["cloudkms.googleapis.com", "storage.googleapis.com", "serviceusage.googleapis.com", "cloudresourcemanager.googleapis.com", "iam.googleapis.com", "iamcredentials.googleapis.com", "sts.googleapis.com"])
 
   service            = each.key
@@ -22,5 +22,5 @@ module "state" {
   noncurrent_versions_kept = var.noncurrent_versions_kept
   noncurrent_days          = var.noncurrent_days
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }

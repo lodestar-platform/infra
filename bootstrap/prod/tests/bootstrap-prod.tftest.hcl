@@ -8,16 +8,16 @@ mock_provider "google" {
 }
 
 variables {
-  project_id         = "my-project-id"
-  project_number     = "123456789012"
-  state_bucket_name  = "my-tofu-state-bucket"
-  billing_account    = "000000-000000-000000"
-  ci_github_owner_id = "111111111"
-  ci_github_repo_id  = "333333333"
+  project_id        = "my-project-id"
+  project_number    = "123456789012"
+  state_bucket_name = "my-tofu-state-bucket"
+  billing_account   = "000000-000000-000000"
+  github_owner_id   = "111111111"
+  ci_github_repo_id = "333333333"
 }
 
 override_resource {
-  target = module.ci_planner.google_service_account.planner
+  target = module.ci_planner.google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-planner@my-project-id.iam.gserviceaccount.com"
     email = "tofu-planner@my-project-id.iam.gserviceaccount.com"
@@ -25,7 +25,7 @@ override_resource {
 }
 
 override_resource {
-  target = module.applier[0].google_service_account.applier
+  target = module.applier[0].google_service_account.this
   values = {
     name  = "projects/my-project-id/serviceAccounts/tofu-applier@my-project-id.iam.gserviceaccount.com"
     email = "tofu-applier@my-project-id.iam.gserviceaccount.com"
@@ -36,15 +36,15 @@ run "apis_include_serviceusage" {
   command = plan
 
   assert {
-    condition     = contains(keys(google_project_service.apis), "serviceusage.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "serviceusage.googleapis.com")
     error_message = "Service Usage must be enabled (the production env root bills requests to the project)"
   }
   assert {
-    condition     = length(google_project_service.apis) == 7
+    condition     = length(google_project_service.this) == 7
     error_message = "cloudkms, storage, serviceusage, cloudresourcemanager, iam, iamcredentials and sts"
   }
   assert {
-    condition     = contains(keys(google_project_service.apis), "iamcredentials.googleapis.com") && contains(keys(google_project_service.apis), "sts.googleapis.com")
+    condition     = contains(keys(google_project_service.this), "iamcredentials.googleapis.com") && contains(keys(google_project_service.this), "sts.googleapis.com")
     error_message = "CI exchanges tokens before envs/prod's first apply: IAM Credentials and STS are enabled here"
   }
 }
@@ -121,7 +121,7 @@ run "applier_enabled" {
   command = plan
 
   variables {
-    enable_applier = true
+    applier_enabled = true
   }
 
   assert {
@@ -156,7 +156,7 @@ run "conditions_use_the_owner_id_only" {
   command = plan
 
   variables {
-    ci_github_owner_id = "444444444"
+    github_owner_id = "444444444"
   }
 
   assert {
@@ -165,3 +165,69 @@ run "conditions_use_the_owner_id_only" {
   }
 }
 
+
+# Deprecated until 2027-01-15: the old names still work, and the new ones win.
+run "deprecated_enable_applier_still_works" {
+  command = plan
+
+  variables {
+    enable_applier = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 1
+    error_message = "enable_applier alone creates the applier"
+  }
+}
+
+run "applier_enabled_wins_over_enable_applier" {
+  command = plan
+
+  variables {
+    applier_enabled = false
+    enable_applier  = true
+  }
+
+  assert {
+    condition     = length(module.applier) == 0
+    error_message = "applier_enabled = false beats enable_applier = true"
+  }
+}
+
+run "deprecated_ci_github_owner_id_still_works" {
+  command = plan
+
+  variables {
+    github_owner_id    = null
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='555555555' && ")
+    error_message = "ci_github_owner_id alone is the owner id"
+  }
+}
+
+run "github_owner_id_wins_over_ci_github_owner_id" {
+  command = plan
+
+  variables {
+    github_owner_id    = "444444444"
+    ci_github_owner_id = "555555555"
+  }
+
+  assert {
+    condition     = startswith(module.ci_planner.ci_attribute_condition, "assertion.repository_owner_id=='444444444' && ")
+    error_message = "github_owner_id beats the deprecated name"
+  }
+}
+
+run "an_owner_id_is_required" {
+  command = plan
+
+  variables {
+    github_owner_id = null
+  }
+
+  expect_failures = [var.github_owner_id]
+}
