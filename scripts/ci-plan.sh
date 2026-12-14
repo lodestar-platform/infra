@@ -56,7 +56,10 @@ log="${work}/tofu.log"
 plan="${CI_PLAN_OUT:-${work}/plan}"
 json="${CI_PLAN_JSON:-${work}/plan.json}"
 for f in "${plan}" "${json}"; do
-  [[ "${f}" == /* ]] || { echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"; exit 1; }
+  [[ "${f}" == /* ]] || {
+    echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"
+    exit 1
+  }
 done
 
 # shellcheck source-path=SCRIPTDIR source=lib-redact.sh
