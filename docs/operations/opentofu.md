@@ -666,22 +666,22 @@ and `ci_service_account` ([ci-identity-runbook.md](../ci-identity-runbook.md)).
 🔐 Each value goes from OpenTofu's output or `terraform.tfvars` straight into `gh`; nothing is printed.
 
 ```bash
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_workload_identity_provider)" | gh secret set GCP_CI_WIF_PROVIDER --repo "${LODESTAR_REPO}"
-printf '%s' "$(tofu -chdir=bootstrap output -raw ci_service_account)" | gh secret set GCP_CI_SA --repo "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw ci_workload_identity_provider)" | gh secret set GCP_APPS_PLANNER_WIF_PROVIDER --repo "${LODESTAR_REPO}"
+printf '%s' "$(tofu -chdir=bootstrap output -raw ci_service_account)" | gh secret set GCP_APPS_PLANNER_SA --repo "${LODESTAR_REPO}"
 set_secret() {
   sed -n "s/^${2} *= *\"\(.*\)\"\$/\1/p" envs/apps/terraform.tfvars | head -n 1 | tr -d '\n' | gh secret set "${1}" --repo "${LODESTAR_REPO}"
 }
-set_secret TF_PROJECT_ID project_id
-set_secret TF_PROJECT_NUMBER project_number
-set_secret TF_BILLING_ACCOUNT billing_account
-set_secret TF_BUDGET_ID budget_id
-set_secret TF_BUDGET_DISPLAY_NAME budget_display_name
-set_secret TF_GITHUB_OWNER_ID github_owner_id
-set_secret TF_GITHUB_REPO_ID github_repo_id
-set_secret TF_STATE_BUCKET state_bucket
-set_secret TF_STATE_KMS_KEY_ID state_kms_key_id
-gh variable set TF_REGION --body "${REGION}" --repo "${LODESTAR_REPO}"
-gh variable set TF_ZONE --body "${ZONE}" --repo "${LODESTAR_REPO}"
+set_secret GCP_APPS_PROJECT_ID project_id
+set_secret GCP_APPS_PROJECT_NUMBER project_number
+set_secret GCP_APPS_BILLING_ACCOUNT billing_account
+set_secret GCP_APPS_BUDGET_ID budget_id
+set_secret GCP_APPS_BUDGET_DISPLAY_NAME budget_display_name
+set_secret GCP_APPS_GITHUB_OWNER_ID github_owner_id
+set_secret GCP_APPS_GITHUB_REPO_ID github_repo_id
+set_secret GCP_APPS_STATE_BUCKET state_bucket
+set_secret GCP_APPS_STATE_KMS_KEY_ID state_kms_key_id
+gh variable set GCP_APPS_REGION --body "${REGION}" --repo "${LODESTAR_REPO}"
+gh variable set GCP_APPS_ZONE --body "${ZONE}" --repo "${LODESTAR_REPO}"
 ```
 
 🔍
@@ -691,7 +691,7 @@ gh secret list --repo "${LODESTAR_REPO}" | cut -f1 | sort | wc -l
 gh variable list --repo "${LODESTAR_REPO}" | cut -f1 | sort
 ```
 
-Expect: `12`, then `TF_REGION` and `TF_ZONE`.
+Expect: `12`, then `GCP_APPS_REGION` and `GCP_APPS_ZONE`.
 
 **The first drift run, and the scan of its public log.** The repository is public, so its Actions log is public.
 Before trusting the setup, count the occurrences of each identifying value in the log. The values are read from

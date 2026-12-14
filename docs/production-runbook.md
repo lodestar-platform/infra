@@ -361,7 +361,7 @@ printf 'state_bucket=%s\nstate_kms_key_id=%s\n' "$(tofu -chdir=bootstrap/prod ou
 Expect: both values. Rules the variables enforce: service keys are generic and 3 to 20 characters (they build the
 pool IDs `gh-<key>` and appear in resource addresses), `deployer_account_id` is 6 to 30 characters and unique,
 the entry holds the owner and repository IDs, never a name. CI sets `region` and
-`node_locations` itself (`TF_PROD_REGION`, `TF_PROD_NODE_LOCATIONS`, step 4), so they must match the tfvars; leave
+`node_locations` itself (`GCP_PROD_REGION`, `GCP_PROD_NODE_LOCATIONS`, step 4), so they must match the tfvars; leave
 `budget_display_name` and `state_prefix` at their defaults, because CI cannot set them. Edit the file, do not append to it.
 
 ### 3.2 Init and plan
@@ -523,7 +523,7 @@ in full, with `LODESTAR_REPO` from your env file and `GH_REPO` unset: the 8 secr
 drift run and the public-log identifier scan. Do not copy its commands here.
 
 In the same sitting, set the applier's two secrets of the environment `infra-apply-prod`
-([CI applies, rollout step 5](operations/ci-applies.md#step-5-production), item 3): once `APPLY_ENABLED` is `true`,
+([CI applies, rollout step 5](operations/ci-applies.md#step-5-production), item 3): once `APPLY_MODE` is `apply`,
 the next merge that touches production waits for your approval and needs them.
 
 Expect (from that section): `gh secret list` shows 8 `TF_PROD_*` secrets and `gh variable list` shows 2; the run
@@ -1006,7 +1006,7 @@ Expect: this repository's root, then `GCP_PROJECT_ID`, `GKE_CLUSTER = "prod"`, `
 `GCP_DEPLOYER_SA`, `DRIFT_WIF_PROVIDER` and `DRIFT_SA`, each a map with one entry per service key,
 `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` and `dns_endpoint`. The production planner's identifiers are not here: they are
 the `bootstrap/prod` outputs `ci_workload_identity_provider` and `ci_service_account` (the secrets
-`TF_PROD_CI_WIF_PROVIDER` and `TF_PROD_CI_SA`, step 4), and the applier's are its `applier_workload_identity_provider`
+`GCP_PROD_PLANNER_WIF_PROVIDER` and `GCP_PROD_PLANNER_SA`, step 4), and the applier's are its `applier_workload_identity_provider`
 and `applier_service_account` ([ci-applies.md](operations/ci-applies.md), rollout step 5).
 
 ✏️ Set them in every service repository. The outputs are read once; any empty value stops the loop before a variable is set.
