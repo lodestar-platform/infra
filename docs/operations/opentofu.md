@@ -281,7 +281,7 @@ tofu -chdir=bootstrap show -no-color bootstrap.tfplan | grep -E '# .* will be|^P
 ```
 
 Expect (for that older bootstrap only): exactly one addition,
-`google_project_service.apis["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
+`google_project_service.this["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
 Apply that saved plan, delete it, and wait for the API to propagate before planning `envs/apps` again:
 
 ✏️
@@ -387,8 +387,8 @@ for m in project network node_sa github_wif secrets budget gke; do
 done
 ```
 
-The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
-`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
+The `github_variables` output (keys `GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+and the rest; `dns_endpoint` stays its own output) holds the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output -json github_variables | jq .`.
 
 **From here on, the resources of sections 2 to 6, 8.2 and the secret containers of 8.4 are managed by OpenTofu in `envs/apps`: change the
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.
@@ -587,7 +587,7 @@ sequence as it was run.
 
 **Cloud Billing pre-check.** The identity reads the billing account, and the provider bills such calls to the
 project (`user_project_override`), so the Cloud Billing API must be on in the project. The `ci_planner` module
-enables it (`google_project_service.cloudbilling`); the first plan of the identity failed with `SERVICE_DISABLED`
+enables it (`google_project_service.this`); the first plan of the identity failed with `SERVICE_DISABLED`
 before that resource existed. Enabling an enabled API succeeds, so the pre-check only tells you what to expect.
 
 🔍

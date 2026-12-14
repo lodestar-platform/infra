@@ -96,9 +96,21 @@ variable "billing_account" {
   description = "Billing account ID (XXXXXX-XXXXXX-XXXXXX); the planner reads it, the applier manages the budget on it."
 }
 
+variable "github_owner_id" {
+  type        = string
+  description = "Numeric GitHub owner ID of this infrastructure repository (digits only). Required until ci_github_owner_id is removed; set this one."
+  default     = null
+
+  validation {
+    condition     = var.github_owner_id != null || var.ci_github_owner_id != null
+    error_message = "Set github_owner_id (ci_github_owner_id is its deprecated name)."
+  }
+}
+
 variable "ci_github_owner_id" {
   type        = string
-  description = "Numeric GitHub owner ID of this infrastructure repository (digits only)."
+  description = "Deprecated (until 2027-01-15): use github_owner_id."
+  default     = null
 }
 
 variable "ci_github_repo_id" {
@@ -106,9 +118,15 @@ variable "ci_github_repo_id" {
   description = "Numeric ID of this infrastructure repository (digits only)."
 }
 
+variable "applier_enabled" {
+  type        = bool
+  description = "Create the CI applier (its own pool, service account and conditioned grants). null falls back to enable_applier, then false."
+  default     = null
+}
+
 variable "enable_applier" {
   type        = bool
-  description = "Create the CI applier (its own pool, service account and conditioned grants)."
+  description = "Deprecated (until 2027-01-15): use applier_enabled."
   default     = false
 }
 

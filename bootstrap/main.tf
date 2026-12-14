@@ -1,7 +1,7 @@
 # Service Usage is required in the project by envs/apps, whose provider bills requests to the project (user_project_override).
 # The APIs stay here, not in the module: they are a property of the project, and keeping them keeps their live address.
 # Secret Manager holds the GitHub App's secrets (github-app.tf); envs/apps also lists the API, and both keep it on, so neither can disable it.
-resource "google_project_service" "apis" {
+resource "google_project_service" "this" {
   for_each = toset(["cloudkms.googleapis.com", "storage.googleapis.com", "serviceusage.googleapis.com", "secretmanager.googleapis.com"])
 
   service            = each.key
@@ -21,7 +21,7 @@ module "state" {
   noncurrent_versions_kept = var.noncurrent_versions_kept
   noncurrent_days          = var.noncurrent_days
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 # The state resources moved into the module. The first plan after the refactor must show these moves and

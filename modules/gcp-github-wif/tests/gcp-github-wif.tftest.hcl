@@ -23,7 +23,7 @@ run "condition_is_exact_and_has_both_ids" {
     error_message = "attribute condition must be the exact stored text"
   }
   assert {
-    condition     = google_iam_workload_identity_pool.github.workload_identity_pool_id == "github" && google_iam_workload_identity_pool.github.display_name == "GitHub Actions"
+    condition     = google_iam_workload_identity_pool.this.workload_identity_pool_id == "github" && google_iam_workload_identity_pool.this.display_name == "GitHub Actions"
     error_message = "pool id and display name"
   }
   assert {
@@ -86,7 +86,7 @@ run "cluster_role_default_is_cluster_viewer" {
     error_message = "clusterViewer for each deployer"
   }
   assert {
-    condition     = length(google_project_iam_custom_role.connect) == 0
+    condition     = length(google_project_iam_custom_role.this) == 0
     error_message = "no custom role by default"
   }
 }
@@ -100,11 +100,11 @@ run "custom_connect_role_replaces_cluster_viewer" {
 
   assert {
     condition = (
-      google_project_iam_custom_role.connect[0].role_id == "gkeDnsConnect"
-      && google_project_iam_custom_role.connect[0].title == "GKE DNS endpoint connect"
-      && google_project_iam_custom_role.connect[0].stage == "GA"
-      && toset(google_project_iam_custom_role.connect[0].permissions) == toset(["container.clusters.get", "container.clusters.connect"])
-      && length(google_project_iam_custom_role.connect[0].permissions) == 2
+      google_project_iam_custom_role.this[0].role_id == "gkeDnsConnect"
+      && google_project_iam_custom_role.this[0].title == "GKE DNS endpoint connect"
+      && google_project_iam_custom_role.this[0].stage == "GA"
+      && toset(google_project_iam_custom_role.this[0].permissions) == toset(["container.clusters.get", "container.clusters.connect"])
+      && length(google_project_iam_custom_role.this[0].permissions) == 2
     )
     error_message = "custom role with exactly the two permissions"
   }
@@ -134,7 +134,7 @@ run "previews_enabled" {
   command = plan
 
   variables {
-    enable_previews = true
+    previews_enabled = true
   }
 
   assert {
@@ -167,7 +167,7 @@ run "drift_enabled" {
   command = plan
 
   variables {
-    enable_drift = true
+    drift_enabled = true
   }
 
   assert {
@@ -205,8 +205,8 @@ run "no_forbidden_roles_anywhere" {
   command = plan
 
   variables {
-    enable_previews            = true
-    enable_drift               = true
+    previews_enabled           = true
+    drift_enabled              = true
     create_custom_connect_role = true
   }
 
@@ -267,7 +267,7 @@ run "production_provider_admits_only_the_production_environment" {
     condition = (
       keys(google_service_account.deployer) == ["production"]
       && google_service_account.deployer["production"].account_id == "gh-example-repo-prod"
-      && google_iam_workload_identity_pool.github.workload_identity_pool_id == "github-example-repo"
+      && google_iam_workload_identity_pool.this.workload_identity_pool_id == "github-example-repo"
       && google_service_account_iam_member.wif_by_id["production"].member == "principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/github-example-repo/attribute.repo_env/456/production"
     )
     error_message = "one production deployer bound to the repository ID in its own pool"
@@ -362,7 +362,7 @@ run "production_call_with_previews_is_refused" {
   variables {
     environments        = ["production"]
     allowed_environment = "production"
-    enable_previews     = true
+    previews_enabled    = true
   }
 
   expect_failures = [var.allowed_environment]
@@ -374,7 +374,7 @@ run "production_call_with_drift_defaulting_to_two_environments_is_refused" {
   variables {
     environments        = ["dev", "production"]
     allowed_environment = "production"
-    enable_drift        = true
+    drift_enabled       = true
     drift_environments  = null
   }
 
@@ -387,7 +387,7 @@ run "production_call_with_drift_on_dev_is_refused" {
   variables {
     environments        = ["dev", "production"]
     allowed_environment = "production"
-    enable_drift        = true
+    drift_enabled       = true
     drift_environments  = ["dev"]
   }
 
@@ -401,7 +401,7 @@ run "production_call_with_drift_on_production_passes_with_exact_identity" {
     environments          = ["production"]
     allowed_environment   = "production"
     pool_id               = "gh-web"
-    enable_drift          = true
+    drift_enabled         = true
     drift_environments    = ["production"]
     drift_account_ids     = { production = "gh-drift-web" }
     deployer_cluster_role = "projects/your-project-id/roles/gkeDnsConnect"
@@ -437,7 +437,7 @@ run "drift_subset_and_custom_ids" {
   command = plan
 
   variables {
-    enable_drift       = true
+    drift_enabled      = true
     drift_environments = ["dev", "qa"]
     drift_account_ids  = { dev = "gh-drift-dev-x" }
   }
@@ -456,7 +456,7 @@ run "drift_environments_outside_environments_refused" {
   command = plan
 
   variables {
-    enable_drift       = true
+    drift_enabled      = true
     drift_environments = ["staging"]
   }
 
@@ -488,7 +488,7 @@ run "drift_defaults_keep_every_environment_and_gh_drift_names" {
   command = plan
 
   variables {
-    enable_drift = true
+    drift_enabled = true
   }
 
   assert {
@@ -512,8 +512,8 @@ run "owner_term_is_the_owner_id_only" {
   command = plan
 
   variables {
-    enable_previews = true
-    enable_drift    = true
+    previews_enabled = true
+    drift_enabled    = true
   }
 
   assert {
@@ -530,8 +530,8 @@ run "no_condition_contains_the_repository_name" {
   command = plan
 
   variables {
-    enable_previews = true
-    enable_drift    = true
+    previews_enabled = true
+    drift_enabled    = true
   }
 
   assert {
@@ -548,8 +548,8 @@ run "repo_env_attribute_and_members_by_id" {
   command = plan
 
   variables {
-    enable_previews = true
-    enable_drift    = true
+    previews_enabled = true
+    drift_enabled    = true
   }
 
   assert {

@@ -10,7 +10,7 @@ run "key_ring_is_in_the_region" {
   command = plan
 
   assert {
-    condition     = google_kms_key_ring.gke.name == "gke" && google_kms_key_ring.gke.location == "europe-west1" && google_kms_key_ring.gke.project == "your-project-id"
+    condition     = google_kms_key_ring.this.name == "gke" && google_kms_key_ring.this.location == "europe-west1" && google_kms_key_ring.this.project == "your-project-id"
     error_message = "ring gke in the cluster's region"
   }
 }
@@ -20,9 +20,9 @@ run "key_encrypts_and_rotates_every_90_days" {
 
   assert {
     condition = (
-      google_kms_crypto_key.secrets.name == "secrets"
-      && google_kms_crypto_key.secrets.purpose == "ENCRYPT_DECRYPT"
-      && google_kms_crypto_key.secrets.rotation_period == "7776000s"
+      google_kms_crypto_key.this.name == "secrets"
+      && google_kms_crypto_key.this.purpose == "ENCRYPT_DECRYPT"
+      && google_kms_crypto_key.this.rotation_period == "7776000s"
     )
     error_message = "key secrets, ENCRYPT_DECRYPT, rotation 7776000s"
   }
@@ -37,7 +37,7 @@ run "rotation_and_region_are_variables" {
   }
 
   assert {
-    condition     = google_kms_key_ring.gke.location == "europe-west4" && google_kms_crypto_key.secrets.rotation_period == "2592000s"
+    condition     = google_kms_key_ring.this.location == "europe-west4" && google_kms_crypto_key.this.rotation_period == "2592000s"
     error_message = "region and rotation follow the variables"
   }
 }
@@ -47,8 +47,8 @@ run "gke_service_agent_may_use_the_key" {
 
   assert {
     condition = (
-      google_kms_crypto_key_iam_member.gke_agent.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-      && google_kms_crypto_key_iam_member.gke_agent.member == "serviceAccount:service-123456789012@container-engine-robot.iam.gserviceaccount.com"
+      google_kms_crypto_key_iam_member.this.role == "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+      && google_kms_crypto_key_iam_member.this.member == "serviceAccount:service-123456789012@container-engine-robot.iam.gserviceaccount.com"
     )
     error_message = "exact role and GKE service agent built from the project number"
   }

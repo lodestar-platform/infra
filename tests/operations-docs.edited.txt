@@ -25,3 +25,8 @@ creating the `main` ruleset and stopped before the environments and variables. T
 and rerun; the script updates in place, so the rerun is safe.
 | `github-settings.sh --apply` stops with `HTTP 422 ... Actor ... integration must be part of the ruleset source` | the release GitHub App is not installed on the repository, so the `release-tags` ruleset cannot name it | install the App on the repository, then rerun `--apply` (9.3); it updates in place |
 gitleaks, actionlint, zizmor); `make secrets` runs gitleaks over the history and reports `no leaks found`.
+`google_project_service.apis["serviceusage.googleapis.com"]`, `Plan: 1 to add`.
+enables it (`google_project_service.cloudbilling`); the first plan of the identity failed with `SERVICE_DISABLED`
+The outputs (`GCP_PROJECT_ID`, `GKE_CLUSTER`, `GKE_LOCATION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`,
+`dns_endpoint`) are the GitHub variables of 9.1; read them with `tofu -chdir=envs/apps output`.
+✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's

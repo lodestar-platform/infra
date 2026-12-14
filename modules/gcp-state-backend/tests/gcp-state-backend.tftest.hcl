@@ -16,27 +16,27 @@ run "bucket_is_locked_down" {
   command = plan
 
   assert {
-    condition     = google_storage_bucket.state.versioning[0].enabled == true
+    condition     = google_storage_bucket.this.versioning[0].enabled == true
     error_message = "versioning must be on"
   }
   assert {
-    condition     = google_storage_bucket.state.uniform_bucket_level_access == true
+    condition     = google_storage_bucket.this.uniform_bucket_level_access == true
     error_message = "uniform bucket-level access must be on"
   }
   assert {
-    condition     = google_storage_bucket.state.public_access_prevention == "enforced"
+    condition     = google_storage_bucket.this.public_access_prevention == "enforced"
     error_message = "public access prevention must be enforced"
   }
   assert {
-    condition     = google_storage_bucket.state.force_destroy == false
+    condition     = google_storage_bucket.this.force_destroy == false
     error_message = "force_destroy must be false"
   }
   assert {
-    condition     = length(google_storage_bucket.state.retention_policy) == 0
+    condition     = length(google_storage_bucket.this.retention_policy) == 0
     error_message = "no retention policy (a locked one is irreversible)"
   }
   assert {
-    condition     = google_storage_bucket.state.location == "europe-west1"
+    condition     = google_storage_bucket.this.location == "europe-west1"
     error_message = "location must follow var.region"
   }
 }
@@ -45,17 +45,17 @@ run "noncurrent_rule_needs_both_conditions" {
   command = plan
 
   assert {
-    condition     = length(google_storage_bucket.state.lifecycle_rule) == 1
+    condition     = length(google_storage_bucket.this.lifecycle_rule) == 1
     error_message = "exactly one lifecycle rule"
   }
   assert {
-    condition     = one(one(google_storage_bucket.state.lifecycle_rule).action).type == "Delete"
+    condition     = one(one(google_storage_bucket.this.lifecycle_rule).action).type == "Delete"
     error_message = "the rule deletes"
   }
   assert {
     condition = (
-      one(one(google_storage_bucket.state.lifecycle_rule).condition).num_newer_versions == 20
-      && one(one(google_storage_bucket.state.lifecycle_rule).condition).days_since_noncurrent_time == 90
+      one(one(google_storage_bucket.this.lifecycle_rule).condition).num_newer_versions == 20
+      && one(one(google_storage_bucket.this.lifecycle_rule).condition).days_since_noncurrent_time == 90
     )
     error_message = "both num_newer_versions and days_since_noncurrent_time must be set"
   }
@@ -65,7 +65,7 @@ run "key_rotates_every_90_days_by_default" {
   command = plan
 
   assert {
-    condition     = google_kms_crypto_key.state.rotation_period == "7776000s"
+    condition     = google_kms_crypto_key.this.rotation_period == "7776000s"
     error_message = "default rotation must be 7776000s (90 days)"
   }
 }
@@ -78,11 +78,11 @@ run "key_rotates" {
   }
 
   assert {
-    condition     = google_kms_crypto_key.state.rotation_period == "2592000s"
+    condition     = google_kms_crypto_key.this.rotation_period == "2592000s"
     error_message = "rotation period must equal the variable"
   }
   assert {
-    condition     = google_kms_crypto_key.state.purpose == "ENCRYPT_DECRYPT"
+    condition     = google_kms_crypto_key.this.purpose == "ENCRYPT_DECRYPT"
     error_message = "purpose must be ENCRYPT_DECRYPT"
   }
 }
@@ -92,14 +92,14 @@ run "no_iam_by_default" {
 
   assert {
     condition = (
-      length(google_storage_bucket_iam_member.admins) == 0
+      length(google_storage_bucket_iam_member.this) == 0
       && length(google_kms_crypto_key_iam_member.admins) == 0
       && length(google_kms_crypto_key_iam_member.gcs_agent) == 0
     )
     error_message = "no IAM bindings without state_admins or CMEK"
   }
   assert {
-    condition     = length(google_storage_bucket.state.encryption) == 0
+    condition     = length(google_storage_bucket.this.encryption) == 0
     error_message = "no CMEK by default"
   }
 }
@@ -112,7 +112,7 @@ run "state_admins_get_bucket_and_key_bindings" {
   }
 
   assert {
-    condition     = length(google_storage_bucket_iam_member.admins) == 2
+    condition     = length(google_storage_bucket_iam_member.this) == 2
     error_message = "one bucket binding per admin"
   }
   assert {
@@ -120,7 +120,7 @@ run "state_admins_get_bucket_and_key_bindings" {
     error_message = "one key binding per admin"
   }
   assert {
-    condition     = alltrue([for m in google_storage_bucket_iam_member.admins : m.role == "roles/storage.objectAdmin"])
+    condition     = alltrue([for m in google_storage_bucket_iam_member.this : m.role == "roles/storage.objectAdmin"])
     error_message = "bucket role is objectAdmin"
   }
   assert {
@@ -129,7 +129,7 @@ run "state_admins_get_bucket_and_key_bindings" {
   }
   assert {
     condition = alltrue([for m in concat(
-      values(google_storage_bucket_iam_member.admins),
+      values(google_storage_bucket_iam_member.this),
       values(google_kms_crypto_key_iam_member.admins),
       google_kms_crypto_key_iam_member.gcs_agent,
     ) : !contains(["allUsers", "allAuthenticatedUsers"], m.member)])
@@ -145,7 +145,7 @@ run "cmek_wires_key_and_service_agent" {
   }
 
   assert {
-    condition     = length(google_storage_bucket.state.encryption) == 1
+    condition     = length(google_storage_bucket.this.encryption) == 1
     error_message = "bucket default encryption must be set"
   }
   assert {
@@ -157,7 +157,7 @@ run "cmek_wires_key_and_service_agent" {
     error_message = "agent role is encrypterDecrypter"
   }
   assert {
-    condition     = one(google_storage_bucket.state.encryption).default_kms_key_name == google_kms_crypto_key.state.id
+    condition     = one(google_storage_bucket.this.encryption).default_kms_key_name == google_kms_crypto_key.this.id
     error_message = "default_kms_key_name must be the state key"
   }
 }

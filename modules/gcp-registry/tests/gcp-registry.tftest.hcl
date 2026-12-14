@@ -13,7 +13,7 @@ run "disabled_by_default_creates_nothing" {
   }
 
   assert {
-    condition     = length(google_artifact_registry_repository.this) == 0 && length(google_artifact_registry_repository_iam_member.reader) == 0
+    condition     = length(google_artifact_registry_repository.this) == 0 && length(google_artifact_registry_repository_iam_member.this) == 0
     error_message = "nothing may be created while enabled = false"
   }
 }
@@ -58,7 +58,7 @@ run "enabled_has_immutable_tags_and_cleanup" {
     error_message = "keep the 10 most recent versions"
   }
   assert {
-    condition     = length(google_artifact_registry_repository_iam_member.reader) == 0
+    condition     = length(google_artifact_registry_repository_iam_member.this) == 0
     error_message = "no bindings without reader_members"
   }
 }
@@ -72,11 +72,11 @@ run "readers_only_get_reader_role" {
   }
 
   assert {
-    condition     = length(google_artifact_registry_repository_iam_member.reader) == 2
+    condition     = length(google_artifact_registry_repository_iam_member.this) == 2
     error_message = "one binding per reader"
   }
   assert {
-    condition     = alltrue([for b in google_artifact_registry_repository_iam_member.reader : b.role == "roles/artifactregistry.reader"])
+    condition     = alltrue([for b in google_artifact_registry_repository_iam_member.this : b.role == "roles/artifactregistry.reader"])
     error_message = "reader role only; no writer"
   }
 }

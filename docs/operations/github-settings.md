@@ -70,10 +70,14 @@ unset GITHUB_TOKEN
 ```
 
 Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
-printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...`, one line per change and the policy
-result, then asks `Type apply to apply this plan:`. Only `apply` applies the saved plan; anything else exits and applies
-nothing. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
+printed), generates the import blocks, plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
+result, then asks `Type apply to continue:`. Only `apply` applies the saved plan; anything else prints `✗ not confirmed (the answer was not apply); nothing was changed` on stderr, then `Not applied.`, exits 0 and applies
+nothing. The answer is read from the terminal only: a pipe (`yes apply | make github-apply`) no longer answers it, and with no
+terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
+
+If the inputs script stops with `::error::no organization admin id could be read`, the token cannot list the organization's
+admins: see [troubleshooting](troubleshooting.md#14-troubleshooting-index).
 
 Two scripts are part of that flow, and you can run each by hand with your own `gh auth login` (they only read):
 
@@ -107,6 +111,8 @@ scripts/github-import-ids.sh "<org>"
 ```
 
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored). Nothing else is printed.
+
+The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `error: ...` on stderr and exit 1 (see the [troubleshooting index](troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
 
 ### 9.1 The vars-file
 

@@ -40,6 +40,14 @@ apply-<root>   environment infra-apply-<root>: waits for your approval (prod: th
   delete the artifact, comment on the merged PR, close (or open) the issue "Apply failed in envs/<root>"
 ```
 
+- **What counts as a change:** a create, update, delete or replace, an import, a **move** (a `moved` block that renames
+  an address in state) and an **output change** (a new, changed or removed output). A plan of moves and outputs only
+  has changes: it is uploaded and waits for your approval, because until it is applied the moves stay pending in the
+  state and a new output is not in it. Only a ruleset bypass list that the read-only App cannot see is ignored. The
+  summary lists each move as `- <from> → <to>: move` and each changed output as `- output <name>: create|update|delete`
+  (a name only, never a value), and the count line gains `N to move` and `N output changes`.
+- **Drift:** the weekly `drift.yml` uses the same rule, so a pending move or output change opens "Drift detected in
+  envs/<root>" until it is applied. Approve the waiting `apply.yml` run; the next drift run closes the issue.
 - **Triggers:** a push to `main` (a squash merge) and `workflow_dispatch` only. Never a pull request: the planner's
   and the applier's Workload Identity conditions admit `apply.yml` only on `main`, and the applier only through its
   environment (its repository ID and its name).
@@ -346,8 +354,8 @@ A normal runbook step, not break-glass: each part is its own reviewed plan and a
 apply may run between 2a and 2b (`APPLY_MODE` stays unset).
 
 **2a. `bootstrap/`, the move.** The planner is imported into `bootstrap/` as it is (`bootstrap/imports.tf`). The
-bootstrap needs the planner's inputs, copied once from `envs/apps/terraform.tfvars`; `ci_github_owner_id` is the
-`github_owner_id` the planner was built with.
+bootstrap needs the planner's inputs, copied once from `envs/apps/terraform.tfvars`; `github_owner_id` is the same
+value the planner was built with (it was `ci_github_owner_id` here before 2027-01-15; the old name still works).
 
 ✏️ Local files only; nothing is printed.
 
@@ -360,10 +368,10 @@ copy_var() {
 }
 copy_var project_number project_number
 copy_var billing_account billing_account
-copy_var ci_github_owner_id github_owner_id
+copy_var github_owner_id github_owner_id
 copy_var ci_github_repo_id ci_github_repo_id
 tofu fmt bootstrap/terraform.tfvars
-grep -cE '^(project_number|billing_account|ci_github_owner_id|ci_github_repo_id) ' bootstrap/terraform.tfvars
+grep -cE '^(project_number|billing_account|github_owner_id|ci_github_repo_id) ' bootstrap/terraform.tfvars
 ```
 
 Expect: `4`. Fewer: a key is missing in `envs/apps/terraform.tfvars`; add it by hand. `import_ci_planner` must stay
@@ -379,7 +387,7 @@ tofu -chdir=bootstrap show -no-color ci-move.tfplan | grep -E 'will be updated i
 ```
 
 Expect: `Plan: 10 to import, 0 to add, 1 to change, 0 to destroy.`, then `0`, then exactly one line,
-`# module.ci_planner.google_project_service.cloudbilling will be updated in-place` (it gains
+`# module.ci_planner.google_project_service.this will be updated in-place` (it gains
 `disable_on_destroy` and `disable_dependent_services`, which the importer leaves unset: state only, no API call).
 With the pinned google provider (8.12.0) the importer already reads both, so the plan may instead show
 `0 to change` and no in-place line (as it did on 2026-12-05); either is fine.
@@ -457,7 +465,7 @@ Expect: `region: same`. `region: DIFFERENT` (or an error from `gh`): stop. Set `
 ✏️ Local file, then a saved plan.
 
 ```bash
-grep -q '^enable_applier ' bootstrap/terraform.tfvars || printf 'enable_applier = true\n' >> bootstrap/terraform.tfvars
+grep -qE '^(applier_enabled|enable_applier) ' bootstrap/terraform.tfvars || printf 'applier_enabled = true\n' >> bootstrap/terraform.tfvars
 grep -q '^planner_admits_apply ' bootstrap/terraform.tfvars || printf 'planner_admits_apply = true\n' >> bootstrap/terraform.tfvars
 tofu fmt bootstrap/terraform.tfvars
 tofu -chdir=bootstrap plan -out=ci-applier.tfplan
@@ -468,7 +476,7 @@ tofu -chdir=bootstrap show -no-color ci-applier.tfplan | grep -E 'will be (updat
 Expect: `Plan: 16 to add, 1 to change, 0 to destroy.`, then `0` (every create is under `module.applier[0]`: the pool,
 the provider, the service account, 1 Workload Identity binding, 3 project roles, 6 conditioned IAM-admin roles, the
 state bucket grant, the state key grant and 1 billing role), then exactly one line,
-`# module.ci_planner.google_iam_workload_identity_pool_provider.ci will be updated in-place`. Stop on anything else.
+`# module.ci_planner.google_iam_workload_identity_pool_provider.this will be updated in-place`. Stop on anything else.
 
 🔍 Lint each applier condition in the saved plan with Google's linter, `gcloud alpha iam policies lint-condition`
 ([Lint conditions in allow policies](https://cloud.google.com/iam/docs/linting-policies); it needs the `alpha`
@@ -551,7 +559,7 @@ scan() {
 for key in project_id project_number billing_account budget_id state_bucket state_kms_key_id github_owner_id github_repo_id; do
   scan envs/apps/terraform.tfvars "${key}"
 done
-for key in ci_github_owner_id ci_github_repo_id; do
+for key in github_owner_id ci_github_owner_id ci_github_repo_id; do
   scan bootstrap/terraform.tfvars "${key}"
 done
 rm -f "${LOG}"
@@ -590,7 +598,7 @@ its applier from the start.
 **Prerequisite:** the owner follow-up 1 of section 10, a detection control for the CI identities' IAM, has landed
 before production gets an applier. Don't start step 5 without it.
 
-1. **`bootstrap/prod`** (production runbook step 2.1, with `enable_applier` and `planner_admits_apply` already `true`
+1. **`bootstrap/prod`** (production runbook step 2.1, with `applier_enabled` and `planner_admits_apply` already `true`
    in its tfvars): first the region check of step 2c, in the production terminal, with `bootstrap/prod` in place of
    `bootstrap` and `GCP_PROD_REGION` in place of `GCP_APPS_REGION` (expect `region: same`; stop otherwise). Then
    `Plan: 38 to add, 0 to change, 0 to destroy.`, all creates (computed from the config, not yet observed in a real plan; if your plan differs, stop and compare the resource list with `tofu state list`/the plan's resource addresses). Stop on anything else.
@@ -669,6 +677,51 @@ approval, and `main` takes reviewed PRs only.
 
 Everything you do by hand around the workflows, in one place. Run from this repository's root. `gh` must not see the
 template's `GH_REPO`, so each block unsets it and passes `-R`. Log in first (`gh auth login`, [workstation.md](workstation.md#13-github-cli-and-login)).
+
+### After the OpenTofu names change
+
+The names change renames resources inside the OpenTofu code (`moved` blocks), renames some variables (the old names keep
+working until 2027-01-15) and adds one output, `github_variables`, next to the old UPPER_SNAKE outputs. Every plan after
+it shows moves and output changes only: `0 to add, 0 to change, 0 to destroy`. Anything else (a create, an update, a
+destroy, a replace) is a stop: do not apply, and paste the plan.
+
+| Root | Who applies | What the plan shows |
+| --- | --- | --- |
+| `envs/apps` and `envs/prod` | CI, after your approval of the `apply.yml` run | `has moved to` lines, and `Changes to Outputs` for `github_variables` and the changed output descriptions |
+| `bootstrap` and `bootstrap/prod` | you, locally | `has moved to` lines only |
+| `github` | you, with `make github-apply` | eight moves: the organization's two Actions permissions, and the Actions variable of each of the six repositories (`github_actions_variable.settings_as_code` → `.this`); nothing to add, change or destroy |
+
+✏️ Local saved plans. Nothing is applied until the `tofu apply` line.
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+git switch main
+git pull --ff-only
+tofu -chdir=bootstrap init -input=false
+tofu -chdir=bootstrap plan -out=names.tfplan
+tofu -chdir=bootstrap show -no-color names.tfplan | grep -E 'has moved to|will be (created|updated|destroyed|replaced)'
+```
+
+Expected: only `has moved to` lines, no `will be` line. Then apply the same file, and prove it:
+
+```bash
+tofu -chdir=bootstrap apply names.tfplan
+rm -f bootstrap/names.tfplan
+tofu -chdir=bootstrap plan
+```
+
+Expected: `No changes.` Repeat both blocks for `bootstrap/prod` (replace `bootstrap` with `bootstrap/prod`). The owner's
+`terraform.tfvars` keeps working: `ci_github_owner_id` and `enable_applier` are read until 2027-01-15; rename them to
+`github_owner_id` and `applier_enabled` before then.
+
+For `github`, run `make github-apply` as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code):
+the summary ends its count line with `, 8 to move` and lists the eight `move <from> -> <to>` lines of the table above, and nothing to add, change or destroy; type `apply`. Until then the weekly drift run reports these moves as "Drift detected in github"; the next clean run after the apply closes the issue.
+
+For `envs/apps` and `envs/prod`, the apply comes with the next push to `main` after the fix that makes a plan of moves
+and outputs a plan with changes (before it, the runs skipped both applies: see the troubleshooting index). Open that
+`apply.yml` run: its summary lists the moves and the output change, and you approve it. Approve only when it matches
+the table. After the apply, read the new output with the loop of the
+production runbook (step 9): `tofu -chdir=envs/prod output -json github_variables | jq .`.
 
 ### Start a workflow by hand
 

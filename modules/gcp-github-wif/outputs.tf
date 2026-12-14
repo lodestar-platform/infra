@@ -10,7 +10,7 @@ output "deployer_emails" {
 
 output "preview_workload_identity_provider" {
   description = "Preview provider resource name, or null when previews are off."
-  value       = var.enable_previews ? "${local.pool_name}/providers/github-oidc-preview" : null
+  value       = var.previews_enabled ? "${local.pool_name}/providers/github-oidc-preview" : null
 }
 
 output "drift_workload_identity_providers" {

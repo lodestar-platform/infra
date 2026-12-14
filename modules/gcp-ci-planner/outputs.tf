@@ -5,15 +5,15 @@ output "ci_workload_identity_provider" {
 
 output "ci_service_account" {
   description = "E-mail of the read-only planner service account."
-  value       = google_service_account.planner.email
+  value       = google_service_account.this.email
 }
 
 output "ci_attribute_condition" {
   description = "Attribute condition of the planner provider."
-  value       = google_iam_workload_identity_pool_provider.ci.attribute_condition
+  value       = google_iam_workload_identity_pool_provider.this.attribute_condition
 }
 
 output "ci_wif_members" {
   description = "The principals that may impersonate the planner."
-  value       = [google_service_account_iam_member.wif_by_id.member]
+  value       = [google_service_account_iam_member.this.member]
 }

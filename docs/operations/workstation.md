@@ -71,7 +71,7 @@ export PATH="${PWD}/.tools/bin:${PATH}"
 completeness, not from the session: the owner's own install command for `yq`, `helm` and `kubectl` is not in
 the record, so the no-argument form here is the documented one.)
 
-✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's
+✏️ In this repository (OpenTofu, tflint, checkov, bats, shellcheck, shfmt, gitleaks, actionlint, zizmor, pre-commit). Run from this repository's
 root. It needs `uv`, `curl`, `make` and `bash`.
 
 ```bash
@@ -169,7 +169,7 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | --- | --- | --- |
 | `tools.sh` | a person, or `make tools` and `make tools DRY_RUN=1` | `scripts/tools.sh [--dry-run] install [name...]`, `scripts/tools.sh list` |
 | `policy.sh` | `make policy-check` (and `make lint`, `make check`) | `scripts/policy.sh check` |
-| `github-apply.sh` | the owner, through `make github-apply` | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
+| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code) |
 | `github-import-ids.sh` | `make github-apply`; a person may run it | `scripts/github-import-ids.sh <org>` (read-only) |
 | `github-settings-check.sh` | a person; CI in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` (read-only) |
 | `ci-apply.sh` | CI only (`apply.yml`) | not run by hand |
@@ -180,5 +180,6 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | `ci-superseded.sh` | CI only (`apply.yml`) | not run by hand |
 | `ci-github-inputs.sh` | CI (`plan.yml`, `drift.yml`); `github-apply.sh` calls it | not run by hand |
 | `lib/redaction.sh` | sourced by the CI scripts | internal; not run by hand |
+| `lib/common.sh` | the people-run scripts, once each adopts it (none yet); never the CI scripts | internal; sourced, not run by hand: `source scripts/lib/common.sh; lib_init` |
 | `safe_extract.py` | called by `tools.sh` (extracts the downloaded tool archives safely) | internal; not run by hand |
 | `ci-privileged-roles.txt` | read by `ci-plan-policy.sh` | data, not a script |

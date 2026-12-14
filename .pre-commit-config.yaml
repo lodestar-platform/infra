@@ -25,6 +25,11 @@ repos:
         name: shellcheck
         entry: ./.tools/bin/shellcheck
         language: system
+        files: ^(scripts/.*\.sh|tests/.*\.bats)$
+      - id: shfmt
+        name: shfmt
+        entry: ./.tools/bin/shfmt -d -i 2 -ci
+        language: system
         files: ^scripts/.*\.sh$
       - id: gitleaks
         name: gitleaks

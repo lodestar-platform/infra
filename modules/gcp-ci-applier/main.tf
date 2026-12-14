@@ -1,6 +1,6 @@
 locals {
   provider_id = coalesce(var.provider_id, "lodestar-infra-apply-${var.root}")
-  pool_name   = google_iam_workload_identity_pool.applier.name
+  pool_name   = google_iam_workload_identity_pool.this.name
 
   attribute_condition = "assertion.repository_owner_id=='${var.github_owner_id}' && assertion.repository_id=='${var.github_repo_id}' && assertion.event_name in ['push', 'workflow_dispatch'] && assertion.job_workflow_ref.startsWith(assertion.repository + '/.github/workflows/') && assertion.job_workflow_ref.matches('^[^/]+/[^/]+/\\\\.github/workflows/apply\\\\.yml@refs/heads/main$')"
 
@@ -13,16 +13,16 @@ locals {
 
 # Its own pool: a principal:// member belongs to the pool, so sharing the planner's pool would let a planner token
 # (pull request jobs naming this environment) match the applier's member.
-resource "google_iam_workload_identity_pool" "applier" {
+resource "google_iam_workload_identity_pool" "this" {
   project                   = var.project_id
   workload_identity_pool_id = var.pool_id
   display_name              = var.pool_display_name
 }
 
-resource "google_iam_workload_identity_pool_provider" "applier" {
+resource "google_iam_workload_identity_pool_provider" "this" {
   # checkov:skip=CKV_GCP_125:the condition pins the immutable owner ID and repository ID, a workflow file of the calling repository (startsWith on the repository claim) and the file and ref by pattern, which is stricter than the repository-name check
   project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.applier.workload_identity_pool_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.this.workload_identity_pool_id
   workload_identity_pool_provider_id = local.provider_id
   display_name                       = "GitHub OIDC (infra apply ${var.root})"
   attribute_condition                = local.attribute_condition
@@ -42,15 +42,15 @@ resource "google_iam_workload_identity_pool_provider" "applier" {
   }
 }
 
-resource "google_service_account" "applier" {
+resource "google_service_account" "this" {
   project      = var.project_id
   account_id   = "tofu-applier"
   display_name = "OpenTofu applier (CI, ${var.root})"
 }
 
 # One member only: a job that passed the approval gate of the GitHub environment.
-resource "google_service_account_iam_member" "wif_by_id" {
-  service_account_id = google_service_account.applier.name
+resource "google_service_account_iam_member" "this" {
+  service_account_id = google_service_account.this.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "principalSet://iam.googleapis.com/${local.pool_name}/attribute.repo_env/${var.github_repo_id}/infra-apply-${var.root}"
 }
@@ -61,7 +61,7 @@ resource "google_project_iam_member" "applier" {
 
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.applier.email}"
+  member  = "serviceAccount:${google_service_account.this.email}"
 
   dynamic "condition" {
     for_each = contains(keys(var.resource_conditions), each.value) ? [var.resource_conditions[each.value]] : []
@@ -80,7 +80,7 @@ resource "google_project_iam_member" "applier_iam_admin" {
 
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.applier.email}"
+  member  = "serviceAccount:${google_service_account.this.email}"
 
   condition {
     title       = "grant-only-allowed-roles"
@@ -90,22 +90,22 @@ resource "google_project_iam_member" "applier_iam_admin" {
 }
 
 # Object admin: the gcs backend lock is an object, created and deleted on every run.
-resource "google_storage_bucket_iam_member" "state" {
+resource "google_storage_bucket_iam_member" "this" {
   bucket = var.state_bucket
   role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${google_service_account.applier.email}"
+  member = "serviceAccount:${google_service_account.this.email}"
 }
 
-resource "google_kms_crypto_key_iam_member" "state" {
+resource "google_kms_crypto_key_iam_member" "this" {
   crypto_key_id = var.state_kms_key_id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = "serviceAccount:${google_service_account.applier.email}"
+  member        = "serviceAccount:${google_service_account.this.email}"
 }
 
-resource "google_billing_account_iam_member" "applier" {
+resource "google_billing_account_iam_member" "this" {
   for_each = toset(var.billing_roles)
 
   billing_account_id = var.billing_account
   role               = each.value
-  member             = "serviceAccount:${google_service_account.applier.email}"
+  member             = "serviceAccount:${google_service_account.this.email}"
 }

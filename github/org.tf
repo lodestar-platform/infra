@@ -1,16 +1,16 @@
 # The organization's Actions policy, as it is live. Both resources are keyed by the organization name.
 
 import {
-  to = github_actions_organization_permissions.org
+  to = github_actions_organization_permissions.this
   id = var.org
 }
 
 import {
-  to = github_actions_organization_workflow_permissions.org
+  to = github_actions_organization_workflow_permissions.this
   id = var.org
 }
 
-resource "github_actions_organization_permissions" "org" {
+resource "github_actions_organization_permissions" "this" {
   allowed_actions      = "selected"
   enabled_repositories = "all"
   sha_pinning_required = true
@@ -21,7 +21,7 @@ resource "github_actions_organization_permissions" "org" {
   }
 }
 
-resource "github_actions_organization_workflow_permissions" "org" {
+resource "github_actions_organization_workflow_permissions" "this" {
   can_approve_pull_request_reviews = false
   default_workflow_permissions     = "read"
   organization_slug                = var.org

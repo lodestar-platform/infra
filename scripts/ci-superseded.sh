@@ -11,7 +11,8 @@
 # this one: prints "::notice::superseded by <short sha>, a later change to envs/<root>; its run plans this root
 # (check that run's status)" and writes superseded=true and
 # by=<short sha> to $GITHUB_OUTPUT. Otherwise it writes superseded=false.
-# Exits 1 when <sha> is not an ancestor of <main-ref> (for example after a force-push): fail closed, nothing applied.
+# Exits 1 when <sha> is not an ancestor of <main-ref> (for example after a force-push), or when <sha> or <main-ref>
+# is not in the checkout (a shallow clone): fail closed, nothing applied; the message tells which.
 # Exits 2 on a usage error.
 set -Eeuo pipefail
 
@@ -19,12 +20,28 @@ usage="usage: ci-superseded.sh <apps|prod> <sha> <main-ref>"
 root="${1:-}"
 sha="${2:-}"
 ref="${3:-}"
-case "$root" in apps | prod) ;; *) echo "$usage" >&2; exit 2 ;; esac
-[[ -n "$sha" && -n "$ref" ]] || { echo "$usage" >&2; exit 2; }
+case "${root}" in apps | prod) ;; *)
+  echo "${usage}" >&2
+  exit 2
+  ;;
+esac
+[[ -n "${sha}" && -n "${ref}" ]] || {
+  echo "${usage}" >&2
+  exit 2
+}
 here="$(dirname "${BASH_SOURCE[0]}")"
 out="${GITHUB_OUTPUT:-/dev/null}"
 
-if ! git merge-base --is-ancestor "$sha" "$ref" 2>/dev/null; then
+# fail closed (exit 1) in every case; the message says which: a commit or ref missing here (a shallow checkout) is not a force-push
+if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+  echo "::error::commit ${sha} is not in this checkout (shallow clone, or an unknown sha); nothing is applied: check out with fetch-depth: 0 and re-run"
+  exit 1
+fi
+if ! git cat-file -e "${ref}^{commit}" 2>/dev/null; then
+  echo "::error::ref ${ref} is not in this checkout (not fetched, or a wrong name); nothing is applied: check out main with fetch-depth: 0 and re-run"
+  exit 1
+fi
+if ! git merge-base --is-ancestor "${sha}" "${ref}" 2>/dev/null; then
   echo "::error::this run's commit is not on main (force-pushed away?); nothing is applied: re-run from main"
   exit 1
 fi
@@ -32,15 +49,15 @@ fi
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 while IFS= read -r c; do
-  [[ -n "$c" ]] || continue
-  : >"$tmp"
-  git diff --no-renames --name-only "${c}^1" "$c" | { grep -v '^bootstrap/' || true; } |
-    GITHUB_OUTPUT="$tmp" GITHUB_EVENT_NAME=push "$here/ci-changed.sh" "$root"
-  if grep -qx 'run=true' "$tmp"; then
-    short="$(git rev-parse --short "$c")"
+  [[ -n "${c}" ]] || continue
+  : >"${tmp}"
+  git diff --no-renames --name-only "${c}^1" "${c}" | { grep -v '^bootstrap/' || true; } |
+    GITHUB_OUTPUT="${tmp}" GITHUB_EVENT_NAME=push "${here}/ci-changed.sh" "${root}"
+  if grep -qx 'run=true' "${tmp}"; then
+    short="$(git rev-parse --short "${c}")"
     echo "::notice::superseded by ${short}, a later change to envs/${root}; its run plans this root (check that run's status)"
-    printf 'superseded=true\nby=%s\n' "$short" >>"$out"
+    printf 'superseded=true\nby=%s\n' "${short}" >>"${out}"
     exit 0
   fi
 done < <(git rev-list --reverse --first-parent "${sha}..${ref}")
-echo "superseded=false" >>"$out"
+echo "superseded=false" >>"${out}"

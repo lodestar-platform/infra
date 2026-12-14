@@ -3,6 +3,10 @@
 # state backend. Production is not built yet: these are plain creates, nothing is imported.
 
 locals {
+  # The validation on github_owner_id guarantees one of the two is set; a conditional, not coalesce, so tflint (no tfvars) can evaluate it.
+  github_owner_id = var.github_owner_id != null ? var.github_owner_id : var.ci_github_owner_id
+  applier_enabled = coalesce(var.applier_enabled, var.enable_applier, false)
+
   # The applier's role data, with every placeholder (docs/operations/ci-applier-roles.md) substituted.
   applier_roles_raw = jsondecode(file("${path.module}/../../modules/gcp-ci-applier/roles/prod.json"))
   applier_roles = {
@@ -19,14 +23,14 @@ module "ci_planner" {
 
   project_id       = var.project_id
   project_number   = var.project_number
-  github_owner_id  = var.ci_github_owner_id
+  github_owner_id  = local.github_owner_id
   github_repo_id   = var.ci_github_repo_id
   state_bucket     = module.state.state_bucket
   state_kms_key_id = module.state.kms_key_id
   billing_account  = var.billing_account
   admits_apply     = var.planner_admits_apply
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 # envs/prod builds the role's full name from its project and this module's role id.
@@ -35,16 +39,16 @@ module "connect_role" {
 
   project_id = var.project_id
 
-  depends_on = [google_project_service.apis]
+  depends_on = [google_project_service.this]
 }
 
 module "applier" {
   source = "../../modules/gcp-ci-applier"
-  count  = var.enable_applier ? 1 : 0
+  count  = local.applier_enabled ? 1 : 0
 
   project_id          = var.project_id
   project_number      = var.project_number
-  github_owner_id     = var.ci_github_owner_id
+  github_owner_id     = local.github_owner_id
   github_repo_id      = var.ci_github_repo_id
   root                = "prod"
   project_roles       = local.applier_roles.project_roles
@@ -57,5 +61,5 @@ module "applier" {
   billing_roles       = local.applier_roles.billing_roles
 
   # module.ci_planner enables cloudbilling.googleapis.com, which the billing grant needs.
-  depends_on = [google_project_service.apis, module.ci_planner]
+  depends_on = [google_project_service.this, module.ci_planner]
 }
