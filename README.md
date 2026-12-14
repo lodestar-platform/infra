@@ -24,7 +24,7 @@ see [`docs/import-runbook.md`](docs/import-runbook.md).
 | `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/ci-identity-runbook.md) and the [operations runbook](docs/operations/README.md) of every manual step |
 | `tools/` | `pins.tsv` (pinned, checksum-verified toolchain) and hash-pinned Python requirements |
 | `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks) |
-| `tests/` | Bats tests for the installer, the settings script and the CI plan script |
+| `tests/` | Bats tests for the installer, the settings script, the CI scripts, the redaction library and the data-stream contracts (stdout and summary text) |
 | `.github/` | Workflows (CI, PR title, Scorecard, Plan, Drift, Apply), Dependabot and the pull request template |
 
 ## Prerequisite

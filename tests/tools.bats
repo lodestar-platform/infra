@@ -2,6 +2,8 @@
 # Installer tests for scripts/tools.sh. Offline: pins point at local file:// artifacts
 # (TOOLS_PROTO=file lets curl read them); nothing here touches the network.
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   SCRIPT="${TOOLS_SH:-$ROOT/scripts/tools.sh}"
@@ -186,4 +188,32 @@ PY
   [ "$(cat "$D/dest/sub/tool")" = payload ]
   [ ! -u "$D/dest/sub/tool" ]
   [ ! -g "$D/dest/sub/tool" ]
+}
+
+@test "list prints 'name version' for each pin of this platform and for 'any', nothing else" {
+  [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]] || skip "the pins below are for linux-amd64"
+  {
+    printf '# a comment\n\n'
+    printf 'kind\t9.9.9\tlinux-amd64\tfile:///x\tSENTINEL-sha\n'
+    printf 'other\t1.2.3\tdarwin-arm64\tfile:///x\tSENTINEL-sha\n'
+    printf 'pyt\t3.13\tany\tfile:///x\tSENTINEL-sha\n'
+  } > "$PINS"
+  run --separate-stderr bash "$SCRIPT" list
+  [ "$status" -eq 0 ]
+  [ "$output" = $'kind 9.9.9\npyt 3.13' ]
+  [ -z "$stderr" ]
+}
+
+@test "list over the repository's real pins is 'name version' lines and includes tofu" {
+  PINS="$ROOT/tools/pins.tsv" run --separate-stderr bash "$SCRIPT" list
+  [ "$status" -eq 0 ]
+  out="$output"
+  grep -q '^tofu [^ ]\+$' <<<"$out"
+  run ! grep -vE '^[a-z0-9-]+ [^ ]+$' <<<"$out"
+}
+
+@test "an unknown command prints the usage and exits 1" {
+  run bash "$SCRIPT" nope
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
 }
