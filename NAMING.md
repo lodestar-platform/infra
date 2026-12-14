@@ -12,24 +12,22 @@ The shared part is copied word for word from lodestar-platform/.github; the name
   - `actions`: the workflow linters (actionlint, zizmor)
   - `apps`: the `envs/apps` root and its workload identity
   - `bootstrap`: the one-time foundation roots (`bootstrap/`, `bootstrap/prod`)
-  - `checkov`: the Checkov policy gate
   - `ci`: the CI scripts and the CI identity (planner and applier)
   - `deps`: dependency and pin updates
   - `envs`: the `envs/` roots
   - `github`: the `github/` root, its settings and the owner-run scripts
   - `gke`: the cluster
-  - `hardening`: security hardening changes
   - `identity`: workload identity and service accounts
   - `modules`: the `modules/` library
   - `names`: the names gate
   - `naming`: this convention's file
+  - `policy`: the Checkov policy gate (`scripts/checkov-gate.sh` today)
   - `scripts`: the scripts as a whole
   - `secrets`: the secrets checks (gitleaks) and the secret modules
-  - `shellcheck`: the shell lint gate
-  - `tflint`: the OpenTofu lint gate
+  - `tofu`: the OpenTofu code as a whole (validate, lint, test)
   - `tools`: the pinned toolchain
 
-Area words: actions, apps, bootstrap, checkov, ci, deps, envs, github, gke, hardening, identity, modules, names, naming, scripts, secrets, shellcheck, tflint, tools
+Area words: actions, apps, bootstrap, ci, deps, envs, github, gke, identity, modules, names, naming, policy, scripts, secrets, tofu, tools
 
 - **Exceptions:** `tools/naming-exceptions.txt` (the three kinds of N17).
 - **Standing exceptions:** the service account ids `tofu-planner`, `tofu-applier` and `gh-deployer-preview` stay until a rebuild, because a new id replaces the account and its bindings.

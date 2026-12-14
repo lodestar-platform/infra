@@ -1,7 +1,8 @@
 # Names the gate (scripts/names.sh) accepts, one per line: <RULE> <subject-glob>  # <reason>
 # The subject is what the gate prints: a path, or path:name. A line that matches nothing fails the gate (stale), and so does a line without a reason.
-# Three kinds belong here: upstream names ("upstream name ..."); live names that move at the next rebuild ("class D, next rebuild"); and names that
-# hold a glossary "Not" word for a different concept (the reason names the glossary row). Everything else stays a reported violation until its
+# Four kinds belong here: upstream names ("upstream name ..."); live names that move at the next rebuild ("class D, next rebuild"); names that
+# hold a glossary "Not" word for a different concept (the reason names the glossary row); and a name whose rename a plan ruling defers to a named
+# task (the reason names that task, "until I3d"). Everything else stays a reported violation until its
 # rename lands (NAMING.md, "This repository").
 
 N5.3 scripts/lib-redact.sh:*  # class A, until I3d: apply.yml sources the file by name and calls redact, mask_json and error_clauses; the move to scripts/lib/redaction.sh renames them
