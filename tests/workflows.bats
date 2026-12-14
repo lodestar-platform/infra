@@ -600,7 +600,7 @@ STUB
 @test "ci-github-inputs.sh masks each value before it is exported or printed" {
   s="$ROOT/scripts/ci-github-inputs.sh"
   # each gh api call is followed by its mask before the next call; exports come last
-  [ "$(grep -n 'add-mask' "$s" | head -1 | cut -d: -f1)" -lt "$(grep -n 'GITHUB_ENV"' "$s" | tail -1 | cut -d: -f1)" ]
+  [ "$(grep -n 'add-mask' "$s" | head -1 | cut -d: -f1)" -lt "$(grep -n 'GITHUB_ENV}"' "$s" | tail -1 | cut -d: -f1)" ]
   [ "$(grep -n 'echo "::add-mask::${owner_id}"' "$s" | cut -d: -f1)" -lt "$(grep -n 'RELEASE_APP_ID' "$s" | cut -d: -f1)" ]
   [ "$(grep -n 'echo "::add-mask::${release_app_id}"' "$s" | cut -d: -f1)" -lt "$(grep -n 'TF_VAR_owner_user_id=' "$s" | cut -d: -f1)" ]
   # no TF_VAR value is echoed anywhere but into $GITHUB_ENV
