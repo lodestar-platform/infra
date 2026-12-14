@@ -698,7 +698,7 @@ cd ~/Documents/projects/k8s/repo/lodestar-infra
 git switch main
 git pull --ff-only
 tofu -chdir=bootstrap init -input=false
-tofu -chdir=bootstrap plan -out=names.tfplan
+tofu -chdir=bootstrap plan -input=false -out=names.tfplan
 tofu -chdir=bootstrap show -no-color names.tfplan | grep -E 'has moved to|will be (created|updated|destroyed|replaced)'
 ```
 
@@ -707,20 +707,30 @@ Expected: only `has moved to` lines, no `will be` line. Then apply the same file
 ```bash
 tofu -chdir=bootstrap apply names.tfplan
 rm -f bootstrap/names.tfplan
-tofu -chdir=bootstrap plan
+tofu -chdir=bootstrap plan -input=false
 ```
 
-Expected: `No changes.` Repeat both blocks for `bootstrap/prod` (replace `bootstrap` with `bootstrap/prod`). The owner's
+Expected: `No changes.` `-input=false` makes a missing variable an error instead of a question, which a pipe (`| tail`)
+would hide. Then check whether `bootstrap/prod` was ever applied:
+
+```bash
+tofu -chdir=bootstrap/prod init -input=false
+tofu -chdir=bootstrap/prod state list 2>/dev/null | wc -l
+```
+
+Expected: a count. `0` means production was never bootstrapped: skip it (its first apply starts with the new names).
+Otherwise repeat both blocks for `bootstrap/prod` (replace `bootstrap` with `bootstrap/prod`). The owner's
 `terraform.tfvars` keeps working: `ci_github_owner_id` and `enable_applier` are read until 2027-01-15; rename them to
 `github_owner_id` and `applier_enabled` before then.
 
 For `github`, run `make github-apply` as in [github-settings.md](github-settings.md#apply-and-check-the-settings-as-code):
 the summary ends its count line with `, 8 to move` and lists the eight `move <from> -> <to>` lines of the table above, and nothing to add, change or destroy; type `apply`. Until then the weekly drift run reports these moves as "Drift detected in github"; the next clean run after the apply closes the issue.
 
-For `envs/apps` and `envs/prod`, the apply comes with the next push to `main` after the fix that makes a plan of moves
-and outputs a plan with changes (before it, the runs skipped both applies: see the troubleshooting index). Open that
-`apply.yml` run: its summary lists the moves and the output change, and you approve it. Approve only when it matches
-the table. After the apply, read the new output with the loop of the
+For `envs/apps` and `envs/prod`, CI applies after your approval. Since #75 a plan of moves and outputs is a plan with
+changes (before it, the runs skipped both applies: see the troubleshooting index). Open the waiting `apply.yml` run:
+its summary lists the moves and the output change. Approve only when it matches the table. `envs/apps` was applied this
+way on 2026-12-14 (7 moves and the `github_variables` output). `envs/prod` plans nothing while its CI identity is not
+configured (production is not built), so its jobs skip. After the apply, read the new output with the loop of the
 production runbook (step 9): `tofu -chdir=envs/prod output -json github_variables | jq .`.
 
 ### Start a workflow by hand
