@@ -2,6 +2,7 @@
 # Plan envs/apps in CI without ever printing the plan.
 #
 # Usage: scripts/ci-plan.sh <summary-file>
+#        scripts/ci-plan.sh -h | --help   (usage on stdout, exit 0)
 #
 # Reads the OpenTofu variables from the TF_VAR_* environment (the workflow maps repository secrets to
 # them, so GitHub masks every value). Runs init and `plan -lock=false -detailed-exitcode -out`, with all
@@ -23,8 +24,29 @@
 # Keeping the plan: with CI_PLAN_OUT set, the plan file is written there (and not removed on exit), and with
 # CI_PLAN_JSON set, `tofu show -json` is written there; the caller deletes both.
 # Env: CI_PLAN_DIR (default envs/apps), CI_MASK_JSON (default none), CI_PLAN_OUT and CI_PLAN_JSON (default: the
-# temporary directory).
+# temporary directory). Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP, GITHUB_OUTPUT.
+# Exit codes: 0 planned (GITHUB_OUTPUT exitcode=0 or 2); 1 any failure (init, plan or show failed, a relative
+# CI_PLAN_OUT or CI_PLAN_JSON, invalid CI_MASK_JSON, a missing argument).
+#
+# standard S24, S31: the missing <summary-file> argument comes from ${1:?}, which exits 1 with bash's own message,
+#   not need_env's exit 2 (frozen: the I1 goldens pin it).
+# standard S50, S51: the script sets its own EXIT trap and has no ERR trap; every failure goes through fail().
+# standard S55: the exit table above is the frozen one (C07); there is no need_cmd, so a missing tofu fails
+#   init with exit 1, not 127.
 set -Eeuo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF_USAGE'
+Usage: scripts/ci-plan.sh <summary-file>
+Plans CI_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
+and exitcode=0 (no changes) or exitcode=2 (changes) to $GITHUB_OUTPUT.
+Env: CI_PLAN_DIR, CI_MASK_JSON, CI_PLAN_OUT, CI_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
+Exit: 0 planned; 1 failure.
+EOF_USAGE
+    exit 0
+    ;;
+esac
 
 summary="${1:?usage: ci-plan.sh <summary-file>}"
 dir="${CI_PLAN_DIR:-envs/apps}"

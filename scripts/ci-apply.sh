@@ -2,6 +2,7 @@
 # Apply the approved, encrypted plan in CI, then verify it, without ever printing the apply or plan output.
 #
 # Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
+#        scripts/ci-apply.sh -h | --help   (usage on stdout, exit 0)
 # Env: CI_PLAN_DIR (the env root, already initialised); CI_MASK_JSON (mask_json in scripts/lib-redact.sh, run
 # before anything else: ::add-mask:: lasts only for its job, so this job registers the leaves itself).
 #
@@ -15,7 +16,29 @@
 # once it is known to be a regular file, are deleted on every exit, signals included.
 # The log gets one count line; the summary the counts and the verify result (the changed addresses, through
 # safe_addr, in a fenced text block). On a failure, only error_clauses (scripts/lib-redact.sh) are printed.
+# Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP. Calls scripts/ci-plan-encrypted.sh.
+#
+# standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
+#   exit 2 (frozen: the I1 goldens pin it).
+# standard S50, S51: the script sets its own EXIT, HUP, INT and TERM traps (exit 129, 130, 143) and has no ERR
+#   trap; failures go through refuse() (exit 4) and fail() (exit 5).
+# standard S55: the exit table above is the frozen one (C07: apply.yml tests it); there is no need_cmd, so a
+#   missing tofu exits 5 ("tofu apply failed"), not 127.
 set -Eeuo pipefail
+
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF_USAGE'
+Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
+Applies the approved, encrypted plan, then verifies it with a second plan; prints one count line only.
+<plan-file> and <summary-file> are absolute paths; the digest is 64 lowercase hex characters.
+Env: CI_PLAN_DIR (required: the initialised env root), CI_MASK_JSON, TF_VAR_*, REDACT_*, RUNNER_TEMP.
+Exit: 0 applied and verified; 1 usage error or invalid CI_MASK_JSON; 4 refused (no plan, symlink, bad or wrong
+digest, not encrypted); 5 apply or verify plan failed; 6 verify plan shows changes.
+EOF_USAGE
+    exit 0
+    ;;
+esac
 
 work=""
 owned=""
