@@ -33,8 +33,9 @@ tmp="$(mktemp "$(dirname "${out}")/imports.local.tf.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 
 # One map entry per object GitHub lists: "<key>" = { repo, name, id }. The keys are those of local.ruleset_keys and local.deployment_policy_keys.
+# esc writes a JSON string as an HCL string: HCL reads ${ and %{ in a quoted string as a template, so they become $${ and %%{.
 # shellcheck disable=SC2016 # a jq program, not shell
-esc='def esc: @json | gsub("\\$\\{"; "$${");'
+esc='def esc: @json | gsub("\\$\\{"; "$${") | gsub("%\\{"; "%%{");'
 rs=""
 pol=""
 while read -r repo private; do

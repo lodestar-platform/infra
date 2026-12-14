@@ -133,3 +133,12 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
   [ "$(ls "${D}/github")" = "imports.local.tf" ]
 }
+
+@test "a name with \${ or %{ is escaped, so HCL reads it as text, not as a template" {
+  # shellcheck disable=SC2016 # literal ${ and %{: the test feeds and expects them as text
+  sed -i -e 's|"id":111,"name":"main"|"id":111,"name":"a${x}%{y}"|' "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 0 ]
+  # shellcheck disable=SC2016 # literal $${ and %%{ as the generator writes them
+  grep -qF '"infra:a$${x}%%{y}" = { repo = "infra", name = "a$${x}%%{y}", id = "infra:111" }' "${D}/github/imports.local.tf"
+}
