@@ -3,13 +3,13 @@
 #
 # Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
 #        scripts/ci-apply.sh -h | --help   (usage on stdout, exit 0)
-# Env: CI_PLAN_DIR (the env root, already initialised); CI_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh, run
+# Env: INFRA_PLAN_DIR (the env root, already initialised); INFRA_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh, run
 # before anything else: ::add-mask:: lasts only for its job, so this job registers the leaves itself).
 #
 # The plan file and the summary file must be absolute paths; the digest is 64 lowercase hex characters.
 # Exit codes: 4 no plan, a symlinked plan, a malformed or wrong digest, or a plan that is not encrypted (tofu never
 # runs); 5 the apply or the verify plan failed; 6 the apply finished but the verify plan shows changes;
-# 0 applied, and the verify plan reports "No changes". 1 is a usage error or invalid CI_MASK_JSON.
+# 0 applied, and the verify plan reports "No changes". 1 is a usage error or invalid INFRA_MASK_JSON.
 # A stale saved plan (OpenTofu's "Error: Saved plan is stale") exits 5 with "stale: re-run the workflow" first.
 # The plan is copied (never through a symlink) into a private temporary directory (mode 700), and only that copy is
 # hashed, checked and applied. All tofu output goes to a file there too. The directory, and the original plan file
@@ -35,8 +35,8 @@ case "${1:-}" in
 Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
 Applies the approved, encrypted plan, then verifies it with a second plan; prints one count line only.
 <plan-file> and <summary-file> are absolute paths; the digest is 64 lowercase hex characters.
-Env: CI_PLAN_DIR (required: the initialised env root), CI_MASK_JSON, TF_VAR_*, REDACT_*, RUNNER_TEMP.
-Exit: 0 applied and verified; 1 usage error or invalid CI_MASK_JSON; 4 refused (no plan, symlink, bad or wrong
+Env: INFRA_PLAN_DIR (required: the initialised env root), INFRA_MASK_JSON, TF_VAR_*, REDACT_*, RUNNER_TEMP.
+Exit: 0 applied and verified; 1 usage error or invalid INFRA_MASK_JSON; 4 refused (no plan, symlink, bad or wrong
 digest, not encrypted); 5 apply or verify plan failed; 6 verify plan shows changes.
 EOF_USAGE
     exit 0
@@ -54,7 +54,7 @@ usage="usage: ci-apply.sh <plan-file> <expected-sha256> <summary-file>"
 plan="${1:?${usage}}"
 want="${2:?${usage}}"
 summary="${3:?${usage}}"
-dir="${CI_PLAN_DIR:?CI_PLAN_DIR must name the env root}"
+dir="${INFRA_PLAN_DIR:?INFRA_PLAN_DIR must name the env root}"
 for f in "${plan}" "${summary}"; do
   [[ "${f}" == /* ]] || {
     echo "::error::the plan file and the summary file must be absolute paths"

@@ -75,7 +75,7 @@ check_header() {
     for c in 129 130 143; do has_code "$(section "${n}" 'Exit codes: ')" "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }; done
   fi
   # every UPPER_SNAKE name the code reads and nothing assigns (INFRA_* included) is in Env:
-  for v in $(env_reads "${n}") $(code "${n}" | grep -oE 'INFRA_[A-Z]+' | sort -u); do
+  for v in $(env_reads "${n}") $(code "${n}" | grep -oE 'INFRA_[A-Z][A-Z_]*[A-Z]' | sort -u); do
     section "${n}" 'Env: ' | grep -qw -- "${v}" || { echo "${n}: Env: lacks ${v}"; return 1; }
   done
   # 120 columns or fewer (characters, not bytes: the ▷ glyph is one)

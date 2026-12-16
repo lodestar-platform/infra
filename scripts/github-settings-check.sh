@@ -4,8 +4,8 @@
 # Usage: scripts/github-settings-check.sh [-v|--verbose] [org]     (default org: org_default in scripts/lib/common.sh)
 #        scripts/github-settings-check.sh -h | --help              (this text on stdout, exit 0)
 #   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
-# Env: GH_TOKEN (CI: the App token, read by gh), MERGE_SETTINGS (the merge-settings JSON to compare with; default
-# github/merge-settings.json), PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
+# Env: GH_TOKEN (CI: the App token, read by gh), INFRA_MERGE_SETTINGS (the merge-settings JSON to compare with; default
+# github/merge-settings.json), INFRA_PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
 # template's four), GH_REPO (unset for every gh call, so it cannot redirect the reads), INFRA_VERBOSE, INFRA_ASCII,
 # INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's).
 # Exit codes: 0 every check OK, SKIP or INFO; 1 any check FAILed; 2 misuse; 127 gh, curl or jq missing;
@@ -48,7 +48,7 @@ BASELINE="lodestar baseline"
 REPO_VARS=(DEPLOY_ENABLED DEPLOY_ENVS GCP_PROJECT_ID GKE_CLUSTER GKE_LOCATION RELEASE_APP_ID SERVICE_NAME)
 ENV_VARS=(EDGE_API_HOST EDGE_MODE SECRET_STORE_NAME TRUST_CF_CONNECTING_IP)
 ENV_VAR_ENVIRONMENTS=(dev qa)
-PUBLIC_IMAGES="${PUBLIC_IMAGES:-$(org_default)/${TEMPLATE}/backend $(org_default)/${TEMPLATE}/frontend $(org_default)/${TEMPLATE}/waf $(org_default)/${TEMPLATE}/charts/your-service-name}"
+INFRA_PUBLIC_IMAGES="${INFRA_PUBLIC_IMAGES:-$(org_default)/${TEMPLATE}/backend $(org_default)/${TEMPLATE}/frontend $(org_default)/${TEMPLATE}/waf $(org_default)/${TEMPLATE}/charts/your-service-name}"
 REVIEWED_ENVIRONMENTS=(production apply-apps apply-prod)
 # ---------------------------------------------------------------------------------------------------------------
 
@@ -318,7 +318,7 @@ check_variables() {
 # No credential is sent and the token is never printed.
 check_public_images() {
   local p=() img
-  for img in ${PUBLIC_IMAGES}; do
+  for img in ${INFRA_PUBLIC_IMAGES}; do
     run_read env -u GH_TOKEN -u GITHUB_TOKEN curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:${img}:pull" 2>/dev/null |
       jq -e '(.token // "") | length > 0' >/dev/null 2>&1 || p+=("${img} is not pullable anonymously (make the package public)")
   done
@@ -329,7 +329,7 @@ check_public_images() {
 # GraphQL returns the real values. The GraphQL enums are the strings the provider uses.
 check_merge_settings() {
   local p=() r keys q
-  local file="${MERGE_SETTINGS:-$(dirname "$0")/../github/merge-settings.json}"
+  local file="${INFRA_MERGE_SETTINGS:-$(dirname "$0")/../github/merge-settings.json}"
   # shellcheck disable=SC2016  # GraphQL variables, not shell
   q='query($o:String!,$n:String!){repository(owner:$o,name:$n){autoMergeAllowed mergeCommitAllowed rebaseMergeAllowed squashMergeAllowed allowUpdateBranch deleteBranchOnMerge mergeCommitTitle mergeCommitMessage squashMergeCommitTitle squashMergeCommitMessage}}'
   while read -r r; do

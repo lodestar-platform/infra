@@ -208,7 +208,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
 @test "apply.yml: the allow_* inputs are read only on a dispatch" {
   f="${ROOT}/.github/workflows/${A}"
   [ "$(grep -c 'inputs\.allow_' "${f}")" -eq 6 ]
-  run ! grep -vE "^          ALLOW_[A-Z_]+: \\$\{\{ github.event_name == 'workflow_dispatch' && inputs\.allow_[a-z_]+ \|\| false \}\}$" <<<"$(grep 'inputs\.allow_' "${f}")"
+  run ! grep -vE "^          INFRA_ALLOW_[A-Z_]+: \\$\{\{ github.event_name == 'workflow_dispatch' && inputs\.allow_[a-z_]+ \|\| false \}\}$" <<<"$(grep 'inputs\.allow_' "${f}")"
   for r in apps prod; do
     s="$(step "$(job "${A}" "plan-${r}")" "Policy checks (summary only)")"
     for v in destroy privileged_iam identity_change; do grep -q "inputs.allow_${v} " <<<"${s}"; done

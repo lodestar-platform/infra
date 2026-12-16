@@ -3,8 +3,8 @@
 # (redaction::mask_json and redaction::error_clauses by name). It is a library: no usage, no -h, no exit code of its own.
 #
 # Provides REDACTION_SAFE_ADDR_JQ, redaction::redact, redaction::error_clauses and redaction::mask_json (below).
-# Environment: TF_VAR_* and REDACT_* (the values to redact), CI_MASK_JSON (redaction::mask_json), REDACT_LEAF_<n> (set here).
-# Exit codes: none, except that redaction::mask_json exits the sourcing shell with 1 when a CI_MASK_JSON variable is not valid
+# Environment: TF_VAR_* and REDACT_* (the values to redact), INFRA_MASK_JSON (redaction::mask_json), REDACT_LEAF_<n> (set here).
+# Exit codes: none, except that redaction::mask_json exits the sourcing shell with 1 when a INFRA_MASK_JSON variable is not valid
 # JSON.
 #
 # standard S04, S05: no double-source guard and no refusal to run directly or under a non-bash shell: apply.yml
@@ -47,14 +47,14 @@ redaction::redact() {
     }'
 }
 #
-# redaction::mask_json: CI_MASK_JSON names environment variables (space-separated) that hold JSON, such as TF_VAR_services.
+# redaction::mask_json: INFRA_MASK_JSON names environment variables (space-separated) that hold JSON, such as TF_VAR_services.
 # Every string and number leaf in them, and the owner and the repo of every leaf shaped <owner>/<repo> (and the
 # escaped forms of a dotted one), is registered with ::add-mask:: and exported as REDACT_LEAF_<n> for redaction::redact() and
 # safe_addr. ::add-mask:: lasts only for its job, so every job that prints anything calls this before tofu runs.
 # The value is read from the environment and never echoed; a parse failure prints no value and exits 1.
 redaction::mask_json() {
   local name leaf out n=0
-  for name in ${CI_MASK_JSON:-}; do
+  for name in ${INFRA_MASK_JSON:-}; do
     out="$(printenv "${name}" | jq -r '
       [.. | scalars | select(type == "string" or type == "number") | tostring | split("\n")[] | select(length > 0)] as $l
       | ($l + [$l[] | select(test("^[^/]+/[^/]+$")) | split("/")[]]) as $m

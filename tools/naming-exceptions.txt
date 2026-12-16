@@ -20,3 +20,5 @@ N4.5 Makefile:actions  # class A, until 2027-01-15: a deprecated alias; the help
 N4.5 Makefile:tools-dry-run  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
 N6.3 bootstrap/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
 N6.3 bootstrap/prod/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
+N3.4 .github/workflows/apply.yml:NAME  # step-local env: passes an expression into run: (zizmor template-injection); no script reads it
+N3.4 .github/workflows/apply.yml:SHA  # step-local env: passes an expression into run: (zizmor template-injection); no script reads it
