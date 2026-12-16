@@ -1,1 +1,1 @@
-::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths
+::error::INFRA_PLAN_OUT and INFRA_PLAN_JSON must be absolute paths

@@ -1,6 +1,6 @@
 Usage: scripts/ci-apply.sh <plan-file> <expected-sha256> <summary-file>
 Applies the approved, encrypted plan, then verifies it with a second plan; prints one count line only.
 <plan-file> and <summary-file> are absolute paths; the digest is 64 lowercase hex characters.
-Env: CI_PLAN_DIR (required: the initialised env root), CI_MASK_JSON, TF_VAR_*, REDACT_*, RUNNER_TEMP.
-Exit: 0 applied and verified; 1 usage error or invalid CI_MASK_JSON; 4 refused (no plan, symlink, bad or wrong
+Env: INFRA_PLAN_DIR (required: the initialised env root), INFRA_MASK_JSON, TF_VAR_*, REDACT_*, RUNNER_TEMP.
+Exit: 0 applied and verified; 1 usage error or invalid INFRA_MASK_JSON; 4 refused (no plan, symlink, bad or wrong
 digest, not encrypted); 5 apply or verify plan failed; 6 verify plan shows changes.

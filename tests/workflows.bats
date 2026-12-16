@@ -74,11 +74,11 @@ refs() { grep -oE '(secrets|vars)\.[A-Za-z0-9_]+' <<<"$1" | sort -u; }
 @test "the production plan masks the services leaves and plans envs/prod" {
   b="$(job plan.yml plan-prod)"
   grep -qF 'TF_VAR_services: ${{ secrets.GCP_PROD_SERVICES }}' <<<"${b}"
-  grep -q 'CI_MASK_JSON: TF_VAR_services' <<<"${b}"
-  grep -q 'CI_PLAN_DIR: envs/prod' <<<"${b}"
+  grep -q 'INFRA_MASK_JSON: TF_VAR_services' <<<"${b}"
+  grep -q 'INFRA_PLAN_DIR: envs/prod' <<<"${b}"
   b="$(job drift.yml drift-prod)"
-  grep -q 'CI_MASK_JSON: TF_VAR_services' <<<"${b}"
-  grep -q 'CI_PLAN_DIR: envs/prod' <<<"${b}"
+  grep -q 'INFRA_MASK_JSON: TF_VAR_services' <<<"${b}"
+  grep -q 'INFRA_PLAN_DIR: envs/prod' <<<"${b}"
 }
 
 @test "each plan job runs its own path filter, and the workflow triggers on both roots" {
@@ -208,7 +208,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
 @test "apply.yml: the allow_* inputs are read only on a dispatch" {
   f="${ROOT}/.github/workflows/${A}"
   [ "$(grep -c 'inputs\.allow_' "${f}")" -eq 6 ]
-  run ! grep -vE "^          ALLOW_[A-Z_]+: \\$\{\{ github.event_name == 'workflow_dispatch' && inputs\.allow_[a-z_]+ \|\| false \}\}$" <<<"$(grep 'inputs\.allow_' "${f}")"
+  run ! grep -vE "^          INFRA_ALLOW_[A-Z_]+: \\$\{\{ github.event_name == 'workflow_dispatch' && inputs\.allow_[a-z_]+ \|\| false \}\}$" <<<"$(grep 'inputs\.allow_' "${f}")"
   for r in apps prod; do
     s="$(step "$(job "${A}" "plan-${r}")" "Policy checks (summary only)")"
     for v in destroy privileged_iam identity_change; do grep -q "inputs.allow_${v} " <<<"${s}"; done
@@ -253,7 +253,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
           [ "$(tfvars "${s}")" = "${want}" ]
           grep -qE '^          REDACT_WIF_PROVIDER: ' <<<"${s}"
           grep -qE '^          REDACT_SA: ' <<<"${s}"
-          if [ "${r}" = prod ]; then grep -qx '          CI_MASK_JSON: TF_VAR_services' <<<"${s}"; fi
+          if [ "${r}" = prod ]; then grep -qx '          INFRA_MASK_JSON: TF_VAR_services' <<<"${s}"; fi
         fi
       done
     done
@@ -567,8 +567,8 @@ STUB
 @test "the github jobs exist" {
   grep -q 'name: Plan github' <<<"$(job plan.yml plan-github)"
   grep -q 'name: Drift github' <<<"$(job drift.yml drift-github)"
-  grep -q 'CI_PLAN_DIR: github' <<<"$(job plan.yml plan-github)"
-  grep -q 'CI_PLAN_DIR: github' <<<"$(job drift.yml drift-github)"
+  grep -q 'INFRA_PLAN_DIR: github' <<<"$(job plan.yml plan-github)"
+  grep -q 'INFRA_PLAN_DIR: github' <<<"$(job drift.yml drift-github)"
   grep -q 'ci-changed.sh github' <<<"$(job plan.yml plan-github)"
 }
 
@@ -630,7 +630,7 @@ STUB
 
 @test "apply.yml never plans or applies github/" {
   f="${ROOT}/.github/workflows/apply.yml"
-  run ! grep -E 'CI_PLAN_DIR: *github|ci-changed\.sh github|plan-github|apply-github|infra-apply-github' "${f}"
+  run ! grep -E 'INFRA_PLAN_DIR: *github|ci-changed\.sh github|plan-github|apply-github|infra-apply-github' "${f}"
   [ "$(grep -c "grep -vE '^(bootstrap|github|modules/github-repository)/'" "${f}")" -eq 2 ]
   grep -q 'github changed: apply by hand' "${f}"
 }
@@ -654,7 +654,7 @@ STUB
   for spec in plan.yml:plan-github drift.yml:drift-github; do
     b="$(job "${spec%%:*}" "${spec##*:}")"
     step="$(awk '/^      - name: /{on=0} /^      - name: Plan \(summary only\)/{on=1} on' <<<"${b}")"
-    grep -q 'CI_PLAN_DIR: github' <<<"${step}"
+    grep -q 'INFRA_PLAN_DIR: github' <<<"${step}"
     grep -q 'scripts/ci-plan.sh' <<<"${step}"
     grep -qx '          GITHUB_TOKEN: ${{ steps.app.outputs.token }}' <<<"${step}"
     [ "$(grep -c 'GITHUB_TOKEN:' <<<"${b}")" -eq 1 ]

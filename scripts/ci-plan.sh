@@ -19,16 +19,16 @@
 # The summary is redacted the same way (addresses can carry values as keys, and issue bodies are not masked), and
 # its addresses pass through safe_addr (scripts/lib/redaction.sh) inside a fenced text block.
 # Writes `exitcode=0` (no changes) or `exitcode=2` (changes) to $GITHUB_OUTPUT.
-# Structured inputs: CI_MASK_JSON names environment variables (space-separated) that hold JSON, such as
+# Structured inputs: INFRA_MASK_JSON names environment variables (space-separated) that hold JSON, such as
 # TF_VAR_services. Before any tofu command (redaction::mask_json, scripts/lib/redaction.sh), every string and number leaf in
 # them, and the owner and the repo of every leaf shaped <owner>/<repo>, is registered with ::add-mask:: and exported as REDACT_LEAF_<n> for the literal
 # redaction (longest first). The value is read from the environment and never echoed; a parse failure prints no value.
-# Keeping the plan: with CI_PLAN_OUT set, the plan file is written there (and not removed on exit), and with
-# CI_PLAN_JSON set, `tofu show -json` is written there; the caller deletes both.
-# Env: CI_PLAN_DIR (default envs/apps), CI_MASK_JSON (default none), CI_PLAN_OUT and CI_PLAN_JSON (default: the
+# Keeping the plan: with INFRA_PLAN_OUT set, the plan file is written there (and not removed on exit), and with
+# INFRA_PLAN_JSON set, `tofu show -json` is written there; the caller deletes both.
+# Env: INFRA_PLAN_DIR (default envs/apps), INFRA_MASK_JSON (default none), INFRA_PLAN_OUT and INFRA_PLAN_JSON (default: the
 # temporary directory). Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP, GITHUB_OUTPUT.
 # Exit codes: 0 planned (GITHUB_OUTPUT exitcode=0 or 2); 1 any failure (init, plan or show failed, a relative
-# CI_PLAN_OUT or CI_PLAN_JSON, invalid CI_MASK_JSON, a missing argument).
+# INFRA_PLAN_OUT or INFRA_PLAN_JSON, invalid INFRA_MASK_JSON, a missing argument).
 #
 # stdout: for people (::error:: lines and the error clauses on a failure; the summary goes to a file)
 #
@@ -43,9 +43,9 @@ case "${1:-}" in
   -h | --help)
     cat <<'EOF_USAGE'
 Usage: scripts/ci-plan.sh <summary-file>
-Plans CI_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
+Plans INFRA_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
 and exitcode=0 (no changes) or exitcode=2 (changes) to $GITHUB_OUTPUT.
-Env: CI_PLAN_DIR, CI_MASK_JSON, CI_PLAN_OUT, CI_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
+Env: INFRA_PLAN_DIR, INFRA_MASK_JSON, INFRA_PLAN_OUT, INFRA_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
 Exit: 0 planned; 1 failure.
 EOF_USAGE
     exit 0
@@ -53,15 +53,15 @@ EOF_USAGE
 esac
 
 summary="${1:?usage: ci-plan.sh <summary-file>}"
-dir="${CI_PLAN_DIR:-envs/apps}"
+dir="${INFRA_PLAN_DIR:-envs/apps}"
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ci-plan.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 log="${work}/tofu.log"
-plan="${CI_PLAN_OUT:-${work}/plan}"
-json="${CI_PLAN_JSON:-${work}/plan.json}"
+plan="${INFRA_PLAN_OUT:-${work}/plan}"
+json="${INFRA_PLAN_JSON:-${work}/plan.json}"
 for f in "${plan}" "${json}"; do
   [[ "${f}" == /* ]] || {
-    echo "::error::CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths"
+    echo "::error::INFRA_PLAN_OUT and INFRA_PLAN_JSON must be absolute paths"
     exit 1
   }
 done

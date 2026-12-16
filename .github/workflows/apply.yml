@@ -223,7 +223,7 @@ jobs:
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA }}
         run: |
-          CI_PLAN_OUT="${RUNNER_TEMP}/apps.tfplan" CI_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
+          INFRA_PLAN_OUT="${RUNNER_TEMP}/apps.tfplan" INFRA_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
             scripts/ci-plan.sh "${RUNNER_TEMP}/summary.md"
 
       - name: Check that the plan file is encrypted
@@ -247,9 +247,9 @@ jobs:
           TF_VAR_zone: ${{ vars.GCP_APPS_ZONE }}
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_PLANNER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_APPS_PLANNER_SA }}
-          ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
-          ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
-          ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
+          INFRA_ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
+          INFRA_ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
+          INFRA_ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
           MODE: ${{ github.event_name == 'push' && 'apply' || inputs.mode }}
         run: |
           code=0
@@ -424,12 +424,12 @@ jobs:
           TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
           TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
           TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
-          CI_PLAN_DIR: envs/prod
-          CI_MASK_JSON: TF_VAR_services
+          INFRA_PLAN_DIR: envs/prod
+          INFRA_MASK_JSON: TF_VAR_services
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA }}
         run: |
-          CI_PLAN_OUT="${RUNNER_TEMP}/prod.tfplan" CI_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
+          INFRA_PLAN_OUT="${RUNNER_TEMP}/prod.tfplan" INFRA_PLAN_JSON="${RUNNER_TEMP}/plan.json" \
             scripts/ci-plan.sh "${RUNNER_TEMP}/summary.md"
 
       - name: Check that the plan file is encrypted
@@ -448,12 +448,12 @@ jobs:
           TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
           TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
           TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
-          CI_MASK_JSON: TF_VAR_services
+          INFRA_MASK_JSON: TF_VAR_services
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_PLANNER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_PROD_PLANNER_SA }}
-          ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
-          ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
-          ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
+          INFRA_ALLOW_DESTROY: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_destroy || false }}
+          INFRA_ALLOW_PRIVILEGED_IAM: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_privileged_iam || false }}
+          INFRA_ALLOW_IDENTITY_CHANGE: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_identity_change || false }}
           MODE: ${{ github.event_name == 'push' && 'apply' || inputs.mode }}
         run: |
           code=0
@@ -647,7 +647,7 @@ jobs:
           TF_VAR_state_kms_key_id: ${{ secrets.GCP_APPS_STATE_KMS_KEY_ID }}
           TF_VAR_region: ${{ vars.GCP_APPS_REGION }}
           TF_VAR_zone: ${{ vars.GCP_APPS_ZONE }}
-          CI_PLAN_DIR: envs/apps
+          INFRA_PLAN_DIR: envs/apps
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_APPS_APPLIER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_APPS_APPLIER_SA }}
           PLAN_SHA256: ${{ needs.plan-apps.outputs.sha256 }}
@@ -656,7 +656,7 @@ jobs:
           . scripts/lib/redaction.sh
           redaction::mask_json
           log="${RUNNER_TEMP}/init.log"
-          if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
+          if ! tofu -chdir="${INFRA_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
             echo "::error::tofu init failed; the full log is not published, only its error clauses follow"
             redaction::error_clauses < "${log}" || true
             echo "tofu init failed" > "${RUNNER_TEMP}/summary.md"
@@ -906,8 +906,8 @@ jobs:
           TF_VAR_state_kms_key_id: ${{ secrets.GCP_PROD_STATE_KMS_KEY_ID }}
           TF_VAR_region: ${{ vars.GCP_PROD_REGION }}
           TF_VAR_node_locations: ${{ vars.GCP_PROD_NODE_LOCATIONS }}
-          CI_PLAN_DIR: envs/prod
-          CI_MASK_JSON: TF_VAR_services
+          INFRA_PLAN_DIR: envs/prod
+          INFRA_MASK_JSON: TF_VAR_services
           REDACT_WIF_PROVIDER: ${{ secrets.GCP_PROD_APPLIER_WIF_PROVIDER }}
           REDACT_SA: ${{ secrets.GCP_PROD_APPLIER_SA }}
           PLAN_SHA256: ${{ needs.plan-prod.outputs.sha256 }}
@@ -916,7 +916,7 @@ jobs:
           . scripts/lib/redaction.sh
           redaction::mask_json
           log="${RUNNER_TEMP}/init.log"
-          if ! tofu -chdir="${CI_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
+          if ! tofu -chdir="${INFRA_PLAN_DIR}" init -no-color -input=false > "${log}" 2>&1; then
             echo "::error::tofu init failed; the full log is not published, only its error clauses follow"
             redaction::error_clauses < "${log}" || true
             echo "tofu init failed" > "${RUNNER_TEMP}/summary.md"
