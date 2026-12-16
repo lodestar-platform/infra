@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a bats file body
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # The shared test environment (tests/clean-env.bash): a caller's run-wide variables never reach a test, so `V=1 make check` passes.
 

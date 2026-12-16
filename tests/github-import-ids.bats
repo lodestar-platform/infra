@@ -257,7 +257,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [[ "${td}" == */github-import-ids.* ]]
   [ ! -e "${td}" ]
   [ "$(sed -n 2p "${D}/tofu.log" | sed 's/^TF_DATA_DIR=\([^ ]*\) .*/\1/')" = "${td}" ]
-  sed -n 1,2p "${D}/tofu.log" | grep -q -e "-chdir=${D}/s/../github"
+  sed -n 1,2p "${D}/tofu.log" | grep -q -e "-chdir=${D}/github"
   run ! grep -q ' backend\| apply\| plan' "${D}/tofu.log"
 }
 
