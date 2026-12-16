@@ -26,27 +26,27 @@ run "subnet_has_pga_and_secondary_ranges" {
   command = plan
 
   assert {
-    condition     = google_compute_subnetwork.this.name == "apps-subnet" && google_compute_subnetwork.this.region == "europe-west1"
+    condition     = google_compute_subnetwork.nodes.name == "apps-subnet" && google_compute_subnetwork.nodes.region == "europe-west1"
     error_message = "subnet name and region defaults"
   }
   assert {
-    condition     = google_compute_subnetwork.this.ip_cidr_range == "10.10.0.0/20"
+    condition     = google_compute_subnetwork.nodes.ip_cidr_range == "10.10.0.0/20"
     error_message = "primary CIDR default"
   }
   assert {
-    condition     = google_compute_subnetwork.this.private_ip_google_access == true
+    condition     = google_compute_subnetwork.nodes.private_ip_google_access == true
     error_message = "Private Google Access must be on"
   }
   assert {
-    condition     = length(google_compute_subnetwork.this.secondary_ip_range) == 2
+    condition     = length(google_compute_subnetwork.nodes.secondary_ip_range) == 2
     error_message = "two secondary ranges"
   }
   assert {
     condition = (
-      google_compute_subnetwork.this.secondary_ip_range[0].range_name == "pods"
-      && google_compute_subnetwork.this.secondary_ip_range[0].ip_cidr_range == "10.20.0.0/16"
-      && google_compute_subnetwork.this.secondary_ip_range[1].range_name == "services"
-      && google_compute_subnetwork.this.secondary_ip_range[1].ip_cidr_range == "10.30.0.0/20"
+      google_compute_subnetwork.nodes.secondary_ip_range[0].range_name == "pods"
+      && google_compute_subnetwork.nodes.secondary_ip_range[0].ip_cidr_range == "10.20.0.0/16"
+      && google_compute_subnetwork.nodes.secondary_ip_range[1].range_name == "services"
+      && google_compute_subnetwork.nodes.secondary_ip_range[1].ip_cidr_range == "10.30.0.0/20"
     )
     error_message = "secondary ranges: pods then services with the guide CIDRs"
   }
@@ -129,9 +129,9 @@ run "subnet_flow_logs_are_on_and_sampled" {
 
   assert {
     condition = (
-      one(google_compute_subnetwork.this.log_config).aggregation_interval == "INTERVAL_10_MIN"
-      && one(google_compute_subnetwork.this.log_config).flow_sampling == 0.1
-      && one(google_compute_subnetwork.this.log_config).metadata == "INCLUDE_ALL_METADATA"
+      one(google_compute_subnetwork.nodes.log_config).aggregation_interval == "INTERVAL_10_MIN"
+      && one(google_compute_subnetwork.nodes.log_config).flow_sampling == 0.1
+      && one(google_compute_subnetwork.nodes.log_config).metadata == "INCLUDE_ALL_METADATA"
     )
     error_message = "flow logs: 10 minutes, 10 percent, all metadata"
   }
@@ -145,7 +145,7 @@ run "subnet_flow_logs_can_be_disabled" {
   }
 
   assert {
-    condition     = length(google_compute_subnetwork.this.log_config) == 0
+    condition     = length(google_compute_subnetwork.nodes.log_config) == 0
     error_message = "no log_config when disabled"
   }
 }

@@ -29,7 +29,7 @@ import {
 }
 
 import {
-  to = module.network.google_compute_subnetwork.this
+  to = module.network.google_compute_subnetwork.nodes
   id = "projects/${local.p}/regions/${var.region}/subnetworks/apps-subnet"
 }
 
