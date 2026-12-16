@@ -30,6 +30,38 @@ codes() {
   } | sort -un
 }
 
+# assigned FILE: the UPPER_SNAKE names a file assigns itself (NAME=, NAME+=, for NAME in, declare -A NAME, and the space-separated
+# words of a read or local line), comment lines dropped.
+assigned() {
+  {
+    grep -vE '^[[:space:]]*#' "$1" | grep -oE '(^|[^A-Za-z0-9_$])[A-Z][A-Z0-9_]*\+?=' | sed -E 's/^[^A-Z]*//; s/\+?=$//'
+    grep -vE '^[[:space:]]*#' "$1" | grep -oE '\bfor [A-Z][A-Z0-9_]* in' | cut -d' ' -f2
+    grep -vE '^[[:space:]]*#' "$1" | grep -oE 'declare -[A-Za-z]+ [A-Z][A-Z0-9_]*' | cut -d' ' -f3
+    grep -vE '^[[:space:]]*#' "$1" | grep -E '\b(read|local|mapfile|readarray) ' | sed -E 's/[<$(|].*//' | grep -oE '\b[A-Z][A-Z0-9_]*\b' || true
+  } | sort -u
+}
+# IGNORED: the shell's and the runner's own names, which a script reads without owning them (no Env: entry needed).
+IGNORED=" PATH HOME PWD IFS EUID UID SECONDS RANDOM LINENO FUNCNAME BASH_SOURCE BASH_LINENO BASH_REMATCH BASH_COMMAND BASH_VERSION "
+# env_reads NAME: the UPPER_SNAKE names the script reads ($NAME, ${NAME...}) that neither it nor the library assigns, minus IGNORED.
+env_reads() {
+  local f="${ROOT}/scripts/$1.sh" v own internal=" "
+  # the script's own state variables, set empty up front and read back with ${NAME:-} under set -u: not environment
+  [[ "$1" != tools ]] || internal=" TMP PART "
+  own="$({ assigned "${f}"; assigned "${ROOT}/scripts/lib/common.sh"; assigned "${ROOT}/scripts/lib/redaction.sh"; } | sort -u)"
+  {
+  # a ${NAME:-x}, ${NAME-x}, ${NAME:?x}, ${NAME:=x} or ${NAME:+x} is a read even where the script also assigns NAME (NAME="${NAME:-default}")
+  for v in $(grep -vE '^[[:space:]]*#' "${f}" | grep -oE '\$\{[A-Z][A-Z0-9_]*:?[-?=+]' | tr -d '${:?=+-' | sort -u); do
+    [[ "${IGNORED}${internal}" == *" ${v} "* ]] || echo "${v}"
+  done
+  for v in $(grep -vE '^[[:space:]]*#' "${f}" | grep -oE '\$\{?[A-Z][A-Z0-9_]*' | tr -d '${' | sort -u); do
+    [[ "${IGNORED}" != *" ${v} "* ]] || continue
+    [[ $'\n'"${own}"$'\n' == *$'\n'"${v}"$'\n'* ]] || echo "${v}"
+  done
+  } | sort -u
+}
+# has_code SECTION-TEXT N: N stands as a listed code (after the label, "; " or ", " or at a line start), not as a stray digit in prose.
+has_code() { grep -qE "(^|: |; |, )$2( |,|;|\$)" <<<"$1"; }
+
 # check_header NAME ENV...: purpose, Usage:, Env: (naming each variable), Exit codes: (naming each code), 120 columns.
 check_header() {
   local n="$1" first c v
@@ -43,14 +75,14 @@ check_header() {
     section "${n}" 'Env: ' | grep -qw -- "${v}" || { echo "${n}: Env: lacks ${v}"; return 1; }
   done
   for c in $(codes "${n}"); do
-    section "${n}" 'Exit codes: ' | grep -qw -- "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }
+    has_code "$(section "${n}" 'Exit codes: ')" "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }
   done
   # a script that sources the library also ends with 129, 130 and 143 on a signal
   if code "${n}" | grep -q '^lib_init$'; then
-    for c in 129 130 143; do section "${n}" 'Exit codes: ' | grep -qw -- "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }; done
+    for c in 129 130 143; do has_code "$(section "${n}" 'Exit codes: ')" "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }; done
   fi
-  # every INFRA_* name the code reads is in Env:
-  for v in $(code "${n}" | grep -oE 'INFRA_[A-Z]+' | sort -u); do
+  # every UPPER_SNAKE name the code reads and nothing assigns (INFRA_* included) is in Env:
+  for v in $(env_reads "${n}") $(code "${n}" | grep -oE 'INFRA_[A-Z]+' | sort -u); do
     section "${n}" 'Env: ' | grep -qw -- "${v}" || { echo "${n}: Env: lacks ${v}"; return 1; }
   done
   # 120 columns or fewer (characters, not bytes: the ▷ glyph is one)
@@ -83,7 +115,7 @@ check_help() {
     run --separate-stderr "${s}" "$@"
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"$(header "${n}" | head -n1)"* && "${stderr}" == *"Exit codes: "* ]]
+    [[ "${stderr}" == *"$(header "${n}")"* ]] # the whole header, not a truncation
   fi
 }
 
@@ -114,7 +146,7 @@ check_help() {
 }
 
 @test "github-import-ids: header has a purpose, Usage, Env and Exit codes; a data script; -h prints it; misuse exits 2" {
-  check_header github-import-ids GH_REPO TMPDIR TF_PLUGIN_CACHE_DIR INFRA_ASCII NO_COLOR GITHUB_ACTIONS
+  check_header github-import-ids GH_TOKEN GH_REPO TMPDIR TF_PLUGIN_CACHE_DIR INFRA_ASCII NO_COLOR GITHUB_ACTIONS
   grep -q '^# stdout: data' "${ROOT}/scripts/github-import-ids.sh"
   run grep -q '^# Output: stdout is data' "${ROOT}/scripts/github-import-ids.sh"
   [ "${status}" -eq 1 ]
@@ -123,7 +155,7 @@ check_help() {
 }
 
 @test "github-settings-check: header has a purpose, Usage, Env and Exit codes; a data script; -h prints it; misuse exits 2" {
-  check_header github-settings-check MERGE_SETTINGS PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
+  check_header github-settings-check GH_TOKEN MERGE_SETTINGS PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
   grep -q '^# stdout: data' "${ROOT}/scripts/github-settings-check.sh"
   check_standard github-settings-check S03
   check_help github-settings-check --bogus
@@ -138,9 +170,40 @@ check_help() {
 
 @test "names: header has a purpose, Usage, Env and Exit codes; S91 lines; -h prints it; misuse exits 2" {
   check_header names HOME INFRA_ASCII
+  grep -q '^# stdout: data' "${ROOT}/scripts/names.sh"
   check_standard names S03 S04 S31 S50 S51
   check_help names
   run --separate-stderr "${ROOT}/scripts/names.sh" --bogus
   [ "${status}" -eq 2 ]
-  [[ "${stderr}" == *"Usage: scripts/names.sh check"* && "${stderr}" == *"Exit codes: "* ]]
+  [[ "${stderr}" == *"$(header names)"* ]]
+}
+
+@test "ci-changed and ci-github-inputs: the S24 lines say what the script really writes" {
+  grep -q '^# standard S24: .*GITHUB_OUTPUT' "${ROOT}/scripts/ci-changed.sh"
+  run grep -q 'no mutator' "${ROOT}/scripts/ci-changed.sh"
+  [ "${status}" -eq 1 ]
+  grep -q '^# standard S24: .*::error::.*GITHUB_ENV' "${ROOT}/scripts/ci-github-inputs.sh"
+  run grep -q 'prints nothing but' "${ROOT}/scripts/ci-github-inputs.sh"
+  [ "${status}" -eq 1 ]
+}
+
+@test "env_reads finds a variable the script reads and nothing assigns, and ignores an assigned one and a shell name" {
+  printf '#!/usr/bin/env bash\nOWN=1\necho "${OWN} ${READ_ME:-} $HOME ${BASH_SOURCE[0]} ${AGAIN}"\nfor AGAIN in a; do :; done\n' > "${BATS_TEST_TMPDIR}/x.sh"
+  ROOT="${BATS_TEST_TMPDIR}/r"
+  mkdir -p "${ROOT}/scripts/lib"
+  cp "${BATS_TEST_TMPDIR}/x.sh" "${ROOT}/scripts/x.sh"
+  : > "${ROOT}/scripts/lib/common.sh"
+  : > "${ROOT}/scripts/lib/redaction.sh"
+  printf 'DEF="${DEF:-1}"\n' >> "${ROOT}/scripts/x.sh"
+  run env_reads x
+  [ "${output}" = $'DEF\nREAD_ME' ] || [ "${output}" = $'READ_ME\nDEF' ]
+}
+
+@test "has_code matches a listed code, not a digit in prose" {
+  has_code "Exit codes: 0 done; 12 a thing, 3 a refusal" 3
+  has_code "Exit codes: 0 done; 12 a thing, 3 a refusal" 0
+  run has_code "Exit codes: 0 done; 12 a thing" 1
+  [ "${status}" -ne 0 ]
+  run has_code "Exit codes: 0 done; see section 2 of x" 2
+  [ "${status}" -ne 0 ]
 }
