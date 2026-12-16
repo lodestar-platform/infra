@@ -111,6 +111,12 @@ scripts/github-settings-check.sh "<org>"
 Expected: one line per check; no `FAIL`. A `FAIL` names the setting that differs: fix it in `github/` (or, for the
 template's variables, in 9.1 to 9.5) and apply.
 
+The verdict lines are the script's stdout (CI cats them into the step summary); messages, warnings and errors go to stderr. Exit codes: 0 no
+check failed, 1 a check failed, 2 an unknown option (`-h` prints the usage and exits 0), 127 a missing `gh`, `curl` or `jq`
+(`github-settings-check.sh: ✗ gh not found; run make tools`). Every GitHub read has a 60 s limit: one that times out is tried again (up to 3 tries)
+with `⚠ gh failed (exit 124), attempt 2 of 3 in 10s` on stderr; an HTTP error such as 403 is never retried. A read that times out on every try gives
+`FAIL <check>: timed out` for that check (never `OK` or `SKIP`); the other checks still run and the exit is 1.
+
 `FAIL <check>: cannot read the repository list` (for `code-security`, `pages`, `ruleset-contexts` or `environment-reviewers`)
 means the organization's repository list could not be read or came back empty, so nothing was checked for that
 check; the script exits 1. See the troubleshooting index (section 14).
