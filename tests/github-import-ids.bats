@@ -300,5 +300,49 @@ STUB
 
 @test "after-check: the tool check names tofu, and the script validates through retry --only-timeouts" {
   grep -q '^need_cmd gh jq tofu$' "${ROOT}/scripts/github-import-ids.sh"
-  grep -q 'retry --only-timeouts --timeout 120 .*init -backend=false' "${ROOT}/scripts/github-import-ids.sh"
+  grep -q 'retry --only-timeouts --timeout 120 --attempts 3 -- tofu .*init -backend=false' "${ROOT}/scripts/github-import-ids.sh"
+  grep -q 'retry --attempts 1 --timeout 120 -- tofu .*validate' "${ROOT}/scripts/github-import-ids.sh"
+}
+
+# --- fix round 1: validate timeout, TF_DATA_DIR exported, a failed validate restores ---------------------------------------------
+@test "fix1: a validate that times out (124) dies 'timed out', never passes, with no retry" {
+  TOFU_RC_VALIDATE=124 PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [ -z "${output}" ]
+  [[ "${stderr}" == *"tofu validate timed out for the github root"* ]]
+  [ "$(grep -c ' validate ' "${D}/tofu.log")" -eq 1 ]
+}
+
+@test "fix1: a failed validate puts the old file back byte for byte" {
+  printf 'SENTINEL-old\n\n# two lines\n' > "${D}/github/imports.local.tf"
+  cp "${D}/github/imports.local.tf" "${D}/old.copy"
+  TOFU_RC_VALIDATE=1 PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  cmp "${D}/old.copy" "${D}/github/imports.local.tf"
+  [ "$(ls "${D}/github")" = "imports.local.tf" ]
+}
+
+@test "fix1: a failed validate with no old file leaves no file; a timeout restores too" {
+  TOFU_RC_VALIDATE=1 PATH="${D}/bin:${PATH}" run "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [ -z "$(ls -A "${D}/github")" ]
+  printf 'SENTINEL-old\n' > "${D}/github/imports.local.tf"
+  TOFU_RC_VALIDATE=124 PATH="${D}/bin:${PATH}" run "${D}/s/github-import-ids.sh" o
+  [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
+@test "fix1: tofu runs with TF_DATA_DIR exported directly, and an init timeout's warning names tofu" {
+  sed -i '2a [[ "$*" == *" init "* && ! -e "'"${D}"'/once" ]] \&\& { touch "'"${D}"'/once"; exit 124; }' "${D}/bin/tofu"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 0 ]
+  [[ "${stderr}" == *"tofu failed (exit 124), attempt 2 of 3"* ]]
+  run ! grep -q 'env failed' <<<"${stderr}"
+  [ "$(grep -c '^TF_DATA_DIR=/.* -chdir=.* init ' "${D}/tofu.log")" -eq 2 ]
+}
+
+@test "fix1: an init failure leaves the old file untouched (init runs before the file is replaced)" {
+  printf 'SENTINEL-old\n' > "${D}/github/imports.local.tf"
+  TOFU_RC_INIT=1 PATH="${D}/bin:${PATH}" run "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
 }

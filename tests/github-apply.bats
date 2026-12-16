@@ -436,3 +436,23 @@ git_here() {
   grep -q '^::group::github-apply: lodestar-platform' <<<"${output}"
   grep -q '^::error::after-check: the plan failed' <<<"${output}"
 }
+
+@test "fix1: the after-check plan is read-only (-lock=false) with -detailed-exitcode; the first plan is unchanged" {
+  run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  grep -q ' plan .*-detailed-exitcode' "${TOFU_LOG}"
+  grep ' -detailed-exitcode' "${TOFU_LOG}" | grep -q -e '-lock=false'
+  first="$(grep ' plan .*-out=' "${TOFU_LOG}")"
+  [[ "${first}" == *"-no-color -input=false -out="* ]]
+  [[ "${first}" != *"-lock=false"* && "${first}" != *"-detailed-exitcode"* ]]
+}
+
+@test "fix1: a declined confirm prints the step table of what passed, and exits 0" {
+  INFRA_BANNER=plain run_apply_tty yes
+  [ "${status}" -eq 0 ]
+  grep -qx 'Not applied\.' <<<"${output}"
+  grep -q 'result  *step' <<<"${output}"
+  grep -q '✓ .*plan:' <<<"${output}"
+  grep -q '3 checks passed' <<<"${output}"
+  run ! grep -q 'confirm: ' <<<"${output}"
+}
