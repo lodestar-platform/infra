@@ -17,8 +17,8 @@ load clean-env
   [ -z "${output}" ]
 }
 
-@test "a script test still sees verbose off when the caller exported INFRA_VERBOSE=1" {
-  [ -z "${INFRA_VERBOSE+x}" ]
-  run bash -c 'source "$1/scripts/lib/common.sh"; lib_init; run_read echo hi' _ "${BATS_TEST_DIRNAME}/.."
-  [ "${output}" = hi ]
+@test "a script run by a test that loads clean-env prints no ▷ line, though the caller exported INFRA_VERBOSE=1" {
+  printf '#!/usr/bin/env bats\nload "%s/clean-env"\n@test probe { run bash -c '"'"'source "$1/scripts/lib/common.sh"; lib_init; run_read echo hi'"'"' _ "%s/.."; [ "${output}" = hi ]; }\n' "${BATS_TEST_DIRNAME}" "${BATS_TEST_DIRNAME}" > "${BATS_TEST_TMPDIR}/probe2.bats"
+  INFRA_VERBOSE=1 run "$(command -v bats)" "${BATS_TEST_TMPDIR}/probe2.bats"
+  [ "${status}" -eq 0 ]
 }
