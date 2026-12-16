@@ -16,7 +16,7 @@
 # Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only then extracted. A
 # mismatch aborts before anything lands in .tools. Python tools install from hash-pinned requirements
 # (tools/requirements/<name>.txt) into their own venv. Downloads time out: 10 s to connect, 300 s in total. No retry.
-# stdout: data for `list` (one `<name> <version>` line per pin); `install` prints progress for people, and errors go to
+# stdout: data (for `list`: one `<name> <version>` line per pin; `install` prints progress for people); errors go to
 # stderr.
 #
 # standard S04, S95: standalone and bash 3.2-safe (it installs the tools the library's scripts need): it sources no

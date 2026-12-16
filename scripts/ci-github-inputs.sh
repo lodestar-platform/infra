@@ -12,6 +12,8 @@
 # none is ever printed. Masked besides: the organization's numeric ID and every repository's numeric ID (the plan and
 # the import blocks hold them). The ::add-mask:: lines on stdout are workflow commands for the runner, not data.
 #
+# stdout: for people (workflow commands for the runner: ::add-mask:: and ::error:: lines; no data)
+#
 # standard S04: a CI script: it never sources scripts/lib/common.sh (C08), so -h reads its own header inline.
 # standard S24: no run banner: a CI step helper; it masks values, reports ::error:: lines, appends to $GITHUB_ENV;
 #   the workflow log names the step.

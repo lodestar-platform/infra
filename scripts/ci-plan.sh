@@ -30,6 +30,8 @@
 # Exit codes: 0 planned (GITHUB_OUTPUT exitcode=0 or 2); 1 any failure (init, plan or show failed, a relative
 # CI_PLAN_OUT or CI_PLAN_JSON, invalid CI_MASK_JSON, a missing argument).
 #
+# stdout: for people (::error:: lines and the error clauses on a failure; the summary goes to a file)
+#
 # standard S24, S31: the missing <summary-file> argument comes from ${1:?}, which exits 1 with bash's own message,
 #   not need_env's exit 2 (frozen: the I1 goldens pin it).
 # standard S50, S51: the script sets its own EXIT trap and has no ERR trap; every failure goes through fail().

@@ -18,6 +18,8 @@
 # Exit codes: 0 done (superseded=true or superseded=false written); 1 <sha> or <main-ref> not in the checkout, or <sha> not an
 # ancestor of <main-ref>; 2 usage error.
 #
+# stdout: for people (a ::notice:: or ::error:: line; the result goes to $GITHUB_OUTPUT)
+#
 # standard S10: a CI script that apply.yml calls with three fixed arguments: it has no -h, and an unknown first argument is
 #   the usage error (exit 2).
 # standard S50, S51: no ERR trap; its one EXIT trap removes its temporary file, and it handles no signal itself.

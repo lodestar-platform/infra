@@ -10,6 +10,8 @@
 # Env: none.
 # Exit codes: 0 encrypted plan; 1 anything else, or a missing argument.
 #
+# stdout: for people (one ::error:: line when the file is not an encrypted plan; nothing otherwise)
+#
 # standard S24, S31: the missing argument comes from ${1:?}, which exits 1 with bash's own message, not need_env's
 #   exit 2 (frozen: the I1 goldens pin it).
 # standard S50, S51: the script sets no trap (no ERR trap, no cleanup registry); it keeps no temp files.
