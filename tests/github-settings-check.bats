@@ -239,6 +239,12 @@ run_check() { PATH="${D}/bin:${PATH}" run "${ROOT}/scripts/github-settings-check
   [ "$(grep -c 'scope=repository' "${CURL_LOG}")" -eq 4 ]
 }
 
+@test "INFRA_PUBLIC_IMAGES replaces the default: only that image is checked" {
+  INFRA_PUBLIC_IMAGES=acme/one/img CURL_MODE=ok run_check
+  grep -q 'scope=repository:acme/one/img:pull' "${CURL_LOG}"
+  [ "$(grep -c 'scope=repository' "${CURL_LOG}")" -eq 1 ]
+}
+
 @test "release-tags-bypass: SKIP when the field is absent or null, and when it is empty under an App; the owner is verified" {
   put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","rules":[]}'
   run_check

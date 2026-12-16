@@ -158,10 +158,14 @@ plan() {
   [ "${status}" -eq 3 ]
 }
 
-@test "each allow used is printed in the summary" {
-  policy clean INFRA_ALLOW_DESTROY=true
-  [ "${status}" -eq 0 ]
-  grep -qxF -- '- `allow_destroy` used' "${S}"
+@test "each allow used is printed in the summary, under its lowercase name without the prefix" {
+  local v
+  for v in DESTROY GITHUB_DESTROY PRIVILEGED_IAM IDENTITY_CHANGE; do
+    : > "${S}"
+    policy clean "INFRA_ALLOW_${v}=true"
+    [ "${status}" -eq 0 ]
+    grep -qxF -- "- \`allow_${v,,}\` used" "${S}"
+  done
 }
 
 # one_change <type>: a plan with one update of <type>.x, written to $BATS_TEST_TMPDIR/t.json
