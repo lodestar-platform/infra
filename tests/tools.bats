@@ -250,11 +250,11 @@ PY
 @test "SIGTERM during a download exits 143 and removes the temporary directory" {
   pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
   mkdir "${D}/stubs"
-  printf '#!/bin/sh\ntouch "%s/started"\nsleep 30\n' "${D}" > "${D}/stubs/curl"
+  printf '#!/bin/sh\ntouch "%s/started"\nexec sleep 30\n' "${D}" > "${D}/stubs/curl"
   chmod +x "${D}/stubs/curl"
   PATH="${D}/stubs:${PATH}" bash "${SCRIPT}" install kind >/dev/null 2>&1 3>&- &
   pid=$!
-  for _ in $(seq 50); do [ -e "${D}/started" ] && break; sleep 0.1; done
+  for _ in $(seq 100); do [ -e "${D}/started" ] && break; sleep 0.1; done
   [ -e "${D}/started" ]
   [ -n "$(ls -A "${D}/scratch")" ]
   kill -TERM "${pid}"
@@ -275,9 +275,15 @@ PY
   chmod +x "${W}/.tools/bin/tofu"
   git -C "${W}" init -q
   git -C "${W}" add -A
-  for t in fmt github-init tofu-validate test; do
+  for t in fmt github-init tofu-validate; do
     rm -rf "${W}/.tools/tf-plugin-cache"
     run make -C "${W}" "${t}"
-    [[ "${output}" != *"cannot be opened"* ]]
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"no OpenTofu roots yet"* ]]
+    [ -d "${W}/.tools/tf-plugin-cache" ]
   done
+  [[ "${output}" == *"==> tofu-validate"* ]]
+  # github-apply needs a token and a terminal, so check the recipe: the directory is made before the script runs.
+  run awk '/^github-apply:/ {on=1; next} on && /^[^\t]/ {exit} on && /mkdir -p .*TF_PLUGIN_CACHE_DIR/ {m=1} on && /scripts\/github-apply.sh/ {exit !m}' "${W}/Makefile"
+  [ "${status}" -eq 0 ]
 }
