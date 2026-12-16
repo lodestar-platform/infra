@@ -2,21 +2,28 @@
 # The IaC security scan as a strict gate: checkov over every OpenTofu file, tests excluded.
 # Fails on any failed check AND on any file checkov could not parse (checkov itself only warns on those,
 # so a real .tf file could silently escape scanning). Appends a numbers-only table to GITHUB_STEP_SUMMARY.
+# It is a checker: it collects its verdicts (failed checks, unparsed files, a scan that did not complete) instead of stopping at the first failure (S03).
+# Output: stdout is data (the `checkov <version>: Passed checks: ...` line, and the GITHUB_STEP_SUMMARY table); messages go to stderr (exit 1 a failed gate, 2 misuse, 127 a missing tool).
 # Needs: checkov, jq. Run from the repository root (make policy-check).
 # Usage: scripts/policy.sh check
-set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${here}/lib/common.sh"
+lib_init
 
-if [[ "${1:-}" != check || $# -ne 1 ]]; then
-  echo "usage: scripts/policy.sh check" >&2
-  exit 2
-fi
+usage() { echo "usage: scripts/policy.sh check   (checkov over every OpenTofu file; fails on a failed check or an unparsed file; -h prints this)"; }
+case "${1:-}" in
+  -h | --help) usage && exit 0 ;;
+esac
+[[ "${1:-}" == check && $# -eq 1 ]] || usage_error "expected exactly one argument, check (got: ${*:-none})"
+need_cmd checkov jq
 
 # Skipped: .tools, any directory named exactly tests (no infrastructure module may be named tests), .tftest.hcl.
 # Slash-delimited and without alternation: a (^|/) group makes checkov print FutureWarnings.
 SKIP=(--skip-path '/\.tools/' --skip-path '/tests/' --skip-path '\.tftest\.hcl$')
 ARGS=(-d . --framework terraform --compact --skip-download "${SKIP[@]}")
 OUT="$(mktemp)"
-trap 'rm -f "$OUT"' EXIT
+cleanup_add "${OUT}"
 
 # checkov exits non-zero on failed checks; the counts decide below, but a non-zero exit with clean counts
 # (a crash after the output) or unreadable JSON is a failure too.
@@ -24,10 +31,7 @@ ck_rc=0
 checkov "${ARGS[@]}" --quiet -o json >"${OUT}" || ck_rc=$?
 JQ_ONE='if type == "array" then .[0] else . end'
 read -r PASSED FAILED SKIPPED PARSE VERSION < <(jq -r "${JQ_ONE} | .summary | [.passed // 0, .failed // 0, .skipped // 0, .parsing_errors // 0, .checkov_version // \"unknown\"] | @tsv" "${OUT}") ||
-  {
-    echo "checkov gave no JSON result" >&2
-    exit 1
-  }
+  die "checkov gave no JSON result"
 
 echo "checkov ${VERSION}: Passed checks: ${PASSED}, Failed checks: ${FAILED}, Skipped checks: ${SKIPPED}, Parsing errors: ${PARSE}"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
@@ -41,16 +45,16 @@ fi
 
 rc=0
 if ((ck_rc != 0 && FAILED == 0 && PARSE == 0)); then
-  echo "checkov exited ${ck_rc} with no failed checks and no parsing errors: the scan did not complete" >&2
+  err "checkov exited ${ck_rc} with no failed checks and no parsing errors: the scan did not complete"
   rc=1
 fi
 if ((FAILED > 0)); then
-  echo "failed checks:" >&2
+  err "failed checks:"
   jq -r "${JQ_ONE} | .results.failed_checks[]? | \"  \(.check_id) \(.resource) \(.file_path)\"" "${OUT}" >&2
   rc=1
 fi
 if ((PARSE > 0)); then
-  echo "files checkov could not parse:" >&2
+  err "files checkov could not parse:"
   LOG_LEVEL=DEBUG checkov "${ARGS[@]}" --quiet 2>&1 | sed -n 's/.*failed while parsing file //p' | sort -u | sed 's/^/  /' >&2 || true
   rc=1
 fi
