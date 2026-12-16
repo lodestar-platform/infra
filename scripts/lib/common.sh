@@ -183,19 +183,22 @@ run() {
 dry() { is_on DRY_RUN; }
 # _lib_num NAME VALUE MIN: a whole number of at least MIN, else exit 2.
 _lib_num() { [[ "$2" =~ ^[0-9]+$ && "$2" -ge "$3" ]] || die "retry: --$1 needs a whole number of $3 or more" 2; }
-# retry [--attempts N] [--delay S] [--discard-stderr] --timeout S -- CMD...: an idempotent read, tried up to N times (default 3), each try
+# retry [--attempts N] [--delay S] [--discard-stderr] [--only-timeouts] --timeout S -- CMD...: an idempotent read, tried up to N times (default 3), each try
 # under `timeout --kill-after=10 S`. The pause before the next try starts at S (default 10; 0 for none), doubles and stops at 60. It returns
 # the last try's status (124 for a try that timed out). CMD is an external command, never a shell function (timeout cannot run one); never
 # an apply, create, set, delete or upgrade. The warning names the command, never its arguments.
 # --foreground: so a terminal Ctrl-C reaches the command. 126, 127 and 130 return at once: they are not transient.
 # --discard-stderr drops CMD's own stderr (it can carry a token or an address) and keeps the warning.
+# --only-timeouts: only a try that timed out (124, or 137 when --kill-after had to kill it) is tried again; any other failure returns at once with its status (for a read whose
+#   error exit is an answer, such as an HTTP 403 from gh, not a transient fault).
 retry() {
-  local attempts=3 delay=10 limit="" quiet_cmd=0 n=1 rc
+  local attempts=3 delay=10 limit="" quiet_cmd=0 only_to=0 n=1 rc
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --attempts) attempts="${2:-}" && _lib_num attempts "${attempts}" 1 && shift 2 ;;
       --delay) delay="${2:-}" && _lib_num delay "${delay}" 0 && shift 2 ;;
       --discard-stderr) quiet_cmd=1 && shift ;;
+      --only-timeouts) only_to=1 && shift ;;
       --timeout) limit="${2:-}" && _lib_num timeout "${limit}" 1 && shift 2 ;;
       --) shift && break ;;
       *) die "retry: unknown option: $1" 2 ;;
@@ -212,6 +215,7 @@ retry() {
     fi
     case "${rc}" in 126 | 127 | 130) return "${rc}" ;; esac
     [[ "${rc}" != 0 && "${n}" -lt "${attempts}" ]] || return "${rc}"
+    [[ "${only_to}" == 0 || "${rc}" == 124 || "${rc}" == 137 ]] || return "${rc}"
     warn "$(basename "$1") failed (exit ${rc}), attempt $((n + 1)) of ${attempts} in ${delay}s"
     sleep "${delay}"
     n=$((n + 1))

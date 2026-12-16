@@ -194,6 +194,42 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == *"rc=3"* && "${output}" != *SENTINEL* && "${output}" == *"noisy failed"* ]]
 }
 
+@test "retry --only-timeouts: exit 1 is tried once and returned" {
+  printf '#!/bin/sh\necho x >> "%s/calls"\nexit 1\n' "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
+  mk 'retry --only-timeouts --attempts 3 --timeout 5 -- flaky || echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=1"* && "${output}" != *"attempt 2"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 1 ]
+}
+
+@test "retry --only-timeouts: exit 124 then 0 is two tries, with the warning" {
+  printf '#!/bin/sh\necho x >> "%s/calls"\n[ "$(wc -l < "%s/calls")" -ge 2 ] && exit 0\nexit 124\n' "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
+  mk 'retry --only-timeouts --attempts 3 --timeout 5 -- flaky && echo "rc=0"'
+  sc
+  [[ "${output}" == *"rc=0"* && "${output}" == *"flaky failed (exit 124), attempt 2 of 3 in 10s"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 2 ]
+}
+
+@test "retry --only-timeouts: exit 137 (killed after the timeout) is tried again" {
+  printf '#!/bin/sh\necho x >> "%s/calls"\n[ "$(wc -l < "%s/calls")" -ge 2 ] && exit 0\nexit 137\n' "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
+  mk 'retry --only-timeouts --attempts 3 --timeout 5 -- flaky && echo "rc=0"'
+  sc
+  [[ "${output}" == *"rc=0"* && "${output}" == *"flaky failed (exit 137), attempt 2 of 3"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 2 ]
+}
+
+@test "retry without --only-timeouts still retries exit 1" {
+  printf '#!/bin/sh\necho x >> "%s/calls"\nexit 1\n' "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
+  mk 'retry --attempts 3 --timeout 5 -- flaky || echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=1"* && "${output}" == *"attempt 3 of 3"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 3 ]
+}
+
 @test "retry: no timeout, no command, an unknown option or a bad number is exit 2" {
   for body in 'retry -- true' 'retry --timeout 5' 'retry --bogus' 'retry --attempts 0 --timeout 5 -- true' 'retry --timeout x -- true'; do
     mk "${body}"

@@ -4,33 +4,36 @@
 # local.deployment_policy_keys (github/imports.tf, tracked): only what the configuration declares is imported, so removing
 # an environment, a pattern or a ruleset from the configuration never leaves an import for a missing address.
 #
-# Usage: scripts/github-import-ids.sh [org]     (default org: lodestar-platform)
-# Read-only: it only GETs from the GitHub API with your own `gh auth login`, and writes one untracked file
-# (github/imports.local.tf, git-ignored). Nothing is printed except the number of blocks. Needs gh and jq.
+# Usage: scripts/github-import-ids.sh [org]     (default org: org_default in lib/common.sh; -h prints the usage)
+# Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one untracked file
+# (github/imports.local.tf, git-ignored). Needs gh and jq. Output: stdout is data, one line, `wrote N import blocks`;
+# messages, warnings and errors go to stderr (exit 1 a failed read, 2 misuse, 127 a missing tool).
+# Each gh call is a read under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
 # Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan
 # answers 403); any other failed read is an error. The file is written to a temp file and renamed over the target
 # only after every call succeeded, so a failed run keeps the old file.
 # The `github-pages` environment is created by GitHub Pages and is not managed.
-set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${here}/lib/common.sh"
+lib_init
 
-org="${1:-lodestar-platform}"
-out="$(dirname "$0")/../github/imports.local.tf"
-command -v gh >/dev/null || {
-  echo "error: gh is required" >&2
-  exit 1
-}
-command -v jq >/dev/null || {
-  echo "error: jq is required" >&2
-  exit 1
-}
-gh() { env -u GH_REPO gh "$@"; }
+usage() { echo "Usage: scripts/github-import-ids.sh [org]   (default org: $(org_default)); writes github/imports.local.tf; -h prints this"; }
+case "${1:-}" in
+  -h | --help) usage && exit 0 ;;
+  -*) usage_error "unexpected option: $1" ;;
+esac
 
-repos="$(gh api "orgs/${org}/repos" --paginate --jq '.[] | "\(.name) \(.private)"')" || {
-  echo "error: cannot list the repositories of ${org}" >&2
-  exit 1
-}
+org="${1:-$(org_default)}"
+out="${here}/../github/imports.local.tf"
+need_cmd gh jq
+# A caller's GH_REPO must not redirect these reads to another repository.
+unset GH_REPO
+# Every gh call is a read: retry tries a timeout again, never an HTTP error (exit 1); a timeout that persists is an error, never "none".
+
+repos="$(retry --only-timeouts --timeout 60 --attempts 3 -- gh api "orgs/${org}/repos" --paginate --jq '.[] | "\(.name) \(.private)"')" || die "cannot list the repositories of ${org}"
 tmp="$(mktemp "$(dirname "${out}")/imports.local.tf.XXXXXX")"
-trap 'rm -f "$tmp"' EXIT
+cleanup_add "${tmp}"
 
 # One map entry per object GitHub lists: "<key>" = { repo, name, id }. The keys are those of local.ruleset_keys and local.deployment_policy_keys.
 # esc writes a JSON string as an HCL string: HCL reads ${ and %{ in a quoted string as a template, so they become $${ and %%{.
@@ -40,27 +43,27 @@ rs=""
 pol=""
 while read -r repo private; do
   # A private repository on the Free plan answers 403 to the rulesets call: treat it as none.
-  if ! rulesets="$(gh api "repos/${org}/${repo}/rulesets" 2>/dev/null)"; then
-    [[ "${private}" == true ]] || {
-      echo "error: cannot list the rulesets of ${repo}" >&2
-      exit 1
-    }
+  rc=0
+  rulesets="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "repos/${org}/${repo}/rulesets")" || rc=$?
+  if [[ "${rc}" -ne 0 ]]; then
+    [[ "${rc}" -ne 124 && "${rc}" -ne 137 ]] || die "timed out listing the rulesets of ${repo}"
+    [[ "${private}" == true ]] || die "cannot list the rulesets of ${repo}"
     rulesets="[]"
   fi
   e="$(jq -r --arg r "${repo}" "${esc}"'.[] | "    \(("\($r):\(.name)") | esc) = { repo = \($r | esc), name = \(.name | esc), id = \("\($r):\(.id)" | esc) }"' <<<"${rulesets}")"
   [[ -z "${e}" ]] || rs+="${e}"$'\n'
   # A private repository on the Free plan has no environments, and the API answers 403: treat it as none.
-  if ! envs="$(gh api "repos/${org}/${repo}/environments" --jq '.environments[]?.name' 2>/dev/null)"; then
-    [[ "${private}" == true ]] || {
-      echo "error: cannot list the environments of ${repo}" >&2
-      exit 1
-    }
+  rc=0
+  envs="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "repos/${org}/${repo}/environments" --jq '.environments[]?.name')" || rc=$?
+  if [[ "${rc}" -ne 0 ]]; then
+    [[ "${rc}" -ne 124 && "${rc}" -ne 137 ]] || die "timed out listing the environments of ${repo}"
+    [[ "${private}" == true ]] || die "cannot list the environments of ${repo}"
     envs=""
   fi
   while read -r env; do
     [[ -n "${env}" ]] || continue
     [[ "${env}" == github-pages ]] && continue
-    e="$(gh api "repos/${org}/${repo}/environments/${env}/deployment-branch-policies" | jq -r --arg r "${repo}" --arg e "${env}" "${esc}"'.branch_policies[] | "\($e)/\(.type)/\(.name)" as $n | "    \("\($r):\($n)" | esc) = { repo = \($r | esc), name = \($n | esc), id = \("\($r):\($e):\(.id)" | esc) }"')"
+    e="$(retry --only-timeouts --timeout 60 --attempts 3 -- gh api "repos/${org}/${repo}/environments/${env}/deployment-branch-policies" | jq -r --arg r "${repo}" --arg e "${env}" "${esc}"'.branch_policies[] | "\($e)/\(.type)/\(.name)" as $n | "    \("\($r):\($n)" | esc) = { repo = \($r | esc), name = \($n | esc), id = \("\($r):\($e):\(.id)" | esc) }"')"
     [[ -z "${e}" ]] || pol+="${e}"$'\n'
   done <<<"${envs}"
 done <<<"${repos}"
