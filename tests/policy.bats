@@ -21,6 +21,9 @@ STUB
   chmod +x "${D}/bin/checkov"
   export CK_LOG="${D}/ck.log" PATH="${D}/bin:${PATH}"
   unset GITHUB_STEP_SUMMARY
+  # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
+  # the annotation test sets it itself.
+  unset GITHUB_ACTIONS
 }
 
 json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summary":{"passed":5,"failed":%s,"skipped":1,"parsing_errors":%s,"checkov_version":"9.9.9"}}' "$3" "$1" "$2"; }
@@ -125,4 +128,76 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
   [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
   run bash "${SCRIPT}" bogus
   [ "${status}" -eq 2 ]
+}
+
+@test "-h and --help print the usage on stdout and exit 0" {
+  run --separate-stderr bash "${SCRIPT}" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
+  [ -z "${stderr}" ]
+  run bash "${SCRIPT}" --help
+  [ "${status}" -eq 0 ]
+  [ ! -e "${CK_LOG}" ]
+}
+
+@test "an unknown option or extra argument exits 2 with the usage on stderr" {
+  run --separate-stderr bash "${SCRIPT}" --bogus
+  [ "${status}" -eq 2 ]
+  [ -z "${output}" ]
+  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"usage: scripts/policy.sh check"* ]]
+  run bash "${SCRIPT}" check extra
+  [ "${status}" -eq 2 ]
+  [ ! -e "${CK_LOG}" ]
+}
+
+# a PATH with the basics but without the tool named $1
+without() {
+  mkdir -p "${D}/without-$1"
+  local c
+  for c in dirname basename mktemp rm cat sed sort date env checkov jq; do
+    [ "${c}" = "$1" ] || ln -sf "$(command -v "${c}")" "${D}/without-$1/${c}"
+  done
+}
+
+@test "a missing checkov or jq is exit 127 with the library's message" {
+  without checkov
+  run --separate-stderr /usr/bin/env PATH="${D}/without-checkov" /usr/bin/bash "${SCRIPT}" check
+  [ "${status}" -eq 127 ]
+  [[ "${stderr}" == *"policy.sh: "*"checkov not found; run make tools"* ]]
+  [ -z "${output}" ]
+  without jq
+  run --separate-stderr /usr/bin/env PATH="${D}/without-jq" /usr/bin/bash "${SCRIPT}" check
+  [ "${status}" -eq 127 ]
+  [[ "${stderr}" == *"jq not found; run make tools"* ]]
+  [ -z "${output}" ]
+}
+
+# The did-not-complete condition needs 0 failed and 0 parsing errors, so it never holds together with the other two:
+# the most that can hold at once is failed checks plus parsing errors.
+@test "failed checks and parsing errors at once give both messages and exit 1 (a checker collects verdicts)" {
+  CK_JSON="$(json 1 1 '[{"check_id":"CKV_X_1","resource":"google_x.y","file_path":"/main.tf"}]')"
+  export CK_JSON CK_RC=2
+  run --separate-stderr bash "${SCRIPT}" check
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"failed checks:"* ]]
+  [[ "${stderr}" == *"CKV_X_1 google_x.y /main.tf"* ]]
+  [[ "${stderr}" == *"files checkov could not parse:"* ]]
+  [[ "${stderr}" == *"/x/modules/m/main.tf"* ]]
+  [[ "${stderr}" != *"did not complete"* ]]
+}
+
+@test "under GITHUB_ACTIONS a failure message is an annotation" {
+  export CK_JSON="not json" CK_RC=0
+  run --separate-stderr /usr/bin/env GITHUB_ACTIONS=true bash "${SCRIPT}" check
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"::error::policy.sh: checkov gave no JSON result"* ]]
+  [[ "${stderr}" != *"✗"* ]]
+  [ -z "${output}" ]
+}
+
+@test "static: sources the library, calls lib_init, no trap of its own" {
+  f="${BATS_TEST_DIRNAME}/../scripts/policy.sh"
+  grep -q 'source .*lib/common.sh' "${f}"
+  grep -q '^lib_init$' "${f}"
+  if grep -v '^ *#' "${f}" | grep -q 'trap '; then false; fi
 }
