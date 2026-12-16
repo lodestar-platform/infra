@@ -5,6 +5,7 @@
 # Each case runs a scratch script in a clean environment (env -i), so no setting of the caller leaks in.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
@@ -492,4 +493,96 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   for f in "${ROOT}"/scripts/lib/*; do
     [ ! -e "${ROOT}/scripts/$(basename "${f}")" ]
   done
+}
+
+# --- S95: verbose reads (I7a) --------------------------------------------------------------------------------------------------
+@test "run_read: nothing but the command's output when verbose is off" {
+  mk 'run_read echo hi'
+  sc
+  [ "${status}" -eq 0 ]
+  [ "${output}" = hi ]
+}
+
+@test "run_read: INFRA_VERBOSE=1 prints a ▷ line first, then runs the command" {
+  mk 'run_read echo "two words"'
+  sc INFRA_VERBOSE=1
+  [ "${status}" -eq 0 ]
+  [ "${lines[0]}" = "▷ echo two\\ words" ]
+  [ "${lines[1]}" = "two words" ]
+}
+
+@test "run_read: verbose_on (the parser hook) turns it on, and exports INFRA_VERBOSE for child scripts" {
+  mk 'verbose_on; run_read sh -c "echo \${INFRA_VERBOSE}"'
+  sc
+  [[ "${lines[0]}" == "▷ sh -c "* ]]
+  [ "${lines[1]}" = 1 ]
+}
+
+@test "run_read: the ▷ line goes to the saved stderr even when the call redirects 2>/dev/null or captures 2>&1" {
+  mk 'verbose_on; run_read sh -c "echo oops >&2" 2>/dev/null; x="$(run_read sh -c "echo oops >&2" 2>&1)"; echo "captured=${x}"'
+  sc
+  [ "${status}" -eq 0 ]
+  [ "$(grep -c '^▷ ' <<<"${output}")" -eq 2 ]
+  [ "$(grep -c '^oops$' <<<"${output}")" -eq 0 ]
+  [[ "${output}" == *"captured=oops"* ]]
+}
+
+@test "run_read: stdout is byte-identical with verbose on and off" {
+  mk 'run_read printf "a\nb  c\n\n"'
+  sc INFRA_VERBOSE=1
+  run --separate-stderr env -i PATH="${PATH}" HOME="${BATS_TEST_TMPDIR}" INFRA_VERBOSE=1 bash "${T}"
+  on="${output}"
+  run --separate-stderr env -i PATH="${PATH}" HOME="${BATS_TEST_TMPDIR}" bash "${T}"
+  [ "${on}" = "${output}" ]
+}
+
+@test "run_read: the exit status passes through" {
+  mk 'rc=0; run_read sh -c "exit 7" || rc=$?; echo "rc=${rc}"'
+  sc INFRA_VERBOSE=1
+  [[ "${output}" == *"rc=7"* ]]
+}
+
+@test "run_read: the line is masked like run's" {
+  mk 'run_read echo token-sekret-value'
+  sc INFRA_VERBOSE=1 REDACT_TOK=token-sekret-value
+  [ "${status}" -eq 0 ]
+  [[ "${lines[0]}" == "▷ echo "*'***'* ]]
+  [ "$(grep -c '^▷ .*token-sekret-value' <<<"${output}")" -eq 0 ]
+}
+
+@test "run_read: INFRA_ASCII=1 uses the ASCII symbol" {
+  mk 'run_read echo hi'
+  sc INFRA_VERBOSE=1 INFRA_ASCII=1
+  [ "${lines[0]}" = "< echo hi" ]
+}
+
+@test "run_read: it is printed and run under DRY_RUN (a read changes nothing)" {
+  mk 'run_read echo hi'
+  sc INFRA_VERBOSE=1 DRY_RUN=1
+  [ "${lines[0]}" = "▷ echo hi" ]
+  [ "${lines[1]}" = hi ]
+}
+
+@test "run_read: INFRA_VERBOSE=0 is off; a bad value exits 2" {
+  mk 'run_read echo hi'
+  sc INFRA_VERBOSE=0
+  [ "${output}" = hi ]
+  sc -2 INFRA_VERBOSE=maybe
+  [[ "${output}" == *"INFRA_VERBOSE=maybe: use 1 or 0"* ]]
+}
+
+@test "retry prints one ▷ line for the command (not the timeout wrapper) when verbose, none otherwise" {
+  mk 'retry --timeout 5 -- echo hi'
+  sc INFRA_VERBOSE=1
+  [ "${lines[0]}" = "▷ echo hi" ]
+  [ "${lines[1]}" = hi ]
+  [ "${#lines[@]}" -eq 2 ]
+  sc
+  [ "${output}" = hi ]
+}
+
+@test "run_read: the repository and the home directory show as repo-relative and ~/ (S93)" {
+  mk 'run_read echo "${HOME}/x" "$(_lib_root)/scripts/a.sh"'
+  sc INFRA_VERBOSE=1
+  [ "${lines[0]}" = "▷ echo ~/x scripts/a.sh" ]
 }

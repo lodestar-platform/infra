@@ -6,6 +6,7 @@
 #   CK_RC    the stub's exit code (default 1, as checkov exits when it has findings)
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   SCRIPT="${BATS_TEST_DIRNAME}/../scripts/policy.sh"
@@ -125,7 +126,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
 @test "a missing or unknown verb prints the usage and exits 2" {
   run bash "${SCRIPT}"
   [ "${status}" -eq 2 ]
-  [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${output}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   run bash "${SCRIPT}" bogus
   [ "${status}" -eq 2 ]
 }
@@ -133,7 +134,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
 @test "-h and --help print the usage on stdout and exit 0" {
   run --separate-stderr bash "${SCRIPT}" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${output}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   [ -z "${stderr}" ]
   run bash "${SCRIPT}" --help
   [ "${status}" -eq 0 ]
@@ -144,7 +145,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
   run --separate-stderr bash "${SCRIPT}" --bogus
   [ "${status}" -eq 2 ]
   [ -z "${output}" ]
-  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   run bash "${SCRIPT}" check extra
   [ "${status}" -eq 2 ]
   [ ! -e "${CK_LOG}" ]
@@ -209,4 +210,24 @@ without() {
   grep -q 'source .*lib/common.sh' "${f}"
   grep -q '^lib_init$' "${f}"
   if grep -v '^ *#' "${f}" | grep -q 'trap '; then false; fi
+}
+
+@test "--verbose prints a ▷ line for each checkov read; without it none; stdout is identical" {
+  CK_JSON="$(json 0 1 '[]')"
+  export CK_JSON
+  run --separate-stderr bash "${SCRIPT}" check
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  run --separate-stderr bash "${SCRIPT}" --verbose check
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ checkov -d . --framework terraform"* ]]
+  [[ "${stderr}" == *"▷ env LOG_LEVEL=DEBUG checkov"* ]]
+  run --separate-stderr env INFRA_VERBOSE=1 bash "${SCRIPT}" check -v
+  [[ "${stderr}" == *"▷ checkov "* ]]
+}
+
+@test "-h lists --verbose" {
+  run bash "${SCRIPT}" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--verbose"* ]]
 }

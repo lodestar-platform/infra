@@ -3,6 +3,7 @@
 # scripts/ci-superseded.sh against a throwaway git repository: is this run's apply of a root superseded?
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   SCRIPT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)/scripts/ci-superseded.sh"

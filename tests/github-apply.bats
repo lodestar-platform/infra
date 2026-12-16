@@ -4,6 +4,7 @@
 # scripts/github-apply.sh against stub gh and tofu on PATH: nothing here reaches GitHub or a backend.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # github-apply.sh runs on a person's terminal, never in CI. On the GitHub runner GITHUB_ACTIONS=true would make the
@@ -455,4 +456,30 @@ git_here() {
   grep -q '✓ .*plan:' <<<"${output}"
   grep -q '3 checks passed' <<<"${output}"
   run ! grep -q 'confirm: ' <<<"${output}"
+}
+
+@test "--verbose prints a ▷ line for each read (plan, show, policy, after-check), none for the backend init or the apply; the output is the same otherwise" {
+  export INFRA_BANNER=off
+  # strip what differs by nature: the ▷ lines, the durations, the verbose flag in a banner
+  norm() { sed -E 's/\x1b\[[0-9;]*m//g' | grep -v '^▷' | sed -E 's/\([0-9]+s\)//'; }
+  run_apply_tty apply
+  plain="$(norm <<<"${output}")"
+  [[ "${output}" != *"▷"* ]]
+  : > "${TOFU_LOG}"
+  run_apply_tty apply --verbose
+  [ "${status}" -eq 0 ]
+  v="${output}"
+  [ "$(norm <<<"${v}")" = "${plain}" ]
+  v="$(sed -E 's/\x1b\[[0-9;]*m//g' <<<"${v}")"
+  grep -q '^▷ tofu -chdir=github plan -no-color -input=false -out=' <<<"${v}"
+  grep -q '^▷ tofu -chdir=github show -no-color -json ' <<<"${v}"
+  grep -q '^▷ tofu -chdir=github plan -no-color -input=false -lock=false -detailed-exitcode' <<<"${v}"
+  grep -q '^▷ scripts/ci-plan-policy.sh ' <<<"${v}"
+  run ! grep -E '^▷ tofu .* (init -no-color|apply) ' <<<"${v}"
+  run ! grep -E 'tok-secret-123' <<<"${v}"
+}
+
+@test "-h lists --verbose" {
+  PATH="${D}/bin:${PATH}" run "${D}/scripts/github-apply.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
 }

@@ -4,6 +4,7 @@
 # (TOOLS_PROTO=file lets curl read them); nothing here touches the network.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
@@ -215,14 +216,14 @@ PY
 @test "an unknown command prints the usage and exits 2" {
   run bash "${SCRIPT}" nope
   [ "${status}" -eq 2 ]
-  [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+  [[ "${output}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
 }
 
 @test "-h and --help print the usage on stdout and exit 0" {
   for f in -h --help; do
     run --separate-stderr bash "${SCRIPT}" "${f}"
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [[ "${output}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
     [ -z "${stderr}" ]
   done
 }
@@ -233,7 +234,7 @@ PY
     run --separate-stderr bash "${SCRIPT}" ${a}
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [[ "${stderr}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
   done
 }
 
@@ -285,5 +286,48 @@ PY
   [[ "${output}" == *"==> tofu-validate"* ]]
   # github-apply needs a token and a terminal, so check the recipe: the directory is made before the script runs.
   run awk '/^github-apply:/ {on=1; next} on && /^[^\t]/ {exit} on && /mkdir -p .*TF_PLUGIN_CACHE_DIR/ {m=1} on && /scripts\/github-apply.sh/ {exit !m}' "${W}/Makefile"
+  [ "${status}" -eq 0 ]
+}
+
+@test "--verbose prints a ▷ line on stderr before the download; nothing without it; stdout is identical" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  run --separate-stderr bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  rm -rf "${TOOLS_DIR}"
+  run --separate-stderr bash "${SCRIPT}" --verbose install kind
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ curl -fsSL --connect-timeout 10"*"file://"* ]]
+  rm -rf "${TOOLS_DIR}"
+  run --separate-stderr env INFRA_VERBOSE=1 INFRA_ASCII=1 bash "${SCRIPT}" install kind
+  [[ "${stderr}" == *"< curl -fsSL"* ]]
+}
+
+@test "--verbose before the download also works with -v and prints a ▷ line for a uv read" {
+  printf 'foo\t1.0\tany\tuv:foo\t-\n' > "${PINS}"
+  mkdir -p "${D}/reqs" "${D}/stubs"
+  printf 'foo==1.0 --hash=sha256:aa\n' > "${D}/reqs/foo.txt"
+  printf '#!/bin/sh\necho "/x/python"\n' > "${D}/stubs/uv"
+  chmod +x "${D}/stubs/uv"
+  PATH="${D}/stubs:${PATH}" REQS="${D}/reqs" run --separate-stderr bash "${SCRIPT}" -v install foo
+  [[ "${stderr}" == *"▷ uv python find --managed-python "* ]]
+}
+
+@test "tools.sh -h lists --verbose, and it stays bash 3.2-safe (no {fd}> and no \${var@Q})" {
+  run bash "${SCRIPT}" -h
+  [[ "${output}" == *"--verbose"* ]]
+  run ! grep -nE '\{[a-z_]+\}>|@Q' "${SCRIPT}"
+}
+
+@test "a bad INFRA_VERBOSE exits 2 and names it; 0 is off" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  for v in 2 maybe; do
+    run --separate-stderr env INFRA_VERBOSE="${v}" bash "${SCRIPT}" install kind
+    [ "${status}" -eq 2 ]
+    [[ "${stderr}" == *"INFRA_VERBOSE=${v}: use 1 or 0"* ]]
+  done
+  run --separate-stderr env INFRA_VERBOSE=0 bash "${SCRIPT}" install kind
   [ "${status}" -eq 0 ]
 }

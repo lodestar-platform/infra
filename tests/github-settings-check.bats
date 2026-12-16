@@ -4,6 +4,7 @@
 # The stub answers `gh api <path>` from $D/api/<path with / ? = replaced by _>; a file named <that>.403 answers 403.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
@@ -332,7 +333,7 @@ repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
 @test "-h prints the usage and exits 0; an unknown option exits 2" {
   run "${ROOT}/scripts/github-settings-check.sh" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Usage: scripts/github-settings-check.sh [org]"* ]]
+  [[ "${output}" == *"Usage: scripts/github-settings-check.sh [-v|--verbose] [org]"* ]]
   PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --bogus
   [ "${status}" -eq 2 ]
   [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
@@ -435,4 +436,29 @@ nocurl() {
   [ "${lines[-1]}" = 'INFO merge-settings-rest: unknown (timed out)' ]
   run ! grep -q 'hidden' <<<"${output}"
   [ "$(grep -c '^repos_o_infra$' "${CALLS}")" -eq 3 ]
+}
+
+@test "--verbose prints a ▷ line for each gh read and curl, none without it; stdout is byte-identical" {
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" o
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --verbose o
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ gh api orgs/o"* ]]
+  [[ "${stderr}" == *"▷ gh api -H Accept:\\ application/vnd.github.raw repos/o/infra/contents/.github/workflows/ci.yml"* ]]
+  [[ "${stderr}" == *"▷ env -u GH_TOKEN -u GITHUB_TOKEN curl -fsS --max-time 20"* ]]
+  PATH="${D}/bin:${PATH}" INFRA_VERBOSE=1 run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" -v o
+  [ "${output}" = "${plain}" ]
+}
+
+@test "a token in the environment or an argument never shows in a ▷ line" {
+  PATH="${D}/bin:${PATH}" GH_TOKEN=ghp_FAKEenvtoken REDACT_ARG=o.github.io run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --verbose o
+  [[ "${stderr}" != *"ghp_FAKEenvtoken"* ]]
+  [[ "${stderr}" != *"o.github.io"* ]]
+  [[ "${stderr}" == *"▷ gh api 'repos/o/***/pages'"* ]]
+}
+
+@test "-h lists --verbose" {
+  run "${ROOT}/scripts/github-settings-check.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
 }

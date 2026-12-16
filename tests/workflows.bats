@@ -5,6 +5,7 @@
 # The apps jobs are `plan-apps` and `drift-apps`, the production jobs are `plan-prod` and `drift-prod`.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

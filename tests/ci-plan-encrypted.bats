@@ -4,6 +4,7 @@
 # tests/fixtures/plans/{plain,encrypted}/main.tf (no provider, local backend; README.md there).
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup_file() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

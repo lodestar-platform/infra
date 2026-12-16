@@ -5,6 +5,7 @@
 # Per rule: one violating tree is reported with its rule id and one conforming tree is not; then the modes, the exceptions, the tree and the checksum.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
@@ -271,4 +272,40 @@ conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violation
   run --separate-stderr scripts/names.sh check --report
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"violations,"*"excepted (report only)"* ]]
+}
+
+# --- S95 (I7a) ---------------------------------------------------------------------------------------------------------------------
+@test "--verbose prints a ▷ line for each git read on stderr; without it none; stdout is identical" {
+  put scripts/probe-it.sh
+  gate --report
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  gate --report --verbose
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ git ls-files -z"* ]]
+  [[ "${stderr}" == *"▷ git -C "*" rev-parse --show-toplevel"* ]]
+  run --separate-stderr env INFRA_VERBOSE=1 INFRA_ASCII=1 "${R}/scripts/names.sh" check --report -v
+  [[ "${stderr}" == *"< git ls-files -z"* ]]
+}
+
+@test "-h lists --verbose" {
+  run "${R}/scripts/names.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
+}
+
+@test "the ▷ line shows the script's repository as a relative path, whatever path the script is called by" {
+  put scripts/probe-it.sh
+  gate --report --verbose
+  [[ "${stderr}" == *"▷ git -C scripts rev-parse --show-toplevel"* ]]
+  [[ "${stderr}" != *"${R}"* ]]
+}
+
+@test "a bad INFRA_VERBOSE exits 2 and names it, like the library" {
+  for v in 2 maybe; do
+    run --separate-stderr env INFRA_VERBOSE="${v}" "${R}/scripts/names.sh" check --report
+    [ "${status}" -eq 2 ]
+    [[ "${stderr}" == *"INFRA_VERBOSE=${v}: use 1 or 0"* ]]
+  done
+  run --separate-stderr env INFRA_VERBOSE=0 "${R}/scripts/names.sh" check --report
+  [ "${status}" -eq 0 ]
 }

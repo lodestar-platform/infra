@@ -3,6 +3,7 @@
 # scripts/github-import-ids.sh against a stub gh on PATH: nothing here reaches GitHub.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
@@ -169,7 +170,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
 @test "-h prints the usage and exits 0; an unknown option exits 2" {
   run "${D}/s/github-import-ids.sh" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Usage: scripts/github-import-ids.sh [org]"* ]]
+  [[ "${output}" == *"Usage: scripts/github-import-ids.sh [-v|--verbose] [org]"* ]]
   run --separate-stderr "${D}/s/github-import-ids.sh" --bogus
   [ "${status}" -eq 2 ]
   [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
@@ -256,7 +257,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [[ "${td}" == */github-import-ids.* ]]
   [ ! -e "${td}" ]
   [ "$(sed -n 2p "${D}/tofu.log" | sed 's/^TF_DATA_DIR=\([^ ]*\) .*/\1/')" = "${td}" ]
-  sed -n 1,2p "${D}/tofu.log" | grep -q -e "-chdir=${D}/s/../github"
+  sed -n 1,2p "${D}/tofu.log" | grep -q -e "-chdir=${D}/github"
   run ! grep -q ' backend\| apply\| plan' "${D}/tofu.log"
 }
 
@@ -345,4 +346,40 @@ STUB
   TOFU_RC_INIT=1 PATH="${D}/bin:${PATH}" run "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 1 ]
   [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
+@test "--verbose prints a ▷ line for each read (gh, tofu), masks a token in an argument, and leaves stdout and the file identical" {
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  cp "${D}/github/imports.local.tf" "${D}/plain.tf"
+  PATH="${D}/bin:${PATH}" REDACT_T=orgsecret run --separate-stderr "${D}/s/github-import-ids.sh" --verbose o
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "${plain}" ]
+  cmp "${D}/github/imports.local.tf" "${D}/plain.tf"
+  [[ "${stderr}" == *"▷ gh api orgs/o/repos --paginate --jq"* ]]
+  [[ "${stderr}" == *"▷ gh api repos/o/infra/rulesets"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir="*"github validate -no-color"* ]]
+  PATH="${D}/bin:${PATH}" REDACT_T=deploy run --separate-stderr "${D}/s/github-import-ids.sh" -v o
+  [[ "${stderr}" == *"▷ gh api 'repos/o/***/rulesets'"* ]]
+}
+
+@test "the ▷ line survives the call's own 2>/dev/null (rulesets)" {
+  PATH="${D}/bin:${PATH}" run --separate-stderr env INFRA_VERBOSE=1 "${D}/s/github-import-ids.sh" o
+  [[ "${stderr}" == *"▷ gh api repos/o/deploy/rulesets"* ]]
+}
+
+@test "-h lists --verbose" {
+  run "${D}/s/github-import-ids.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
+}
+
+@test "in the repository layout the ▷ line shows -chdir=github, not scripts/../github" {
+  mkdir -p "${D}/r/scripts" "${D}/r/github"
+  cp -r "${ROOT}/scripts/github-import-ids.sh" "${ROOT}/scripts/lib" "${D}/r/scripts/"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/r/scripts/github-import-ids.sh" --verbose o
+  [ "${status}" -eq 0 ]
+  [[ "${stderr}" == *"▷ tofu -chdir=github init -backend=false"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir=github validate -no-color"* ]]
+  [[ "${stderr}" != *"scripts/../github"* ]]
 }

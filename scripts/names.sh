@@ -6,11 +6,12 @@ usage() {
   cat <<'EOT'
 names.sh: reports the names that break NAMING.md, from the tracked files (git ls-files).
 
-Usage: scripts/names.sh check [--report]
+Usage: scripts/names.sh check [--report] [-v|--verbose]
        scripts/names.sh -h
 
   check      list the violations; exit 1 on any (and on a stale or malformed exception)
   --report   list the violations and exit 0 (the gate is report-only until the rename PRs land); a stale or malformed exception still exits 1
+  -v, --verbose   print each git read as a ▷ line on stderr (INFRA_VERBOSE=1, V=1 make names-check); the arguments are repository names and patterns, never secrets
 
 One line per violation on stdout, `names: <RULE> <subject>: <why>`, then a count line. The subject is a path or `path:name`, never a line number.
 Rules (NAMING.md): N3.3, N3.4, N3.6 and N3.8 (environment variables), N4.1, N4.3 and N4.5 (make targets, script names), N5.2, N5.3, N5.5 and N5.6
@@ -30,6 +31,30 @@ die() {
 }
 fail() { printf 'names.sh: %s\n' "$*" >&2; }
 
+# S95 (standalone: this script is copied alone into test repositories, so it does not source the library). A saved copy of stderr, so a call's 2>/dev/null keeps the line.
+verbose=0 vfd=2 vsym='▷'
+case "${INFRA_VERBOSE:-}" in
+  1 | true | yes | on) verbose=1 ;;
+  0 | false | no | off | '') ;;
+  *) die "INFRA_VERBOSE=${INFRA_VERBOSE}: use 1 or 0" 2 ;;
+esac
+[[ "${INFRA_ASCII:-}" != 1 ]] || vsym='<'
+vroot="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/"
+# shellcheck disable=SC2088 # a literal ~/ for display
+vtilde='~/'
+# run_read CMD...: print "▷ CMD..." (%q-quoted; the repository as a relative path and $HOME as ~/, S93) when verbose, then run it.
+run_read() {
+  local s
+  if [[ "${verbose}" != 0 ]]; then
+    s="$(printf '%q ' "$@")"
+    s="${s% }"
+    s="${s//"${vroot}"/}"
+    [[ -z "${HOME:-}" ]] || s="${s//"${HOME}/"/"${vtilde}"}"
+    printf '%s %s\n' "${vsym}" "${s}" >&"${vfd}"
+  fi
+  "$@"
+}
+
 report_only=0 verb=""
 for arg in "$@"; do
   case "${arg}" in
@@ -38,6 +63,7 @@ for arg in "$@"; do
       exit 0
       ;;
     --report) report_only=1 ;;
+    -v | --verbose) verbose=1 ;;
     check) verb=check ;;
     *)
       usage >&2
@@ -49,9 +75,10 @@ done
   usage >&2
   die "the verb check is required" 2
 }
+[[ "${verbose}" == 0 ]] || exec {vfd}>&2
 for c in git awk sed sha256sum; do command -v "${c}" >/dev/null || die "${c} not found" 127; done
 
-cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+cd "$(run_read git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 EXC_FILE="tools/naming-exceptions.txt"
 NAMING="NAMING.md"
 [[ -f "${NAMING}" ]] || die "${NAMING} is missing: the gate reads the convention from it" 2
@@ -96,7 +123,7 @@ function blank(s,   out, q, c, e, body) {
 }
 AWK
 
-mapfile -d '' -t FILES < <(git ls-files -z)
+mapfile -d '' -t FILES < <(run_read git ls-files -z)
 SH_FILES=() TF_FILES=() WF_FILES=() LIB_FILES=()
 for f in "${FILES[@]}"; do
   [[ -f "${f}" ]] || continue
@@ -220,7 +247,7 @@ check_env() {
       fi
       # N3.4's scope: a name of ours. A one-command prefix on a tool (plumbing for that call) and a workflow env name no script reads are out of it
       [[ "${kind}" != inline-tool ]] || continue
-      if [[ "${kind}" == env ]] && ! git grep -q -E -e "\\\$\{?${name}([^A-Za-z0-9_]|\$)" -- scripts; then continue; fi
+      if [[ "${kind}" == env ]] && ! run_read git grep -q -E -e "\\\$\{?${name}([^A-Za-z0-9_]|\$)" -- scripts; then continue; fi
       env_name_rules "${f}" "${name}" "${kind}"
     done < <(env_names "${f}" | sort -u)
   done

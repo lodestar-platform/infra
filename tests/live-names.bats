@@ -5,6 +5,7 @@
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
