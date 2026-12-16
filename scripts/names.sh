@@ -1,30 +1,34 @@
 #!/usr/bin/env bash
-# The names gate: reports the names that break NAMING.md. Reads tracked files only (git ls-files); never calls gh or the network.
+# The names gate: report the names that break NAMING.md, from the tracked files (git ls-files); no gh, no network.
+#
+# Usage: scripts/names.sh check [--report] [-v|--verbose]     (make names-check, V=1 make names-check)
+#        scripts/names.sh -h | --help                         (this text on stdout, exit 0)
+#   check          list the violations; exit 1 on any (and on a stale or malformed exception)
+#   --report       list the violations and exit 0 (report-only until the rename PRs land); a stale or malformed
+#                  exception still exits 1
+#   -v, --verbose  print each git read as a ▷ line on stderr (INFRA_VERBOSE=1); the arguments are repository names and
+#                  patterns, never secrets
+# Env: INFRA_VERBOSE (1 or 0), INFRA_ASCII (1: the ▷ line starts with <), HOME (shown as ~/ in the ▷ lines).
+# Exit codes: 0 done (or --report); 1 a violation (without --report) or a bad exception; 2 misuse, or NAMING.md missing
+# or without its `Area words:` line; 127 git, awk, sed or sha256sum missing. INT, TERM and HUP end it by the signal.
+#
+# One line per violation on stdout, `names: <RULE> <subject>: <why>`, then a count line. The subject is a path or
+# `path:name`, never a line number.
+# Rules (NAMING.md): N3.3, N3.4, N3.6 and N3.8 (environment variables), N4.1, N4.3 and N4.5 (make targets, script
+# names), N5.2, N5.3, N5.5 and N5.6 (shell), N6.2, N6.3, N6.6 and N6.9 (OpenTofu), N8.2 (workflow job ids), N17 (the
+# shared part's checksum). tools/naming-exceptions.txt holds one `<RULE> <subject-glob>  # <reason>` per line; blank
+# lines and lines starting with # are allowed.
+# Examples: scripts/names.sh check --report; scripts/names.sh check
+#
+# standard S03: -E is not set: there is no ERR trap (S50) for it to carry into functions; -euo pipefail is.
+# standard S04, S95: standalone: it is copied alone into test repositories, so it sources no library and has its own
+#   minimal --verbose.
+# standard S31: NAMING.md is checked with die (exit 2, a refusal), not need_file (exit 1): no library.
+# standard S50, S51: no ERR trap, no traps and no cleanup registry: it writes no file and starts nothing that outlives
+#   it.
 set -euo pipefail
 
-usage() {
-  cat <<'EOT'
-names.sh: reports the names that break NAMING.md, from the tracked files (git ls-files).
-
-Usage: scripts/names.sh check [--report] [-v|--verbose]
-       scripts/names.sh -h
-
-  check      list the violations; exit 1 on any (and on a stale or malformed exception)
-  --report   list the violations and exit 0 (the gate is report-only until the rename PRs land); a stale or malformed exception still exits 1
-  -v, --verbose   print each git read as a ▷ line on stderr (INFRA_VERBOSE=1, V=1 make names-check); the arguments are repository names and patterns, never secrets
-
-One line per violation on stdout, `names: <RULE> <subject>: <why>`, then a count line. The subject is a path or `path:name`, never a line number.
-Rules (NAMING.md): N3.3, N3.4, N3.6 and N3.8 (environment variables), N4.1, N4.3 and N4.5 (make targets, script names), N5.2, N5.3, N5.5 and N5.6
-(shell), N6.2, N6.3, N6.6 and N6.9 (OpenTofu), N8.2 (workflow job ids), N17 (the shared part's checksum).
-tools/naming-exceptions.txt holds one `<RULE> <subject-glob>  # <reason>` per line; blank lines and lines starting with # are allowed.
-
-Exit codes: 0 done (or --report), 1 a violation (without --report) or a bad exception, 2 misuse, 127 a tool is missing.
-
-Examples:
-  scripts/names.sh check --report
-  scripts/names.sh check
-EOT
-}
+usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; }
 die() {
   printf 'names.sh: %s\n' "$1" >&2
   exit "${2:-1}"

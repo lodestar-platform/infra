@@ -6,7 +6,7 @@
 # Port of orrery's scripts/lib/common.sh: the same names, arguments and meaning for what both have; no environments, paths, locks or logs.
 #
 # Provides: lib_init; info ok warn err die step pass fail summary run_banner; run run_read verbose_on dry is_on retry; need_cmd need_env need_file
-# need_secret_file refuse_root; org_default; confirm_word; cleanup_add; usage_error; display_path.
+# need_secret_file refuse_root; org_default; confirm_word; cleanup_add; usage_error usage_from_header; display_path.
 # Environment: INFRA_ASCII=1 (ASCII symbols), INFRA_VERBOSE=1 (S95: print each read command as a masked ▷ line on stderr; V=1 make <target>), NO_COLOR, TERM, DRY_RUN (run only prints), INFRA_BANNER=box|plain|group|off, INFRA_SCRIPT (name shown),
 # GITHUB_ACTIONS (annotations).
 #
@@ -393,6 +393,9 @@ summary() {
     printf '%s%s %s%s (%ss)\n' "${_LIB_GRN}" "${_LIB_OK}" "${1:-done}" "${_LIB_OFF}" "${secs}" >&2
   fi
 }
+# usage_from_header FILE: the header comment of FILE (S02), the one a script's -h prints: from the line after the shebang to the first line that is
+# not a comment, each line without its "# " (or "#"). A script's usage() calls it with "${BASH_SOURCE[0]}".
+usage_from_header() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "$1"; }
 # usage_error MSG: the message and the script's usage (a function it defines) on stderr, exit 2.
 usage_error() {
   err "$1"

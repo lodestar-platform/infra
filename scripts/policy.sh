@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
 # The IaC security scan as a strict gate: checkov over every OpenTofu file, tests excluded.
-# Fails on any failed check AND on any file checkov could not parse (checkov itself only warns on those,
-# so a real .tf file could silently escape scanning). Appends a numbers-only table to GITHUB_STEP_SUMMARY.
-# It is a checker: it collects its verdicts (failed checks, unparsed files, a scan that did not complete) instead of stopping at the first failure (S03).
-# Output: stdout is data (the `checkov <version>: Passed checks: ...` line, and the GITHUB_STEP_SUMMARY table); messages go to stderr (exit 1 a failed gate, 2 misuse, 127 a missing tool).
-# Needs: checkov, jq. Run from the repository root (make policy-check).
-# Usage: scripts/policy.sh [-v|--verbose] check   (-v prints each checkov call as a masked ▷ line on stderr; INFRA_VERBOSE=1, V=1 make policy-check)
+#
+# Usage: scripts/policy.sh [-v|--verbose] check     (make policy-check, V=1 make policy-check)
+#        scripts/policy.sh -h | --help              (this text on stdout, exit 0)
+#   -v, --verbose  print each checkov call as a masked ▷ line on stderr (INFRA_VERBOSE=1)
+# Env: GITHUB_STEP_SUMMARY (the file the numbers-only table is appended to; none when unset), INFRA_VERBOSE,
+# INFRA_ASCII, INFRA_SCRIPT (the name shown), NO_COLOR, TERM, GITHUB_ACTIONS (the library's, see scripts/lib/common.sh).
+# Exit codes: 0 no failed check and no unparsed file; 1 a failed check, a file checkov could not parse, a scan that did
+# not complete, or no JSON result; 2 misuse (anything but the one argument check); 127 checkov or jq missing;
+# 129, 130, 143 stopped by HUP, INT or TERM.
+#
+# Run from the repository root. Fails on any failed check AND on any file checkov could not parse (checkov itself only
+# warns on those, so a real .tf file could silently escape scanning). Appends a numbers-only table to
+# GITHUB_STEP_SUMMARY. Needs: checkov, jq.
+# stdout: data (the one `checkov <version>: Passed checks: ...` line); messages and the failure lists go to stderr.
+#
+# standard S03: a checker: it collects its verdicts (failed checks, unparsed files, a scan that did not complete) and
+#   exits once at the end instead of stopping at the first failure; -Eeuo pipefail is still set.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "usage: scripts/policy.sh [-v|--verbose] check   (checkov over every OpenTofu file; fails on a failed check or an unparsed file; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this)"; }
+usage() { usage_from_header "${BASH_SOURCE[0]}"; }
 args=()
 for a in "$@"; do
   case "${a}" in

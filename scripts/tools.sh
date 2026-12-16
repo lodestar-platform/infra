@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # Install the pinned dev toolchain into ./.tools (never system-wide, never via a piped installer).
 #
-# Usage: scripts/tools.sh [--dry-run] install [name...]   install all pins, or just the named ones
-#        scripts/tools.sh list                            show the pins for this platform
-#        scripts/tools.sh [-v|--verbose] ...              also print each download and uv read as a ▷ line on stderr (INFRA_VERBOSE=1, V=1 make tools)
-#        scripts/tools.sh -h | --help                     print the usage (exit 0); misuse exits 2
+# Usage: scripts/tools.sh [--dry-run] [-v|--verbose] install [name...]   install all pins, or just the named ones
+#        scripts/tools.sh [-v|--verbose] list                            show the pins for this platform
+#        scripts/tools.sh -h | --help                                    this text on stdout, exit 0; misuse exits 2
+#   --dry-run      print what install would do; nothing is downloaded or changed
+#   -v, --verbose  print each download and uv read as a ▷ line on stderr (INFRA_VERBOSE=1, V=1 make tools)
+# Env: PINS (the pins file, default tools/pins.tsv), REQS (the hash-pinned requirements directory, default
+# tools/requirements), TOOLS_DIR (default ./.tools), TOOLS_PROTO (curl --proto, default =https), TMPDIR, INFRA_VERBOSE,
+# INFRA_ASCII.
+# Exit codes: 0 done; 1 a refused or failed install (bad pin, checksum mismatch, unsafe archive, unsupported platform);
+# 2 misuse (no command, an unknown command, or a bad INFRA_VERBOSE); curl's own status when a download fails (for
+# example 28 on a timeout); 143 stopped by TERM (the cleanup runs); INT and HUP end it by the signal.
 #
-# Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only
-# then extracted. A mismatch aborts before anything lands in .tools. Python tools install from
-# hash-pinned requirements (tools/requirements/<name>.txt) into their own venv.
-# Downloads time out: 10 s to connect, 300 s in total. No retry.
-# Standalone and bash 3.2-safe (it installs the tools the library's scripts need), so it has its own minimal S95 (a fixed saved descriptor, printf %q).
-# Env overrides (used by the tests): PINS, TOOLS_DIR, TOOLS_PROTO (curl --proto, default =https).
+# Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only then extracted. A
+# mismatch aborts before anything lands in .tools. Python tools install from hash-pinned requirements
+# (tools/requirements/<name>.txt) into their own venv. Downloads time out: 10 s to connect, 300 s in total. No retry.
+# stdout: data for `list` (one `<name> <version>` line per pin); `install` prints progress for people, and errors go to
+# stderr.
+#
+# standard S04, S95: standalone and bash 3.2-safe (it installs the tools the library's scripts need): it sources no
+#   library and has its own minimal --verbose (a ▷ line from printf %q, no saved descriptor).
+# standard S24: no run banner: it runs from make tools and prints one `==>` line per tool it installs.
+# standard S31: the pins file is checked with die (exit 1), not need_file: no library.
+# standard S50, S51: no ERR trap; its own EXIT and TERM traps remove the temporary files and stop a running curl.
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -250,20 +262,16 @@ for a in "$@"; do
   esac
 done
 set -- ${args[@]+"${args[@]}"}
-usage="usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"
+usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; }
 case "${1:-}" in
-  -h | --help)
-    echo "${usage}"
-    echo "Installs the pinned dev toolchain into .tools, checking every download against its sha256."
-    echo "-v, --verbose (INFRA_VERBOSE=1) prints each download and uv read as a masked ▷ line on stderr."
-    ;;
+  -h | --help) usage ;;
   install)
     shift
     cmd_install "$@"
     ;;
   list) cmd_list ;;
   *)
-    echo "${usage}" >&2
+    usage >&2
     exit 2
     ;;
 esac

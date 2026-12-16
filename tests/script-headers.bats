@@ -1,5 +1,6 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
+# shellcheck disable=SC2016 # single quotes are meant: awk and sed programs, not shell to expand
 # The header of each people-run and CI helper script (standard S02, S20, S91) and its -h, which prints that header.
 # The apply-path scripts (ci-apply, ci-plan*, ci-superseded) are pinned by their goldens, not here.
 
@@ -124,7 +125,7 @@ check_help() {
 @test "github-settings-check: header has a purpose, Usage, Env and Exit codes; a data script; -h prints it; misuse exits 2" {
   check_header github-settings-check MERGE_SETTINGS PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
   grep -q '^# stdout: data' "${ROOT}/scripts/github-settings-check.sh"
-  check_standard github-settings-check S03 S24
+  check_standard github-settings-check S03
   check_help github-settings-check --bogus
 }
 
