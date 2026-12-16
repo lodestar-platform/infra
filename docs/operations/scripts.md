@@ -22,14 +22,14 @@ Two kinds of script live side by side:
 - **Output.** All of a script's messages go to stderr, through the library: `info`, `ok`, `warn`, `err`, `die`, `step`, and `pass`, `fail` and
   `summary` for checks. The glyphs: `▶` a command that changes something (`run`), `▷` a command that only reads (`run_read`, `retry`, under
   `--verbose`), `✓` ok, `✗` failure, `⚠` warning, `==>` a step. `INFRA_ASCII=1` gives `>`, `<`, `OK`, `FAIL` and `WARN`. Colour only on a
-  terminal, never under `NO_COLOR`. Under `GITHUB_ACTIONS=true`, `warn`, `err` and `fail` also print `::warning::` and `::error::` lines.
+  terminal, never under `NO_COLOR`. Under `GITHUB_ACTIONS=true`, `warn` and `err` print a `::warning::` or `::error::` annotation instead of the plain line, and `fail` prints its `✗` line and an `::error::` line.
 - **Verbose.** `--verbose` (`-v`), `INFRA_VERBOSE=1` and `V=1 make <target>` all turn on the `▷` lines: each read command the script runs,
   with its arguments masked by `redaction::redact`. A change always prints its `▶` line. `verbose_on` exports `INFRA_VERBOSE=1` so a script
   the script starts prints its own.
 - **Help.** `-h` and `--help` print the script's header comment on stdout and exit 0 (`usage_from_header`); misuse prints the same header on
   stderr and exits 2. So the header is the usage: purpose, `Usage:`, `Env:`, `Exit codes:`, and what the script does.
 - **Stdout.** A script's stdout is either **data** (parsed by other code, never decorated) or **for people**, never both. A data script says
-  so in its header with a `# stdout: data (...)` line naming the lines it prints (`github-import-ids.sh`, `github-settings-check.sh`,
+  so in its header with a `# stdout: data (...)` line naming the lines it prints; every script declares its stdout with exactly one `# stdout:` line, `data (...)`, `for people (...)` or `none` (`github-import-ids.sh`, `github-settings-check.sh`,
   `names.sh`, `policy.sh`, `tools.sh list`). Progress, warnings and errors go to stderr.
 - **Dry run.** `DRY_RUN=1` makes `run` print its `▶` line and run nothing; `tools.sh` also takes `--dry-run`. The apply script never has a
   `--yes`: it asks for a word on the terminal (`confirm_word`).
@@ -38,7 +38,7 @@ Two kinds of script live side by side:
 - **Exit codes.** The same everywhere, from the standard (S55): `0` done, `1` a failure, `2` misuse or a refusal (a missing variable, no
   terminal), `3` a policy refusal, `124` a timeout, `127` a missing tool (the message says `make tools`), `129`, `130` and `143` stopped by
   `HUP`, `INT` or `TERM`. A script may add codes from 4 to 123 for its own cases and lists them in its header (`ci-apply.sh`: 4, 5, 6). The CI
-  scripts keep the codes the workflows test (below), so some use `1` where the standard says `2`; each says so in an `# standard S55` comment.
+  scripts keep the codes the workflows test (below), so some use `1` where the standard says `2` (a missing argument from `${1:?}`, bad input); the `# standard S31` and `# standard S55` comments in their headers say where.
 
 ## The library
 
@@ -50,7 +50,7 @@ A script sources `common.sh` from its own directory and calls `lib_init`; a name
 | Function | What it does | Arguments, return |
 | --- | --- | --- |
 | `lib_init` | Once per script: refuses bash older than 4.4 (exit 2), sets `-Eeuo pipefail`, installs the ERR trap, the EXIT trap (the cleanup registry) and the INT, TERM and HUP traps (130, 143, 129); turns on verbose when `INFRA_VERBOSE` is on. | none |
-| `info`, `ok`, `warn`, `err` | One line on stderr with the script's name: plain, `✓`, `⚠`, `✗`. `warn` and `err` add the `::warning::` and `::error::` annotation under `GITHUB_ACTIONS`. | `TEXT...` |
+| `info`, `ok`, `warn`, `err` | One line on stderr with the script's name: plain, `✓`, `⚠`, `✗`. Under `GITHUB_ACTIONS`, `warn` and `err` print a `::warning::` or `::error::` annotation instead of the plain line. | `TEXT...` |
 | `die` | `err`, then exit. | `MESSAGE [CODE]`: 1 by default, 2 for misuse or a refusal, 127 for a missing tool |
 | `step` | A `==>` line naming a phase. | `TEXT...` |
 | `pass`, `fail` | One `✓` or `✗` line per thing checked, kept for the `summary` table; `fail` adds an `::error::` line under `GITHUB_ACTIONS`. | `TEXT...` |
@@ -159,7 +159,7 @@ The checklist:
 
 1. **The name** is kebab-case with an area word first (`NAMING.md`, N5.1): `github-import-ids.sh`, not `import-ids.sh`. Run `make names-check`.
 2. **The header** (S02): one sentence of purpose, `Usage:`, `Env:` (every variable the code reads that nothing in it assigns), `Exit codes:` (every
-   code the code can return), and `# stdout: data (...)` when stdout is data. Lines are 120 columns or fewer. Add the script to the exit-code table
+   code the code can return), and exactly one `# stdout:` line: `data (...)`, `for people (...)` or `none` (S20). Lines are 120 columns or fewer. Add the script to the exit-code table
    above; `tests/docs-sync.bats` fails until you do.
 3. **`-h` and misuse** (S10): `usage() { usage_from_header "${BASH_SOURCE[0]}"; }`; `-h` and `--help` print it and exit 0; an unknown option calls
    `usage_error`, which prints it on stderr and exits 2. Take `--verbose` and `-v` (S11) and call `verbose_on`.
