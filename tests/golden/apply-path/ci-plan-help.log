@@ -1,5 +1,5 @@
 Usage: scripts/ci-plan.sh <summary-file>
-Plans CI_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
+Plans INFRA_PLAN_DIR (default envs/apps) without printing the plan; writes the redacted summary to <summary-file>
 and exitcode=0 (no changes) or exitcode=2 (changes) to $GITHUB_OUTPUT.
-Env: CI_PLAN_DIR, CI_MASK_JSON, CI_PLAN_OUT, CI_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
+Env: INFRA_PLAN_DIR, INFRA_MASK_JSON, INFRA_PLAN_OUT, INFRA_PLAN_JSON (the last two absolute), TF_VAR_*, REDACT_*.
 Exit: 0 planned; 1 failure.
