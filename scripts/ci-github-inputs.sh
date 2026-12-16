@@ -13,7 +13,8 @@
 # the import blocks hold them). The ::add-mask:: lines on stdout are workflow commands for the runner, not data.
 #
 # standard S04: a CI script: it never sources scripts/lib/common.sh (C08), so -h reads its own header inline.
-# standard S24: no run banner: it prints nothing but the ::add-mask:: lines, and the workflow log names the step.
+# standard S24: no run banner: a CI step helper; it masks values, reports ::error:: lines, appends to $GITHUB_ENV;
+#   the workflow log names the step.
 # standard S31: GH_TOKEN and GITHUB_ENV are checked with ${:?} (exit 1), not need_env (exit 2): no library.
 # standard S50, S51: no ERR trap and no cleanup registry: no library, and it creates nothing to clean up.
 set -Eeuo pipefail

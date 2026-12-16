@@ -4,9 +4,9 @@
 # Usage: scripts/github-import-ids.sh [-v|--verbose] [org]     (default org: org_default in scripts/lib/common.sh)
 #        scripts/github-import-ids.sh -h | --help              (this text on stdout, exit 0)
 #   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
-# Env: GH_REPO (unset for every gh call, so it cannot redirect the reads), TMPDIR, TF_PLUGIN_CACHE_DIR (created when
-# set), INFRA_VERBOSE, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's, see
-# scripts/lib/common.sh).
+# Env: GH_TOKEN (CI: the App token, read by gh), GH_REPO (unset for every gh call, so it cannot redirect the reads),
+# TMPDIR, TF_PLUGIN_CACHE_DIR (created when set), INFRA_VERBOSE, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM,
+# GITHUB_ACTIONS (the library's, see scripts/lib/common.sh).
 # Exit codes: 0 written and validated; 1 a failed or timed-out read, a block count that is not the objects found, or a
 # failed init or validate (the old file is back); 2 misuse; 127 gh, jq or tofu missing; 129, 130, 143 stopped by HUP,
 # INT or TERM.

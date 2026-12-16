@@ -12,8 +12,8 @@
 # Exit codes: 0 done (or --report); 1 a violation (without --report) or a bad exception; 2 misuse, or NAMING.md missing
 # or without its `Area words:` line; 127 git, awk, sed or sha256sum missing. INT, TERM and HUP end it by the signal.
 #
-# One line per violation on stdout, `names: <RULE> <subject>: <why>`, then a count line. The subject is a path or
-# `path:name`, never a line number.
+# stdout: data (one `names: <RULE> <subject>: <why>` line per violation, then the `names: N violations` count line; all
+# else on stderr). The subject is a path or `path:name`, never a line number.
 # Rules (NAMING.md): N3.3, N3.4, N3.6 and N3.8 (environment variables), N4.1, N4.3 and N4.5 (make targets, script
 # names), N5.2, N5.3, N5.5 and N5.6 (shell), N6.2, N6.3, N6.6 and N6.9 (OpenTofu), N8.2 (workflow job ids), N17 (the
 # shared part's checksum). tools/naming-exceptions.txt holds one `<RULE> <subject-glob>  # <reason>` per line; blank

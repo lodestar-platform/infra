@@ -4,10 +4,10 @@
 # Usage: scripts/github-settings-check.sh [-v|--verbose] [org]     (default org: org_default in scripts/lib/common.sh)
 #        scripts/github-settings-check.sh -h | --help              (this text on stdout, exit 0)
 #   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
-# Env: MERGE_SETTINGS (the merge-settings JSON to compare with; default github/merge-settings.json), PUBLIC_IMAGES (the
-# images that must pull anonymously, space-separated; default the template's four), GH_REPO (unset for every gh call, so
-# it cannot redirect the reads), INFRA_VERBOSE, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the
-# library's).
+# Env: GH_TOKEN (CI: the App token, read by gh), MERGE_SETTINGS (the merge-settings JSON to compare with; default
+# github/merge-settings.json), PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
+# template's four), GH_REPO (unset for every gh call, so it cannot redirect the reads), INFRA_VERBOSE, INFRA_ASCII,
+# INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's).
 # Exit codes: 0 every check OK, SKIP or INFO; 1 any check FAILed; 2 misuse; 127 gh, curl or jq missing;
 # 129, 130, 143 stopped by HUP, INT or TERM.
 #

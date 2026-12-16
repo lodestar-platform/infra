@@ -13,7 +13,8 @@
 # A manual run (workflow_dispatch) always plans.
 #
 # standard S04: a CI script: it never sources scripts/lib/common.sh (C08), so -h reads its own header inline.
-# standard S24: no run banner: it is no mutator; it only writes run=... for the next step, which the workflow log names.
+# standard S24: no run banner: a CI step helper that only writes the step output run=true|false to $GITHUB_OUTPUT;
+#   the workflow log names the step.
 # standard S31: the root is a positional argument checked with ${1:?}, not need_env or need_file (no library).
 # standard S50, S51: no ERR trap and no cleanup registry: no library, and it creates nothing to clean up.
 set -Eeuo pipefail
