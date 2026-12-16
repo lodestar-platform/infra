@@ -161,12 +161,12 @@ without() {
 
 @test "a missing checkov or jq is exit 127 with the library's message" {
   without checkov
-  run --separate-stderr /usr/bin/env PATH="${D}/without-checkov" /usr/bin/bash "${SCRIPT}" check
+  run -127 --separate-stderr /usr/bin/env PATH="${D}/without-checkov" /usr/bin/bash "${SCRIPT}" check
   [ "${status}" -eq 127 ]
   [[ "${stderr}" == *"policy.sh: "*"checkov not found; run make tools"* ]]
   [ -z "${output}" ]
   without jq
-  run --separate-stderr /usr/bin/env PATH="${D}/without-jq" /usr/bin/bash "${SCRIPT}" check
+  run -127 --separate-stderr /usr/bin/env PATH="${D}/without-jq" /usr/bin/bash "${SCRIPT}" check
   [ "${status}" -eq 127 ]
   [[ "${stderr}" == *"jq not found; run make tools"* ]]
   [ -z "${output}" ]
