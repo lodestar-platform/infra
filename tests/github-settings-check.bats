@@ -56,7 +56,7 @@ STUB
   export A
   # One repository in the merge settings; the stub answers graphql the same for every repository.
   printf '%s\n' '{"infra":{"allow_auto_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"allow_squash_merge":true,"allow_update_branch":true,"delete_branch_on_merge":true,"merge_commit_title":"MERGE_MESSAGE","merge_commit_message":"PR_TITLE","squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY"}}' > "${D}/merge-settings.json"
-  export MERGE_SETTINGS="${D}/merge-settings.json"
+  export INFRA_MERGE_SETTINGS="${D}/merge-settings.json"
   put graphql '{"data":{"repository":{"autoMergeAllowed":true,"mergeCommitAllowed":false,"rebaseMergeAllowed":false,"squashMergeAllowed":true,"allowUpdateBranch":true,"deleteBranchOnMerge":true,"mergeCommitTitle":"MERGE_MESSAGE","mergeCommitMessage":"PR_TITLE","squashMergeCommitTitle":"PR_TITLE","squashMergeCommitMessage":"PR_BODY"}}}'
 
   put orgs_o '{"two_factor_requirement_enabled":true,"default_repository_permission":"none","members_can_change_repo_visibility":false,"members_can_delete_repositories":false}'

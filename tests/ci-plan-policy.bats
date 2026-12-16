@@ -13,7 +13,7 @@ setup() {
   FX="${ROOT}/tests/fixtures/plans"
   S="${BATS_TEST_TMPDIR}/summary.md"
   : > "${S}"
-  unset ALLOW_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE ALLOW_GITHUB_DESTROY
+  unset INFRA_ALLOW_DESTROY INFRA_ALLOW_PRIVILEGED_IAM INFRA_ALLOW_IDENTITY_CHANGE INFRA_ALLOW_GITHUB_DESTROY
 }
 
 # policy <fixture> [env...]: runs the script and asserts the sentinel is nowhere in stdout, stderr or the summary.
@@ -54,39 +54,39 @@ plan() {
 }
 
 @test "destroy: a delete" {
-  hit delete ALLOW_DESTROY '- destroy: google_storage_bucket.b (delete)'
+  hit delete INFRA_ALLOW_DESTROY '- destroy: google_storage_bucket.b (delete)'
 }
 
 @test "destroy: a replace" {
-  hit replace ALLOW_DESTROY '- destroy: google_compute_network.n (delete, create)'
+  hit replace INFRA_ALLOW_DESTROY '- destroy: google_compute_network.n (delete, create)'
 }
 
 @test "github-destroy: a delete of a repository" {
-  hit github-delete ALLOW_GITHUB_DESTROY '- github-destroy: github_repository.r (delete)'
+  hit github-delete INFRA_ALLOW_GITHUB_DESTROY '- github-destroy: github_repository.r (delete)'
 }
 
 @test "github-destroy: a delete of a repository's Actions permissions" {
-  hit github-actions-permissions-delete ALLOW_GITHUB_DESTROY \
+  hit github-actions-permissions-delete INFRA_ALLOW_GITHUB_DESTROY \
     '- github-destroy: module.repository["infra"].github_actions_repository_permissions.this[0] (delete)'
 }
 
 @test "github-destroy: a delete of the SETTINGS_AS_CODE variable" {
-  hit github-actions-variable-delete ALLOW_GITHUB_DESTROY \
+  hit github-actions-variable-delete INFRA_ALLOW_GITHUB_DESTROY \
     '- github-destroy: module.repository["infra"].github_actions_variable.this (delete)'
 }
 
 @test "github-destroy: a replace of a ruleset" {
-  hit github-replace ALLOW_GITHUB_DESTROY '- github-destroy: github_repository_ruleset.main (delete, create)'
+  hit github-replace INFRA_ALLOW_GITHUB_DESTROY '- github-destroy: github_repository_ruleset.main (delete, create)'
 }
 
-@test "github-destroy: every guarded type, and ALLOW_DESTROY does not pass it" {
+@test "github-destroy: every guarded type, and INFRA_ALLOW_DESTROY does not pass it" {
   for t in github_repository github_repository_ruleset github_repository_environment github_actions_repository_permissions github_actions_variable github_repository_pages; do
     one_change "${t}" delete
     : > "${S}"
-    ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 3 ]
     grep -qxF -- "- github-destroy: ${t}.x (delete)" "${S}"
-    ALLOW_GITHUB_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_GITHUB_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 0 ]
   done
   run ! grep -q SENTINEL "${S}"
@@ -96,10 +96,10 @@ plan() {
   for t in github_repository_environment_deployment_policy github_actions_organization_permissions github_actions_organization_workflow_permissions; do
     one_change "${t}" delete
     : > "${S}"
-    ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 3 ]
     grep -qxF -- "- github-destroy: ${t}.x (delete)" "${S}"
-    ALLOW_GITHUB_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_GITHUB_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 0 ]
   done
 }
@@ -111,55 +111,55 @@ plan() {
 }
 
 @test "deletion-protection: true to false" {
-  hit deletion-protection ALLOW_DESTROY '- deletion-protection: module.gke.google_container_cluster.this (update)'
+  hit deletion-protection INFRA_ALLOW_DESTROY '- deletion-protection: module.gke.google_container_cluster.this (update)'
 }
 
 @test "privileged-iam: a privileged role granted" {
-  hit privileged-role ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_member.owner["k"] (create, roles/owner)'
+  hit privileged-role INFRA_ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_member.owner["k"] (create, roles/owner)'
 }
 
 @test "privileged-iam: a privileged role inside an IAM policy's policy_data" {
-  hit iam-policy ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_policy.p (update, roles/editor)'
+  hit iam-policy INFRA_ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_policy.p (update, roles/editor)'
 }
 
 @test "privileged-iam: a role unknown at plan time counts as privileged" {
-  hit unknown-role ALLOW_PRIVILEGED_IAM '- privileged-iam: google_kms_crypto_key_iam_member.k (create, (unknown role))'
+  hit unknown-role INFRA_ALLOW_PRIVILEGED_IAM '- privileged-iam: google_kms_crypto_key_iam_member.k (create, (unknown role))'
 }
 
 @test "privileged-iam: a project-level secretAccessor without a condition" {
-  hit secret-accessor ALLOW_PRIVILEGED_IAM \
+  hit secret-accessor INFRA_ALLOW_PRIVILEGED_IAM \
     '- privileged-iam: google_project_iam_member.sa (create, roles/secretmanager.secretAccessor without a condition)'
 }
 
 @test "privileged-iam: an audit-config change" {
-  hit audit-config ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_audit_config.all (update)'
+  hit audit-config INFRA_ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_audit_config.all (update)'
 }
 
 @test "privileged-iam: a custom-role change" {
-  hit custom-role ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_custom_role.r (create)'
+  hit custom-role INFRA_ALLOW_PRIVILEGED_IAM '- privileged-iam: google_project_iam_custom_role.r (create)'
 }
 
 @test "identity: a change under a modules/gcp-github-wif call" {
-  hit identity ALLOW_IDENTITY_CHANGE \
+  hit identity INFRA_ALLOW_IDENTITY_CHANGE \
     '- identity: module.github_wif["apps"].google_project_iam_member.viewer (update)'
 }
 
 @test "identity: a change under a nested modules/gcp-github-wif call" {
-  hit identity-nested ALLOW_IDENTITY_CHANGE \
+  hit identity-nested INFRA_ALLOW_IDENTITY_CHANGE \
     '- identity: module.outer.module.wif["a"].google_project_iam_member.viewer (create)'
 }
 
 @test "another guard's allow does not pass a hit" {
-  policy delete ALLOW_PRIVILEGED_IAM=true ALLOW_IDENTITY_CHANGE=true
+  policy delete INFRA_ALLOW_PRIVILEGED_IAM=true INFRA_ALLOW_IDENTITY_CHANGE=true
   [ "${status}" -eq 3 ]
-  policy privileged-role ALLOW_DESTROY=true ALLOW_IDENTITY_CHANGE=true
+  policy privileged-role INFRA_ALLOW_DESTROY=true INFRA_ALLOW_IDENTITY_CHANGE=true
   [ "${status}" -eq 3 ]
-  policy identity ALLOW_DESTROY=true ALLOW_PRIVILEGED_IAM=true
+  policy identity INFRA_ALLOW_DESTROY=true INFRA_ALLOW_PRIVILEGED_IAM=true
   [ "${status}" -eq 3 ]
 }
 
 @test "each allow used is printed in the summary" {
-  policy clean ALLOW_DESTROY=true
+  policy clean INFRA_ALLOW_DESTROY=true
   [ "${status}" -eq 0 ]
   grep -qxF -- '- `allow_destroy` used' "${S}"
 }
@@ -183,7 +183,7 @@ one_change() {
     [ "${status}" -eq 3 ]
     grep -qxF -- "- privileged-iam: ${t}.x (update)" "${S}"
     run ! grep -q SENTINEL <<<"${output}${stderr}"
-    ALLOW_PRIVILEGED_IAM=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_PRIVILEGED_IAM=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 0 ]
   done
   run ! grep -q SENTINEL "${S}"
@@ -196,7 +196,7 @@ one_change() {
     run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 3 ]
     grep -qxF -- "- identity: ${t}.x (update)" "${S}"
-    ALLOW_IDENTITY_CHANGE=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
+    INFRA_ALLOW_IDENTITY_CHANGE=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
     [ "${status}" -eq 0 ]
   done
   run ! grep -q SENTINEL "${S}"
@@ -316,7 +316,7 @@ one_change() {
 }
 
 @test "an allow value other than true or false is refused" {
-  ALLOW_DESTROY=yes run "${SCRIPT}" "${FX}/clean.json" "${S}"
+  INFRA_ALLOW_DESTROY=yes run "${SCRIPT}" "${FX}/clean.json" "${S}"
   [ "${status}" -eq 1 ]
 }
 
@@ -328,7 +328,7 @@ one_change() {
 @test "a service leaf is masked in this step and redacted from a policy address" {
   sed 's/\\"apps\\"/\\"leafsecret-apps\\"/g' "${FX}/identity.json" > "${BATS_TEST_TMPDIR}/leaf.json"
   grep -q leafsecret-apps "${BATS_TEST_TMPDIR}/leaf.json"
-  TF_VAR_services='{"apps":{"github_repository":"acme/leafsecret-apps"}}' CI_MASK_JSON=TF_VAR_services \
+  TF_VAR_services='{"apps":{"github_repository":"acme/leafsecret-apps"}}' INFRA_MASK_JSON=TF_VAR_services \
     run --separate-stderr "${SCRIPT}" "${BATS_TEST_TMPDIR}/leaf.json" "${S}"
   [ "${status}" -eq 3 ]
   [ -z "${stderr}" ]

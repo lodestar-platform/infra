@@ -28,13 +28,13 @@ setup() {
   D="${BATS_TEST_TMPDIR}"
   mkdir -p "${D}/bin" "${D}/rt" "${GOLD}"
   S="${D}/summary.md"
-  export GITHUB_OUTPUT="${D}/gh-output" GITHUB_ENV="${D}/gh-env" RUNNER_TEMP="${D}/rt" CI_PLAN_DIR="${D}/env"
+  export GITHUB_OUTPUT="${D}/gh-output" GITHUB_ENV="${D}/gh-env" RUNNER_TEMP="${D}/rt" INFRA_PLAN_DIR="${D}/env"
   : > "${GITHUB_OUTPUT}"
   : > "${GITHUB_ENV}"
   export PATH="${D}/bin:${PATH}" STUB_DIR="${D}"
   export TF_VAR_project_id="SENTINEL-PROJECT-4242" TF_VAR_zone="europe-west1-b"
-  unset CI_MASK_JSON CI_PLAN_OUT CI_PLAN_JSON TOFU_FAIL TOFU_CODE TOFU_EMPTY APPLY_FAIL VERIFY_CODE VERIFY_MODE \
-    ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE
+  unset INFRA_MASK_JSON INFRA_PLAN_OUT INFRA_PLAN_JSON TOFU_FAIL TOFU_CODE TOFU_EMPTY APPLY_FAIL VERIFY_CODE VERIFY_MODE \
+    INFRA_ALLOW_DESTROY INFRA_ALLOW_GITHUB_DESTROY INFRA_ALLOW_PRIVILEGED_IAM INFRA_ALLOW_IDENTITY_CHANGE
   ENCRYPTED='{"encrypted_data":"QUJD","encryption_version":"v0","meta":{}}'
 }
 
@@ -172,9 +172,9 @@ apply() {
   golden ci-apply usage-relative-path
 }
 
-@test "ci-apply exit 1: invalid JSON in CI_MASK_JSON" {
+@test "ci-apply exit 1: invalid JSON in INFRA_MASK_JSON" {
   apply_stub
-  export TF_VAR_services='not json SENTINEL-BAD' CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services='not json SENTINEL-BAD' INFRA_MASK_JSON=TF_VAR_services
   apply
   [ "${status}" -eq 1 ]
   golden ci-apply usage-invalid-mask-json
@@ -312,9 +312,9 @@ apply() {
   golden ci-plan fail-show
 }
 
-@test "ci-plan exit 1: a relative CI_PLAN_OUT" {
+@test "ci-plan exit 1: a relative INFRA_PLAN_OUT" {
   plan_stub
-  CI_PLAN_OUT=plan.out run "${ROOT}/scripts/ci-plan.sh" "${S}"
+  INFRA_PLAN_OUT=plan.out run "${ROOT}/scripts/ci-plan.sh" "${S}"
   [ "${status}" -eq 1 ]
   golden ci-plan fail-relative-out
 }
@@ -330,7 +330,7 @@ apply() {
 
 @test "ci-plan-policy exit 0: a hit that its allow input lets through" {
   : > "${S}"
-  ALLOW_DESTROY=true run "${ROOT}/scripts/ci-plan-policy.sh" "${FX}/delete.json" "${S}"
+  INFRA_ALLOW_DESTROY=true run "${ROOT}/scripts/ci-plan-policy.sh" "${FX}/delete.json" "${S}"
   [ "${status}" -eq 0 ]
   golden ci-plan-policy allowed
 }
@@ -351,7 +351,7 @@ apply() {
 
 @test "ci-plan-policy exit 1: an allow value other than true or false" {
   : > "${S}"
-  ALLOW_DESTROY=maybe run "${ROOT}/scripts/ci-plan-policy.sh" "${FX}/clean.json" "${S}"
+  INFRA_ALLOW_DESTROY=maybe run "${ROOT}/scripts/ci-plan-policy.sh" "${FX}/clean.json" "${S}"
   [ "${status}" -eq 1 ]
   golden ci-plan-policy bad-allow-value
 }

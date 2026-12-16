@@ -148,7 +148,7 @@ check_help() {
 }
 
 @test "github-settings-check: header has a purpose, Usage, Env and Exit codes; a data script; -h prints it; misuse exits 2" {
-  check_header github-settings-check GH_TOKEN MERGE_SETTINGS PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
+  check_header github-settings-check GH_TOKEN INFRA_MERGE_SETTINGS INFRA_PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
   grep -q '^# stdout: data' "${ROOT}/scripts/github-settings-check.sh"
   check_standard github-settings-check S03
   check_help github-settings-check --bogus
