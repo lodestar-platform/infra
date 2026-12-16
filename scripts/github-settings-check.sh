@@ -344,6 +344,9 @@ check_merge_settings
 # Informational only (never changes the exit code): does the token's REST view of a repository include merge settings?
 if get "repos/${org}/infra" && [[ "$(jq -r '.allow_squash_merge' <<<"${RESP}")" != null ]]; then
   echo "INFO merge-settings-rest: visible"
+elif [[ -s "${TOF}" ]]; then
+  : >"${TOF}"
+  echo "INFO merge-settings-rest: unknown (timed out)"
 else
   echo "INFO merge-settings-rest: hidden"
 fi

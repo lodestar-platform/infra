@@ -201,7 +201,7 @@ retry() {
       --delay) delay="${2:-}" && _lib_num delay "${delay}" 0 && shift 2 ;;
       --discard-stderr) quiet_cmd=1 && shift ;;
       --stderr-to)
-        [[ -n "${2:-}" ]] || die "retry: --stderr-to needs a file" 2
+        [[ -n "${2:-}" && "${2:-}" != -* ]] || die "retry: --stderr-to needs a file name" 2
         err_to="$2" && shift 2
         ;;
       --only-timeouts) only_to=1 && shift ;;
