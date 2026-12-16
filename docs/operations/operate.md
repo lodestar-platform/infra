@@ -147,6 +147,34 @@ it in the code and let CI apply ([section 1](deploy/ci-apply-flow.md#1-how-it-wo
 The next clean run closes the issue by itself. For `github`, run the plan through [`make github-apply`](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code)
 and answer anything but `apply` to look only.
 
+### Change a repository's merge setting
+
+The merge settings are the keys of [`github/merge-settings.json`](../../github/merge-settings.json): the allowed merge
+methods, `allow_update_branch`, `allow_auto_merge`, `delete_branch_on_merge`, and the commit title and message formats.
+`make github-apply` does not change them on an existing repository. OpenTofu ignores them there, because a read-only
+token's REST view returns null for them (the `lifecycle` block in `modules/github-repository/main.tf`). They apply only
+when a repository is created.
+
+So a change has two halves, in either order:
+
+1. A PR that changes the value in `github/merge-settings.json`.
+2. The live change, with `gh api` (owner: it needs admin on the repository).
+
+`scripts/github-settings-check.sh` (check `merge-settings`) compares the two through GraphQL. A PR's plan shows the
+result for information only; the weekly `drift.yml` run fails on a difference, so finish both halves within a week.
+
+✏️ (owner). For example, delete a PR's branch automatically after it merges:
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+unset GH_REPO
+gh api -X PATCH "repos/lodestar-platform/<repo>" -F delete_branch_on_merge=true
+gh api "repos/lodestar-platform/<repo>" --jq .delete_branch_on_merge
+```
+
+Expected: the last line prints `true`. The REST API takes the same key names as `merge-settings.json`. For the Pages
+repository, `<repo>` is the organization's `.github.io` repository (`<org>.github.io` in the file).
+
 ## 16. Appendix: pausing the cluster and other one-off commands
 
 ### 16.1 Pause and resume the cluster (cost control)
