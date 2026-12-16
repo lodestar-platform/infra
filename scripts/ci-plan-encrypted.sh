@@ -7,7 +7,7 @@
 # The OpenTofu 1.13.9 shape: a JSON object with exactly the keys
 # "encrypted_data" (a non-empty string), "encryption_version" (a string) and "meta" (an object). A plain plan is a
 # zip (it starts with "PK\x03\x04"). Nothing of the file is printed.
-# Environment: none.
+# Env: none.
 # Exit codes: 0 encrypted plan; 1 anything else, or a missing argument.
 #
 # standard S24, S31: the missing argument comes from ${1:?}, which exits 1 with bash's own message, not need_env's
