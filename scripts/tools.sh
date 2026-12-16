@@ -22,6 +22,8 @@
 # standard S04, S95: standalone and bash 3.2-safe (it installs the tools the library's scripts need): it sources no
 #   library and has its own minimal --verbose (a ▷ line from printf %q, no saved descriptor).
 # standard S24: no run banner: it runs from make tools and prints one `==>` line per tool it installs.
+# standard S20: stdout is data for `list` and progress for people in `install` (the `==>` and `done:` lines
+#   make tools shows); moving that progress to stderr changes make tools' output, so it is a task of its own.
 # standard S31: the pins file is checked with die (exit 1), not need_file: no library.
 # standard S50, S51: no ERR trap; its own EXIT and TERM traps remove the temporary files and stop a running curl.
 set -Eeuo pipefail

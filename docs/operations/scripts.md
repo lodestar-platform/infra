@@ -28,9 +28,10 @@ Two kinds of script live side by side:
   the script starts prints its own.
 - **Help.** `-h` and `--help` print the script's header comment on stdout and exit 0 (`usage_from_header`); misuse prints the same header on
   stderr and exits 2. So the header is the usage: purpose, `Usage:`, `Env:`, `Exit codes:`, and what the script does.
-- **Stdout.** A script's stdout is either **data** (parsed by other code, never decorated) or **for people**, never both. A data script says
-  so in its header with a `# stdout: data (...)` line naming the lines it prints; every script declares its stdout with exactly one `# stdout:` line, `data (...)`, `for people (...)` or `none` (`github-import-ids.sh`, `github-settings-check.sh`,
-  `names.sh`, `policy.sh`, `tools.sh list`). Progress, warnings and errors go to stderr.
+- **Stdout.** A script's stdout is either **data** (parsed by other code, never decorated) or **for people**, never both. Every script
+  declares which with exactly one `# stdout:` line in its header: `data (...)` naming the lines it prints, `for people (...)`, or `none`.
+  The data scripts are `github-import-ids.sh`, `github-settings-check.sh`, `names.sh`, `policy.sh` and `tools.sh list`. Progress, warnings
+  and errors go to stderr; `tools.sh install` is the one exception, with its `# standard S20` comment.
 - **Dry run.** `DRY_RUN=1` makes `run` print its `▶` line and run nothing; `tools.sh` also takes `--dry-run`. The apply script never has a
   `--yes`: it asks for a word on the terminal (`confirm_word`).
 - **Run-wide variables.** `INFRA_VERBOSE`, `INFRA_BANNER` (`box`, `plain`, `group` or `off`), `INFRA_ASCII`, `INFRA_SCRIPT` (the name shown),
