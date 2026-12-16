@@ -34,7 +34,7 @@ help:
 	  scripts-lint "shellcheck over scripts/*.sh, scripts/lib/*.sh and tests/*.bats, then shfmt -d (never rewrites) over the scripts" \
 	  secrets-check "gitleaks over the git history" \
 	  actions-check "actionlint and zizmor (offline) over .github/" \
-	  names-check "Report the names that break NAMING.md (report-only for now; V=1: print each git read as a ▷ line)" \
+	  names-check "Fail on the names that break NAMING.md (V=1: print each git read as a ▷ line)" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
 	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN; V=1: print each read as a ▷ line)" \
 	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check"
@@ -104,9 +104,9 @@ actions-check:
 	@actionlint
 	@zizmor --offline --no-progress .github
 
-# Report-only until the rename PRs land; the gate then turns blocking by dropping --report.
+# Blocking: a violation exits 1. To list without failing: scripts/names.sh check --report.
 names-check:
-	@scripts/names.sh check --report
+	@scripts/names.sh check
 
 github-init:
 	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"

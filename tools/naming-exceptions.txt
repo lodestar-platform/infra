@@ -22,3 +22,7 @@ N6.3 bootstrap/variables.tf:variable.enable_applier  # class B, until 2027-01-15
 N6.3 bootstrap/prod/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
 N3.4 .github/workflows/apply.yml:NAME  # step-local env: passes an expression into run: (zizmor template-injection); no script reads it
 N3.4 .github/workflows/apply.yml:SHA  # step-local env: passes an expression into run: (zizmor template-injection); no script reads it
+N3.4 scripts/tools.sh:PINS  # shared tools.sh interface, read under the same name in Pages and the template; renamed in all three together or not at all
+N3.4 scripts/tools.sh:REQS  # shared tools.sh interface, read under the same name in Pages and the template; renamed in all three together or not at all
+N3.4 scripts/tools.sh:TOOLS_DIR  # shared tools.sh interface, read under the same name in Pages and the template; renamed in all three together or not at all
+N3.4 scripts/tools.sh:TOOLS_PROTO  # shared tools.sh interface, read under the same name in Pages and the template; renamed in all three together or not at all

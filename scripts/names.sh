@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The names gate: report the names that break NAMING.md, from the tracked files (git ls-files); no gh, no network.
+# The names gate: fail on the names that break NAMING.md, from the tracked files (git ls-files); no gh, no network.
 #
 # Usage: scripts/names.sh check [--report] [-v|--verbose]     (make names-check, V=1 make names-check)
 #        scripts/names.sh -h | --help                         (this text on stdout, exit 0)
 #   check          list the violations; exit 1 on any (and on a stale or malformed exception)
-#   --report       list the violations and exit 0 (report-only until the rename PRs land); a stale or malformed
+#   --report       list the violations and exit 0, for a look without failing; a stale or malformed
 #                  exception still exits 1
 #   -v, --verbose  print each git read as a ▷ line on stderr (INFRA_VERBOSE=1); the arguments are repository names and
 #                  patterns, never secrets
