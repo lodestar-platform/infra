@@ -346,3 +346,29 @@ STUB
   [ "${status}" -eq 1 ]
   [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
 }
+
+@test "--verbose prints a ▷ line for each read (gh, tofu), masks a token in an argument, and leaves stdout and the file identical" {
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  cp "${D}/github/imports.local.tf" "${D}/plain.tf"
+  PATH="${D}/bin:${PATH}" REDACT_T=orgsecret run --separate-stderr "${D}/s/github-import-ids.sh" --verbose o
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "${plain}" ]
+  cmp "${D}/github/imports.local.tf" "${D}/plain.tf"
+  [[ "${stderr}" == *"▷ gh api orgs/o/repos --paginate --jq"* ]]
+  [[ "${stderr}" == *"▷ gh api repos/o/infra/rulesets"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir="*" validate -no-color"* ]]
+  PATH="${D}/bin:${PATH}" REDACT_T=o run --separate-stderr "${D}/s/github-import-ids.sh" -v o
+  [[ "${stderr}" == *"▷ gh api orgs/***/repos"* ]]
+}
+
+@test "the ▷ line survives the call's own 2>/dev/null (rulesets)" {
+  PATH="${D}/bin:${PATH}" run --separate-stderr env INFRA_VERBOSE=1 "${D}/s/github-import-ids.sh" o
+  [[ "${stderr}" == *"▷ gh api repos/o/deploy/rulesets"* ]]
+}
+
+@test "-h lists --verbose" {
+  run "${D}/s/github-import-ids.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
+}

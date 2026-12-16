@@ -272,3 +272,22 @@ conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violation
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"violations,"*"excepted (report only)"* ]]
 }
+
+# --- S95 (I7a) ---------------------------------------------------------------------------------------------------------------------
+@test "--verbose prints a ▷ line for each git read on stderr; without it none; stdout is identical" {
+  put scripts/probe-it.sh
+  gate --report
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  gate --report --verbose
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ git ls-files -z"* ]]
+  [[ "${stderr}" == *"▷ git -C "*" rev-parse --show-toplevel"* ]]
+  run --separate-stderr env INFRA_VERBOSE=1 INFRA_ASCII=1 "${R}/scripts/names.sh" check --report -v
+  [[ "${stderr}" == *"< git ls-files -z"* ]]
+}
+
+@test "-h lists --verbose" {
+  run "${R}/scripts/names.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
+}

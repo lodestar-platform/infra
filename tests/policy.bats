@@ -210,3 +210,23 @@ without() {
   grep -q '^lib_init$' "${f}"
   if grep -v '^ *#' "${f}" | grep -q 'trap '; then false; fi
 }
+
+@test "--verbose prints a ▷ line for each checkov read; without it none; stdout is identical" {
+  CK_JSON="$(json 0 1 '[]')"
+  export CK_JSON
+  run --separate-stderr bash "${SCRIPT}" check
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  run --separate-stderr bash "${SCRIPT}" --verbose check
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ checkov -d . --framework terraform"* ]]
+  [[ "${stderr}" == *"▷ env LOG_LEVEL=DEBUG checkov"* ]]
+  run --separate-stderr env INFRA_VERBOSE=1 bash "${SCRIPT}" check -v
+  [[ "${stderr}" == *"▷ checkov "* ]]
+}
+
+@test "-h lists --verbose" {
+  run bash "${SCRIPT}" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"--verbose"* ]]
+}

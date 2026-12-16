@@ -287,3 +287,35 @@ PY
   run awk '/^github-apply:/ {on=1; next} on && /^[^\t]/ {exit} on && /mkdir -p .*TF_PLUGIN_CACHE_DIR/ {m=1} on && /scripts\/github-apply.sh/ {exit !m}' "${W}/Makefile"
   [ "${status}" -eq 0 ]
 }
+
+@test "--verbose prints a ▷ line on stderr before the download; nothing without it; stdout is identical" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  run --separate-stderr bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  plain="${output}"
+  [[ "${stderr}" != *"▷"* ]]
+  rm -rf "${TOOLS_DIR}"
+  run --separate-stderr bash "${SCRIPT}" --verbose install kind
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "${plain}" ]
+  [[ "${stderr}" == *"▷ curl -fsSL --connect-timeout 10"*"file://"* ]]
+  rm -rf "${TOOLS_DIR}"
+  run --separate-stderr env INFRA_VERBOSE=1 INFRA_ASCII=1 bash "${SCRIPT}" install kind
+  [[ "${stderr}" == *"< curl -fsSL"* ]]
+}
+
+@test "--verbose before the download also works with -v and prints a ▷ line for a uv read" {
+  printf 'foo\t1.0\tany\tuv:foo\t-\n' > "${PINS}"
+  mkdir -p "${D}/reqs" "${D}/stubs"
+  printf 'foo==1.0 --hash=sha256:aa\n' > "${D}/reqs/foo.txt"
+  printf '#!/bin/sh\necho "/x/python"\n' > "${D}/stubs/uv"
+  chmod +x "${D}/stubs/uv"
+  PATH="${D}/stubs:${PATH}" REQS="${D}/reqs" run --separate-stderr bash "${SCRIPT}" -v install foo
+  [[ "${stderr}" == *"▷ uv python find --managed-python "* ]]
+}
+
+@test "tools.sh -h lists --verbose, and it stays bash 3.2-safe (no {fd}> and no \${var@Q})" {
+  run bash "${SCRIPT}" -h
+  [[ "${output}" == *"--verbose"* ]]
+  run ! grep -nE '\{[a-z_]+\}>|@Q' "${SCRIPT}"
+}

@@ -456,3 +456,28 @@ git_here() {
   grep -q '3 checks passed' <<<"${output}"
   run ! grep -q 'confirm: ' <<<"${output}"
 }
+
+@test "--verbose prints a ▷ line for each read (plan, show, policy, after-check), none for init or apply; the output is the same otherwise" {
+  export INFRA_BANNER=off
+  # strip what differs by nature: the ▷ lines, the durations, the verbose flag in a banner
+  norm() { grep -v '^▷' | sed -E 's/\([0-9]+s\)//' ; }
+  run_apply_tty apply
+  plain="$(norm <<<"${output}")"
+  [[ "${output}" != *"▷"* ]]
+  : > "${TOFU_LOG}"
+  run_apply_tty apply --verbose
+  [ "${status}" -eq 0 ]
+  v="${output}"
+  [ "$(norm <<<"${v}")" = "${plain}" ]
+  grep -q '^▷ tofu -chdir=.* plan -no-color -input=false -out=' <<<"${v}"
+  grep -q '^▷ tofu -chdir=.* show -no-color -json ' <<<"${v}"
+  grep -q '^▷ tofu -chdir=.* plan -no-color -input=false -lock=false -detailed-exitcode' <<<"${v}"
+  grep -q '^▷ scripts/ci-plan-policy.sh ' <<<"${v}"
+  run ! grep -E '^▷ tofu .* (init|apply) ' <<<"${v}"
+  run ! grep -E 'tok-secret-123' <<<"${v}"
+}
+
+@test "-h lists --verbose" {
+  PATH="${D}/bin:${PATH}" run "${D}/scripts/github-apply.sh" -h
+  [[ "${output}" == *"--verbose"* ]]
+}

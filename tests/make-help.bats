@@ -67,3 +67,31 @@ PAIRS
   run make -n --no-print-directory tools
   [[ "${output}" == *"scripts/tools.sh install"* ]]
 }
+
+@test "V=1 exports INFRA_VERBOSE=1 to the scripts, as V=1 make and as make V=1; V empty or 0 does not" {
+  run make -n --no-print-directory -p tools V=1
+  [[ "${output}" == *"INFRA_VERBOSE := 1"* ]]
+  V=1 run make -n --no-print-directory -p tools
+  [[ "${output}" == *"INFRA_VERBOSE := 1"* ]]
+  for v in "" 0; do
+    run make -n --no-print-directory -p tools V="${v}"
+    [[ "${output}" != *"INFRA_VERBOSE := 1"* ]]
+  done
+}
+
+@test "make tools V=1 hands INFRA_VERBOSE=1 to the script (a stub tools.sh shows it)" {
+  d="${BATS_TEST_TMPDIR}/mk"
+  mkdir -p "${d}/scripts"
+  cp Makefile "${d}/Makefile"
+  printf '#!/bin/sh\necho "INFRA_VERBOSE=${INFRA_VERBOSE:-unset}"\n' > "${d}/scripts/tools.sh"
+  chmod +x "${d}/scripts/tools.sh"
+  run make -C "${d}" --no-print-directory tools V=1
+  [[ "${output}" == *"INFRA_VERBOSE=1"* ]]
+  run env -u INFRA_VERBOSE make -C "${d}" --no-print-directory tools
+  [[ "${output}" == *"INFRA_VERBOSE=unset"* ]]
+}
+
+@test "the help text names V=1" {
+  run make --no-print-directory help
+  [[ "${output}" == *"V=1"* ]]
+}
