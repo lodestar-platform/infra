@@ -1,14 +1,27 @@
 #!/usr/bin/env bash
 # Checks the GitHub settings that OpenTofu (github/) does not manage. Read-only: it only GETs from the GitHub API
-# with your own `gh auth login`. Names and verdicts only: no ID, login, e-mail, value or domain is ever printed.
+# with your own `gh auth login` (CI: the GitHub App's token). Names and verdicts only: no ID, login, e-mail, value or domain is ever printed.
 #
-# Usage: scripts/github-settings-check.sh [org]     (default org: lodestar-platform)
-# Output: one line per check: `OK <check>`, `FAIL <check>: <reason>` or `SKIP <check>: <reason>`.
-# Exit 1 if any check failed. The org Actions policy and workflow token permissions need admin:org: a 403 there is a SKIP, any other 403 a FAIL.
+# Usage: scripts/github-settings-check.sh [org]     (default org: org_default in lib/common.sh; -h prints the usage)
+# It is a checker: it collects verdicts and does not stop at the first failed check (the S03 exception to stopping at the first error).
+# Output: stdout is data, one line per check: `OK <check>`, `FAIL <check>: <reason>` or `SKIP <check>: <reason>` (and one `INFO` line);
+# messages, warnings and errors go to stderr (exit 1 any check failed, 2 misuse, 127 a missing tool).
+# The org Actions policy and workflow token permissions need admin:org: a 403 there is a SKIP, any other 403 a FAIL.
+# Each gh call is a read under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
+# A read that still times out is never a verdict of OK or SKIP: its check prints `FAIL <check>: timed out`, and the run goes on.
 # Needs: gh, jq, curl.
-set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${here}/lib/common.sh"
+lib_init
 
-org="${1:-lodestar-platform}"
+usage() { echo "Usage: scripts/github-settings-check.sh [org]   (default org: $(org_default)); prints one OK, FAIL or SKIP line per check; -h prints this"; }
+case "${1:-}" in
+  -h | --help) usage && exit 0 ;;
+  -*) usage_error "unexpected option: $1" ;;
+esac
+
+org="${1:-$(org_default)}"
 
 # --- What must exist (names only; values are never read) -------------------------------------------------------
 TEMPLATE=fullstack_template
@@ -16,35 +29,46 @@ BASELINE="lodestar baseline"
 REPO_VARS=(DEPLOY_ENABLED DEPLOY_ENVS GCP_PROJECT_ID GKE_CLUSTER GKE_LOCATION RELEASE_APP_ID SERVICE_NAME)
 ENV_VARS=(EDGE_API_HOST EDGE_MODE SECRET_STORE_NAME TRUST_CF_CONNECTING_IP)
 ENV_VAR_ENVIRONMENTS=(dev qa)
-PUBLIC_IMAGES="${PUBLIC_IMAGES:-lodestar-platform/fullstack_template/backend lodestar-platform/fullstack_template/frontend lodestar-platform/fullstack_template/waf lodestar-platform/fullstack_template/charts/your-service-name}"
+PUBLIC_IMAGES="${PUBLIC_IMAGES:-$(org_default)/${TEMPLATE}/backend $(org_default)/${TEMPLATE}/frontend $(org_default)/${TEMPLATE}/waf $(org_default)/${TEMPLATE}/charts/your-service-name}"
 REVIEWED_ENVIRONMENTS=(production apply-apps apply-prod)
 # ---------------------------------------------------------------------------------------------------------------
 
-command -v gh >/dev/null || {
-  echo "error: gh is required" >&2
-  exit 1
-}
-command -v curl >/dev/null || {
-  echo "error: curl is required" >&2
-  exit 1
-}
-command -v jq >/dev/null || {
-  echo "error: jq is required" >&2
-  exit 1
-}
-gh() { env -u GH_REPO gh "$@"; }
+need_cmd gh curl jq
+# A caller's GH_REPO must not redirect these reads to another repository.
+unset GH_REPO
 
 ERRF="$(mktemp)"
-trap 'rm -f "$ERRF"' EXIT
+# TOF is not empty once a read timed out (a file, because most reads run in a command substitution): the check that read it fails, never OK or SKIP.
+TOF="$(mktemp)"
+cleanup_add "${ERRF}" "${TOF}"
 failed=0
 RESP=""
 
 # get ARGS...: gh api, answer in $RESP; the error text in $ERRF.
-get() { RESP="$(gh api "$@" 2>"${ERRF}")"; }
-# report CHECK PROBLEM...: OK without problems, else one FAIL line.
+# A read that times out is tried again, an HTTP error never is; $ERRF holds the last try's stderr. A timeout that persists marks $TOF.
+get() {
+  local rc=0
+  RESP="$(retry --only-timeouts --timeout 60 --attempts 3 --stderr-to "${ERRF}" -- gh api "$@")" || rc=$?
+  timeout_mark "${rc}"
+  return "${rc}"
+}
+# get_quiet ARGS...: like get for a read whose stderr is dropped, answer on stdout (it can sit in a pipe).
+get_quiet() {
+  local rc=0
+  retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "$@" || rc=$?
+  timeout_mark "${rc}"
+  return "${rc}"
+}
+# timeout_mark STATUS: a read that ended 124 or 137 (retry's last try timed out) marks the check being run.
+timeout_mark() { [[ "$1" != 124 && "$1" != 137 ]] || echo timed out >"${TOF}"; }
+# report CHECK PROBLEM...: OK without problems, else one FAIL line. A read of this check that timed out makes it `FAIL <check>: timed out`.
 report() {
   local c="$1"
   shift
+  if [[ -s "${TOF}" ]]; then
+    : >"${TOF}"
+    set -- "timed out"
+  fi
   if (($# == 0)); then
     echo "OK ${c}"
   else
@@ -81,7 +105,7 @@ check_org() {
   report org-settings "${p[@]}"
   p=()
   if ! get "orgs/${org}/actions/permissions/workflow"; then
-    if grep -q 'HTTP 403' "${ERRF}"; then
+    if [[ ! -s "${TOF}" ]] && grep -q 'HTTP 403' "${ERRF}"; then
       echo "SKIP org-workflow-token: needs admin:org"
     else
       report org-workflow-token "cannot read the workflow permissions"
@@ -96,7 +120,7 @@ check_org() {
 check_actions_policy() {
   local p=()
   if ! get "orgs/${org}/actions/permissions"; then
-    if grep -q 'HTTP 403' "${ERRF}"; then
+    if [[ ! -s "${TOF}" ]] && grep -q 'HTTP 403' "${ERRF}"; then
       echo "SKIP org-actions-policy: needs admin:org"
     else
       report org-actions-policy "cannot read the Actions permissions"
@@ -154,7 +178,7 @@ check_pages() {
     return
   }
   while read -r r; do
-    if get "repos/${org}/${r}/pages" 2>/dev/null; then
+    if get "repos/${org}/${r}/pages"; then
       jq -e '.build_type == "workflow"' <<<"${RESP}" >/dev/null || p+=("${r} Pages build_type is not workflow")
     elif ! grep -q 'HTTP 404' "${ERRF}"; then
       p+=("cannot read the Pages of ${r}")
@@ -168,7 +192,7 @@ job_names() {
   local repo="$1" f
   get "repos/${org}/${repo}/contents/.github/workflows" || return 0
   while read -r f; do
-    gh api -H "Accept: application/vnd.github.raw" "repos/${org}/${repo}/contents/.github/workflows/${f}" 2>/dev/null |
+    get_quiet -H "Accept: application/vnd.github.raw" "repos/${org}/${repo}/contents/.github/workflows/${f}" |
       sed -nE 's/^    name:[[:space:]]*//p' | sed -E "s/[[:space:]]+\$//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"
   done < <(jq -r '.[] | select(.name | test("\\.ya?ml$")) | .name' <<<"${RESP}")
 }
@@ -214,7 +238,12 @@ check_release_bypass() {
   local rt
   rt="$(jq -c 'select(.name == "release-tags")' <<<"${rs}" 2>/dev/null)"
   if [[ -n "${rt}" ]] && { jq -e '(.bypass_actors // null) == null' <<<"${rt}" >/dev/null ||
-    { jq -e '.bypass_actors | length == 0' <<<"${rt}" >/dev/null && ! gh api user >/dev/null 2>&1; }; }; then
+    { jq -e '.bypass_actors | length == 0' <<<"${rt}" >/dev/null && ! get_quiet user >/dev/null; }; }; then
+    # A timeout of the owner check is no answer: never a SKIP.
+    if [[ -s "${TOF}" ]]; then
+      report release-tags-bypass
+      return
+    fi
     echo "SKIP release-tags-bypass: bypass actors are returned only to callers with write access to the ruleset (checked by the owner's token and applies)"
     return
   fi
@@ -315,6 +344,9 @@ check_merge_settings
 # Informational only (never changes the exit code): does the token's REST view of a repository include merge settings?
 if get "repos/${org}/infra" && [[ "$(jq -r '.allow_squash_merge' <<<"${RESP}")" != null ]]; then
   echo "INFO merge-settings-rest: visible"
+elif [[ -s "${TOF}" ]]; then
+  : >"${TOF}"
+  echo "INFO merge-settings-rest: unknown (timed out)"
 else
   echo "INFO merge-settings-rest: hidden"
 fi
