@@ -42,6 +42,7 @@ fmt:
 ifeq ($(ROOTS),)
 	@$(NO_ROOTS)
 else
+	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@git ls-files -z -- $(TF_DIRS) | grep -zE '\.(tf|tftest\.hcl|tfmock\.hcl)$$' | xargs -0 tofu fmt -check
 endif
 
@@ -103,9 +104,11 @@ names-check:
 	@scripts/names.sh check --report
 
 github-init:
+	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@tofu -chdir=github init -input=false
 
 github-apply:
+	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@scripts/github-apply.sh
 
 check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check

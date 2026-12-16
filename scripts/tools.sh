@@ -3,10 +3,12 @@
 #
 # Usage: scripts/tools.sh [--dry-run] install [name...]   install all pins, or just the named ones
 #        scripts/tools.sh list                            show the pins for this platform
+#        scripts/tools.sh -h | --help                     print the usage (exit 0); misuse exits 2
 #
 # Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only
 # then extracted. A mismatch aborts before anything lands in .tools. Python tools install from
 # hash-pinned requirements (tools/requirements/<name>.txt) into their own venv.
+# Downloads time out: 10 s to connect, 300 s in total. No retry.
 # Env overrides (used by the tests): PINS, TOOLS_DIR, TOOLS_PROTO (curl --proto, default =https).
 set -Eeuo pipefail
 
@@ -15,14 +17,18 @@ PINS="${PINS:-${ROOT}/tools/pins.tsv}"
 REQS="${REQS:-${ROOT}/tools/requirements}"
 TOOLS_DIR="${TOOLS_DIR:-${ROOT}/.tools}"
 DRY_RUN=false # only --dry-run sets it
-TMP="" PART=""
+TMP="" PART="" CURL_PID=""
 
 die() {
   echo "tools: $*" >&2
   exit 1
 }
-cleanup() { rm -rf "${TMP:-}" "${PART:-}"; }
+cleanup() {
+  [[ -z "${CURL_PID}" ]] || kill "${CURL_PID}" 2>/dev/null || true
+  rm -rf "${TMP:-}" "${PART:-}"
+}
 trap cleanup EXIT
+trap 'exit 143' TERM
 
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) PLATFORM=linux-amd64 ;;
@@ -119,7 +125,7 @@ install_uv() { # pkg
 }
 
 install_pin() { # uses NAME VER URL SHA
-  local dest file plug
+  local dest file plug rc
   case "${URL}" in
     uv:python)
       run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"
@@ -140,7 +146,13 @@ install_pin() { # uses NAME VER URL SHA
     else
       TMP="$(mktemp -d)"
       file="${TMP}/${URL##*/}"
-      curl -fsSL --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}"
+      # In the background so a SIGTERM is handled at once, not after the download ends.
+      curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
+      CURL_PID=$!
+      rc=0
+      wait "${CURL_PID}" || rc=$?
+      CURL_PID=""
+      [[ "${rc}" -eq 0 ]] || exit "${rc}"
       verify "${file}" "${SHA}"
       PART="${dest}.part"
       rm -rf "${PART}"
@@ -209,12 +221,20 @@ args=()
 for a in "$@"; do
   if [[ "${a}" == --dry-run ]]; then DRY_RUN=true; else args+=("${a}"); fi
 done
-set -- "${args[@]:-}"
+set -- ${args[@]+"${args[@]}"}
+usage="usage: tools.sh [--dry-run] install [name...] | list"
 case "${1:-}" in
+  -h | --help)
+    echo "${usage}"
+    echo "Installs the pinned dev toolchain into .tools, checking every download against its sha256."
+    ;;
   install)
     shift
     cmd_install "$@"
     ;;
   list) cmd_list ;;
-  *) die "usage: tools.sh [--dry-run] install [name...] | list" ;;
+  *)
+    echo "${usage}" >&2
+    exit 2
+    ;;
 esac

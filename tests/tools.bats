@@ -114,7 +114,6 @@ PY
   run grep -nE '\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([[:space:]]|$)|bash <\(|sh -c "\$\(curl' "${ROOT}/scripts/tools.sh" "${ROOT}/Makefile"
   [ "${status}" -ne 0 ]
   grep -q -- '--proto-redir =https' "${ROOT}/scripts/tools.sh"
-  grep -q 'trap cleanup EXIT' "${ROOT}/scripts/tools.sh"
 }
 
 @test "every shipped pin has a 64-hex sha256 or a hashed requirements file" {
@@ -213,8 +212,78 @@ PY
   run ! grep -vE '^[a-z0-9-]+ [^ ]+$' <<<"${out}"
 }
 
-@test "an unknown command prints the usage and exits 1" {
+@test "an unknown command prints the usage and exits 2" {
   run bash "${SCRIPT}" nope
-  [ "${status}" -eq 1 ]
+  [ "${status}" -eq 2 ]
   [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+}
+
+@test "-h and --help print the usage on stdout and exit 0" {
+  for f in -h --help; do
+    run --separate-stderr bash "${SCRIPT}" "${f}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [ -z "${stderr}" ]
+  done
+}
+
+@test "no command, --dry-run alone and an unknown command are usage errors (exit 2, stderr)" {
+  for a in "" "--dry-run" "bogus"; do
+    # shellcheck disable=SC2086 # an empty ${a} must give zero arguments
+    run --separate-stderr bash "${SCRIPT}" ${a}
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+  done
+}
+
+@test "downloads have a connect timeout and an overall timeout" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  mkdir "${D}/stubs"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${D}/curl.log" "$(command -v curl)" > "${D}/stubs/curl"
+  chmod +x "${D}/stubs/curl"
+  PATH="${D}/stubs:${PATH}" run bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  grep -q -- '--connect-timeout 10 --max-time 300' "${D}/curl.log"
+}
+
+@test "SIGTERM during a download exits 143 and removes the temporary directory" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  mkdir "${D}/stubs"
+  printf '#!/bin/sh\ntouch "%s/started"\nexec sleep 30\n' "${D}" > "${D}/stubs/curl"
+  chmod +x "${D}/stubs/curl"
+  PATH="${D}/stubs:${PATH}" bash "${SCRIPT}" install kind >/dev/null 2>&1 3>&- &
+  pid=$!
+  for _ in $(seq 100); do [ -e "${D}/started" ] && break; sleep 0.1; done
+  [ -e "${D}/started" ]
+  [ -n "$(ls -A "${D}/scratch")" ]
+  kill -TERM "${pid}"
+  rc=0
+  wait "${pid}" || rc=$?
+  [ "${rc}" -eq 143 ]
+  [ -z "$(ls -A "${D}/scratch")" ]
+}
+
+@test "targets that run tofu create the plugin cache directory first" {
+  W="${D}/clone"
+  mkdir -p "${W}/modules/m" "${W}/github" "${W}/.tools/bin"
+  cp "${ROOT}/Makefile" "${W}/"
+  echo 'a = 1' > "${W}/modules/m/a.tf"
+  echo 'a = 1' > "${W}/github/b.tf"
+  # shellcheck disable=SC2016 # the stub body is literal
+  printf '#!/bin/sh\n[ -d "$TF_PLUGIN_CACHE_DIR" ] || { echo "Error: The specified plugin cache dir $TF_PLUGIN_CACHE_DIR cannot be opened" >&2; exit 1; }\n' > "${W}/.tools/bin/tofu"
+  chmod +x "${W}/.tools/bin/tofu"
+  git -C "${W}" init -q
+  git -C "${W}" add -A
+  for t in fmt github-init tofu-validate; do
+    rm -rf "${W}/.tools/tf-plugin-cache"
+    run make -C "${W}" "${t}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"no OpenTofu roots yet"* ]]
+    [ -d "${W}/.tools/tf-plugin-cache" ]
+  done
+  [[ "${output}" == *"==> tofu-validate"* ]]
+  # github-apply needs a token and a terminal, so check the recipe: the directory is made before the script runs.
+  run awk '/^github-apply:/ {on=1; next} on && /^[^\t]/ {exit} on && /mkdir -p .*TF_PLUGIN_CACHE_DIR/ {m=1} on && /scripts\/github-apply.sh/ {exit !m}' "${W}/Makefile"
+  [ "${status}" -eq 0 ]
 }
