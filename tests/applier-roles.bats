@@ -6,6 +6,7 @@
 # Why each role is there: docs/operations/ci-applier-roles.md.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 # Every IAM grant resource type that may appear in a tree, and the iam_admin_roles entry whose binding grants
 # through it. "-" means no applier role administers it (the type is switched off in the root that calls it).

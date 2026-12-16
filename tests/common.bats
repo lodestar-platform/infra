@@ -5,6 +5,7 @@
 # Each case runs a scratch script in a clean environment (env -i), so no setting of the caller leaks in.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

@@ -5,6 +5,7 @@
 # No test runs a bare make or a gate: a default goal of check would run bats and recurse.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() { cd "${BATS_TEST_DIRNAME}/.." || return 1; }
 

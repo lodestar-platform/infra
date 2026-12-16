@@ -4,6 +4,7 @@
 # outputs stay until 2027-01-15, deprecated, so the keys of the map are exactly the old output names.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

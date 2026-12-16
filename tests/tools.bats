@@ -4,6 +4,7 @@
 # (TOOLS_PROTO=file lets curl read them); nothing here touches the network.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
@@ -318,4 +319,15 @@ PY
   run bash "${SCRIPT}" -h
   [[ "${output}" == *"--verbose"* ]]
   run ! grep -nE '\{[a-z_]+\}>|@Q' "${SCRIPT}"
+}
+
+@test "a bad INFRA_VERBOSE exits 2 and names it; 0 is off" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  for v in 2 maybe; do
+    run --separate-stderr env INFRA_VERBOSE="${v}" bash "${SCRIPT}" install kind
+    [ "${status}" -eq 2 ]
+    [[ "${stderr}" == *"INFRA_VERBOSE=${v}: use 1 or 0"* ]]
+  done
+  run --separate-stderr env INFRA_VERBOSE=0 bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
 }

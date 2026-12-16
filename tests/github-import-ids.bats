@@ -3,6 +3,7 @@
 # scripts/github-import-ids.sh against a stub gh on PATH: nothing here reaches GitHub.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
@@ -358,7 +359,7 @@ STUB
   cmp "${D}/github/imports.local.tf" "${D}/plain.tf"
   [[ "${stderr}" == *"▷ gh api orgs/o/repos --paginate --jq"* ]]
   [[ "${stderr}" == *"▷ gh api repos/o/infra/rulesets"* ]]
-  [[ "${stderr}" == *"▷ tofu -chdir="*" validate -no-color"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir=github validate -no-color"* ]]
   PATH="${D}/bin:${PATH}" REDACT_T=deploy run --separate-stderr "${D}/s/github-import-ids.sh" -v o
   [[ "${stderr}" == *"▷ gh api 'repos/o/***/rulesets'"* ]]
 }

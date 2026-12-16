@@ -5,6 +5,7 @@
 #   ADMIN, APPVAR  what the stub answers for the first admin id and for RELEASE_APP_ID ("" answers nothing)
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   S="${BATS_TEST_DIRNAME}/../scripts/ci-github-inputs.sh"

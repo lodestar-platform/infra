@@ -5,6 +5,7 @@
 # Each case runs in `env -i bash -c` so no TF_VAR_* or REDACT_* of the caller leaks in, and so exports are visible.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   LIB="${BATS_TEST_DIRNAME}/../scripts/lib/redaction.sh"

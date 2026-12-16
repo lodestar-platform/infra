@@ -4,6 +4,7 @@
 # The stub answers `gh api <path>` from $D/api/<path with / ? = replaced by _>; a file named <that>.403 answers 403.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;

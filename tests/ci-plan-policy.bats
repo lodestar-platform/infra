@@ -5,6 +5,7 @@
 # Every fixture carries SENTINEL-VALUE-DO-NOT-PRINT in its attribute values; no path may print it.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

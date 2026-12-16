@@ -7,6 +7,7 @@
 # style rules hold (no comments, braced variables, printf, an Expect line after every block, no real values).
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"

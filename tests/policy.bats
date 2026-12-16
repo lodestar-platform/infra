@@ -6,6 +6,7 @@
 #   CK_RC    the stub's exit code (default 1, as checkov exits when it has findings)
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   SCRIPT="${BATS_TEST_DIRNAME}/../scripts/policy.sh"

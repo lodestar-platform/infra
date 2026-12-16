@@ -4,6 +4,7 @@
 # scripts/github-apply.sh against stub gh and tofu on PATH: nothing here reaches GitHub or a backend.
 
 bats_require_minimum_version 1.5.0
+load clean-env
 
 setup() {
   # github-apply.sh runs on a person's terminal, never in CI. On the GitHub runner GITHUB_ACTIONS=true would make the

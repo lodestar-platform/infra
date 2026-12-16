@@ -2,6 +2,8 @@
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-changed.sh: which root's plan a pull request's changed files trigger.
 
+load clean-env
+
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
   SCRIPT="${ROOT}/scripts/ci-changed.sh"
