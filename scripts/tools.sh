@@ -15,7 +15,7 @@
 #
 # Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only then extracted. A
 # mismatch aborts before anything lands in .tools. Python tools install from hash-pinned requirements
-# (tools/requirements/<name>.txt) into their own venv. Downloads time out: 10 s to connect, 300 s in total. curl
+# (tools/requirements/<name>.txt) into their own venv. Downloads time out: 10 s to connect, 300 s per try. curl
 # itself retries a transient error (a timeout, or HTTP 408, 429, 500, 502, 503, 504) 3 times, 5 s apart; a 404 is not
 # retried. The sha256 check stays the only trust.
 # stdout: data (for `list`: one `<name> <version>` line per pin; `install` prints progress for people); errors go to

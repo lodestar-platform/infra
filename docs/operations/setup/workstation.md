@@ -83,7 +83,7 @@ a system path.
 
 `scripts/tools.sh -h` (or `--help`) prints the script's header (purpose, usage, environment variables and exit codes) and exits 0.
 A missing or unknown command, or `--dry-run` alone, prints it on stderr and exits 2; any other failure exits 1.
-Each download gives up after 10 seconds without a connection or 300 seconds in total, and a transient error (a timeout, or HTTP 408, 429, 500, 502, 503, 504) is retried by curl 3 times, 5 seconds apart; a 404 is not. If it still fails, run `make tools` again.
+Each download try gives up after 10 seconds without a connection or 300 seconds in all, and a transient error (a timeout, or HTTP 408, 429, 500, 502, 503, 504) is retried by curl 3 times, 5 seconds apart; a 404 is not. If it still fails, run `make tools` again.
 
 ### 1.3 GitHub CLI and login
 
