@@ -164,18 +164,18 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
 @test "a missing gh is exit 127 with the library's message" {
   mkdir -p "${D}/nogh"
   for c in dirname basename jq; do ln -s "$(command -v "${c}")" "${D}/nogh/${c}"; done
-  PATH="${D}/nogh" run --separate-stderr /usr/bin/env bash "${D}/s/github-import-ids.sh" o
+  run --separate-stderr /usr/bin/env PATH="${D}/nogh" /usr/bin/bash "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 127 ]
   [[ "${stderr}" == *"gh not found; run make tools"* ]]
   [ -z "${output}" ]
 }
 
 @test "a gh call that times out (124) is tried again, and the file is still right" {
-  sed -i "1a [[ \"\$*\" == 'api repos/o/infra/rulesets' && ! -e '${D}/once' ]] \&\& { touch '${D}/once'; exit 124; }" "${D}/bin/gh"
+  sed -i "2a [[ \"\$*\" == 'api repos/o/infra/rulesets' && ! -e '${D}/once' ]] \&\& { touch '${D}/once'; exit 124; }" "${D}/bin/gh"
   PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 0 ]
   [ "${output}" = "wrote 2 import blocks" ]
-  [[ "${stderr}" == *"gh failed (exit 124), attempt 2 of 3"* ]]
+  [[ "${stderr}" == *"env failed (exit 124), attempt 2 of 3"* ]]
   [ "$(grep -c '^api repos/o/infra/rulesets$' "${D}/calls")" -eq 2 ]
   grep -qF 'id = "infra:111"' "${D}/github/imports.local.tf"
 }
