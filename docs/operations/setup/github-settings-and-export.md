@@ -125,7 +125,7 @@ scripts/github-import-ids.sh "<org>"
 
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored), as the only line on stdout (`wrote N import blocks`). Messages go to stderr; `-h` prints the usage.
 
-The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `github-import-ids.sh: ✗ cannot list ...` on stderr and exit 1; a missing `gh` or `jq` is exit 127, an unknown option exit 2. Each read has a 60 s limit: one that times out is tried again (up to 3 tries) with `⚠ env failed (exit 124), attempt 2 of 3 in 10s` on stderr, and an HTTP error is never retried (see the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
+The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `github-import-ids.sh: ✗ cannot list ...` on stderr and exit 1; a missing `gh` or `jq` is exit 127, an unknown option exit 2. Each read has a 60 s limit: one that times out is tried again (up to 3 tries) with `⚠ gh failed (exit 124), attempt 2 of 3 in 10s` on stderr, a timeout that persists is an error (`timed out listing ...`, even on a private repository), and an HTTP error is never retried (see the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
 
 ### 9.1 The vars-file
 
