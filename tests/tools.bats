@@ -248,6 +248,19 @@ PY
   grep -q -- '--connect-timeout 10 --max-time 300' "${D}/curl.log"
 }
 
+@test "downloads retry a transient error with curl's own retry, never every error" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  mkdir "${D}/stubs"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${D}/curl.log" "$(command -v curl)" > "${D}/stubs/curl"
+  chmod +x "${D}/stubs/curl"
+  PATH="${D}/stubs:${PATH}" run --separate-stderr env INFRA_VERBOSE=1 bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  grep -q -- '--retry 3 --retry-delay 5 --retry-connrefused' "${D}/curl.log"
+  ! grep -q -- '--retry-all-errors' "${D}/curl.log"
+  [[ "${stderr}" == *"--retry 3 --retry-delay 5 --retry-connrefused"* ]]
+  [[ "${stderr}" != *"--retry-all-errors"* ]]
+}
+
 @test "SIGTERM during a download exits 143 and removes the temporary directory" {
   pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
   mkdir "${D}/stubs"
@@ -299,7 +312,7 @@ PY
   run --separate-stderr bash "${SCRIPT}" --verbose install kind
   [ "${status}" -eq 0 ]
   [ "${output}" = "${plain}" ]
-  [[ "${stderr}" == *"▷ curl -fsSL --connect-timeout 10"*"file://"* ]]
+  [[ "${stderr}" == *"▷ curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10"*"file://"* ]]
   rm -rf "${TOOLS_DIR}"
   run --separate-stderr env INFRA_VERBOSE=1 INFRA_ASCII=1 bash "${SCRIPT}" install kind
   [[ "${stderr}" == *"< curl -fsSL"* ]]
