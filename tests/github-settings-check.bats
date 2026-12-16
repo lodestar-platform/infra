@@ -427,3 +427,12 @@ nocurl() {
   grep -q '^unset GH_REPO$' "${f}"
   if grep -v '^ *#' "${f}" | grep -q 'gh() '; then false; fi
 }
+
+@test "merge-settings-rest: a read that times out is 'unknown (timed out)', not hidden, and the exit code is unchanged" {
+  : > "${A}/repos_o_infra.timeout"
+  run_split
+  [ "${status}" -eq 0 ]
+  [ "${lines[-1]}" = 'INFO merge-settings-rest: unknown (timed out)' ]
+  run ! grep -q 'hidden' <<<"${output}"
+  [ "$(grep -c '^repos_o_infra$' "${CALLS}")" -eq 3 ]
+}
