@@ -6,7 +6,7 @@ resource "google_compute_network" "this" {
   routing_mode            = "REGIONAL"
 }
 
-resource "google_compute_subnetwork" "this" {
+resource "google_compute_subnetwork" "nodes" {
   project                  = var.project_id
   name                     = var.subnet_name
   region                   = var.region
