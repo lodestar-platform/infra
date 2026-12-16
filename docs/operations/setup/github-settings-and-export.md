@@ -95,7 +95,7 @@ result step
 ✓ 6 checks passed (95s)
 ```
 
-**The after-check.** After a successful apply the script runs one more read-only plan with the same inputs and `-detailed-exitcode`; a state is only done when that plan is empty. It costs one more state read plus the GitHub reads of a plan, about as long as the first plan (the table shows the total time). It does not run when you decline, when the policy hits, or when the apply fails.
+**The after-check.** After a successful apply the script runs one more read-only plan with the same inputs and `-detailed-exitcode`; the apply counts as done only when that plan is empty. It costs one more state read plus the GitHub reads of a plan, about as long as the first plan (the table shows the total time). It does not run when you decline, when the policy hits, or when the apply fails.
 
 | Line | Meaning | Exit |
 | --- | --- | --- |
