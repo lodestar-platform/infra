@@ -117,6 +117,7 @@ fi
 echo # the line break after the answer, on stdout as before
 if [[ "${declined}" -ne 0 ]]; then
   echo "Not applied."
+  summary
   exit 0
 fi
 pass "confirm: ${word} typed"
@@ -129,7 +130,7 @@ pass "apply: the saved plan applied"
 # S61: the apply is checked, not trusted. A second read-only plan with the same inputs must show no changes: 0 clean, 2 changes left, 1 or a timeout a failed check.
 step "after-check"
 rc=0
-retry --attempts 1 --timeout 900 -- tofu -chdir="${root}/github" plan -no-color -input=false -detailed-exitcode >"${work}/after.txt" || rc=$?
+retry --attempts 1 --timeout 900 -- tofu -chdir="${root}/github" plan -no-color -input=false -lock=false -detailed-exitcode >"${work}/after.txt" || rc=$?
 case "${rc}" in
   0) pass "after-check: no changes" ;;
   2)

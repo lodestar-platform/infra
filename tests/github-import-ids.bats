@@ -300,7 +300,7 @@ STUB
 
 @test "after-check: the tool check names tofu, and the script validates through retry --only-timeouts" {
   grep -q '^need_cmd gh jq tofu$' "${ROOT}/scripts/github-import-ids.sh"
-  grep -q 'retry --only-timeouts --timeout 120 --attempts 3 -- tofu .*init -backend=false' "${ROOT}/scripts/github-import-ids.sh"
+  grep -q 'retry --only-timeouts .*--timeout 120 --attempts 3 -- tofu .*init -backend=false' "${ROOT}/scripts/github-import-ids.sh"
   grep -q 'retry --attempts 1 --timeout 120 -- tofu .*validate' "${ROOT}/scripts/github-import-ids.sh"
 }
 

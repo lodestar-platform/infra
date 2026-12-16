@@ -12,7 +12,7 @@
 # Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan
 # answers 403); any other failed read is an error. The file is written to a temp file and renamed over the target
 # only after every call succeeded and the blocks written equal the objects found, so a failed run keeps the old file.
-# Then `tofu validate` of the github root (init -backend=false into a temporary TF_DATA_DIR: no backend, no state, no variables; a validate failure leaves the new file in place and exits 1).
+# Then `tofu validate` of the github root (init -backend=false into a temporary TF_DATA_DIR: no backend, no state, no variables; a validate failure or timeout (120 s) puts the old file back, or removes the new one, and exits 1).
 # The `github-pages` environment is created by GitHub Pages and is not managed.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -85,23 +85,33 @@ done <<<"${repos}"
 } >"${tmp}"
 wrote="$(grep -c '^    "' "${tmp}")" || wrote=0
 [[ "${wrote}" -eq "${expected}" ]] || die "import blocks: wrote ${wrote}, expected ${expected}"
-chmod 644 "${tmp}" # mktemp makes it 600; keep the mode a plain redirect gave
-mv "${tmp}" "${out}"
 
 # Validate the github root with the new file in place. The root is not initialized when this runs (CI and github-apply.sh run it before init), so
 # init into a temporary TF_DATA_DIR with no backend (providers only, a network read): the real backend and state are never touched.
+# The init needs no imports file, so it runs first; a failed validate (or a timeout) puts the old file back, or removes the new one.
 root="${here}/../github"
 data="$(mktemp -d "${TMPDIR:-/tmp}/github-import-ids.XXXXXX")"
 cleanup_add "${data}"
+export TF_DATA_DIR="${data}" # this script runs no other tofu
 [[ -z "${TF_PLUGIN_CACHE_DIR:-}" ]] || mkdir -p "${TF_PLUGIN_CACHE_DIR}"
-retry --only-timeouts --timeout 120 --attempts 3 -- env "TF_DATA_DIR=${data}" tofu "-chdir=${root}" init -backend=false -input=false -no-color -lockfile=readonly >"${data}/init.log" 2>&1 ||
+retry --only-timeouts --stderr-to "${data}/init.err" --timeout 120 --attempts 3 -- tofu "-chdir=${root}" init -backend=false -input=false -no-color -lockfile=readonly >"${data}/init.log" ||
   {
-    cat "${data}/init.log" >&2
+    cat "${data}/init.log" "${data}/init.err" >&2
     die "tofu init -backend=false failed for the github root"
   }
-env "TF_DATA_DIR=${data}" tofu "-chdir=${root}" validate -no-color >"${data}/validate.log" 2>&1 ||
-  {
-    cat "${data}/validate.log" >&2
-    die "tofu validate failed for the github root"
-  }
+had_old=0
+if [[ -e "${out}" ]]; then
+  cp -p "${out}" "${data}/imports.local.tf.old"
+  had_old=1
+fi
+chmod 644 "${tmp}" # mktemp makes it 600; keep the mode a plain redirect gave
+mv "${tmp}" "${out}"
+rc=0
+retry --attempts 1 --timeout 120 -- tofu "-chdir=${root}" validate -no-color >"${data}/validate.log" 2>&1 || rc=$?
+if [[ "${rc}" -ne 0 ]]; then
+  cat "${data}/validate.log" >&2
+  if [[ "${had_old}" -eq 1 ]]; then cp -p "${data}/imports.local.tf.old" "${out}"; else rm -f "${out}"; fi
+  [[ "${rc}" -ne 124 && "${rc}" -ne 137 ]] || die "tofu validate timed out for the github root; the previous imports file is back (or none was written)"
+  die "tofu validate failed for the github root; the previous imports file is back (or none was written)"
+fi
 echo "wrote ${wrote} import blocks"
