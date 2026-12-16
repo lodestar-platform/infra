@@ -81,6 +81,10 @@ tofu version
 Expect: `OpenTofu v1.13.9`. Why `PATH` is set again in each new terminal: the tools live in the folder, not in
 a system path.
 
+`scripts/tools.sh -h` (or `--help`) prints the usage and exits 0. A missing or unknown command, or `--dry-run`
+alone, prints the usage on stderr and exits 2; any other failure exits 1. Each download gives up after 10
+seconds without a connection or 300 seconds in total, and is not retried: run `make tools` again.
+
 ### 1.3 GitHub CLI and login
 
 `gh` is installed from GitHub's package repository (<https://cli.github.com/>), or with your package manager.
