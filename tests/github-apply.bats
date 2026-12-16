@@ -304,9 +304,18 @@ JSON
   run ! grep -q 'This plan destroys' <<<"${out}"
 }
 
-@test "--allow-destroy leaves the other ALLOW_* false: a privileged-IAM hit still exits 3" {
+@test "--allow-destroy leaves the other INFRA_ALLOW_* false: a privileged-IAM hit still exits 3" {
   echo '{"format_version":"1.2","resource_changes":[{"address":"google_service_account_key.k","type":"google_service_account_key","change":{"actions":["create"]}}]}' > "${PLAN_JSON}"
   run_apply_tty apply --allow-destroy
+  [ "${status}" -eq 3 ]
+  grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
+  run ! grep -q ' apply ' "${TOFU_LOG}"
+}
+
+@test "a caller's INFRA_ALLOW_* =true never reaches the guard: a destroy plan without --allow-destroy still exits 3" {
+  env_plan
+  export INFRA_ALLOW_DESTROY=true INFRA_ALLOW_GITHUB_DESTROY=true INFRA_ALLOW_PRIVILEGED_IAM=true INFRA_ALLOW_IDENTITY_CHANGE=true
+  run_apply_tty destroy
   [ "${status}" -eq 3 ]
   grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
   run ! grep -q ' apply ' "${TOFU_LOG}"

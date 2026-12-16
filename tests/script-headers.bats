@@ -75,7 +75,7 @@ check_header() {
     for c in 129 130 143; do has_code "$(section "${n}" 'Exit codes: ')" "${c}" || { echo "${n}: Exit codes: lacks ${c}"; return 1; }; done
   fi
   # every UPPER_SNAKE name the code reads and nothing assigns (INFRA_* included) is in Env:
-  for v in $(env_reads "${n}") $(code "${n}" | grep -oE 'INFRA_[A-Z]+' | sort -u); do
+  for v in $(env_reads "${n}") $(code "${n}" | grep -oE 'INFRA_[A-Z][A-Z_]*[A-Z]' | sort -u); do
     section "${n}" 'Env: ' | grep -qw -- "${v}" || { echo "${n}: Env: lacks ${v}"; return 1; }
   done
   # 120 columns or fewer (characters, not bytes: the ▷ glyph is one)
@@ -148,7 +148,7 @@ check_help() {
 }
 
 @test "github-settings-check: header has a purpose, Usage, Env and Exit codes; a data script; -h prints it; misuse exits 2" {
-  check_header github-settings-check GH_TOKEN MERGE_SETTINGS PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
+  check_header github-settings-check GH_TOKEN INFRA_MERGE_SETTINGS INFRA_PUBLIC_IMAGES GH_REPO INFRA_ASCII NO_COLOR GITHUB_ACTIONS
   grep -q '^# stdout: data' "${ROOT}/scripts/github-settings-check.sh"
   check_standard github-settings-check S03
   check_help github-settings-check --bogus

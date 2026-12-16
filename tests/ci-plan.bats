@@ -255,7 +255,7 @@ JSON
 
 @test "every leaf of a structured input is masked before tofu runs, and owner and repo too" {
   TF_VAR_services="$(services_json)"
-  export TF_VAR_services CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services INFRA_MASK_JSON=TF_VAR_services
   run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 0 ]
   for leaf in shop-SENTINEL acme-SENTINEL/shop-SENTINEL 424242 777 repo:acme-SENTINEL@424242/shop-SENTINEL@777 \
@@ -267,7 +267,7 @@ JSON
 
 @test "the leaves are redacted from an error line, and the unmasked JSON is never printed" {
   TF_VAR_services="$(services_json)"
-  export TF_VAR_services CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services INFRA_MASK_JSON=TF_VAR_services
   TOFU_FAIL=leaf run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 1 ]
   out="$(grep -v '^::add-mask::' <<<"${output}")"
@@ -276,20 +276,20 @@ JSON
 }
 
 @test "invalid JSON in a masked input fails without printing it" {
-  export TF_VAR_services="not json SENTINEL-BAD" CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services="not json SENTINEL-BAD" INFRA_MASK_JSON=TF_VAR_services
   run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 1 ]
   run ! grep -q 'SENTINEL' <<<"${output}"
 }
 
-@test "without CI_MASK_JSON nothing is masked" {
+@test "without INFRA_MASK_JSON nothing is masked" {
   run "${SCRIPT}" "${D}/summary.md"
   run ! grep -q '::add-mask::' <<<"${output}"
 }
 
 @test "the summary file is redacted: a TF_VAR value and a leaf inside an address" {
   TF_VAR_services="$(services_json)"
-  export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_ADDR=1
+  export TF_VAR_services INFRA_MASK_JSON=TF_VAR_services TOFU_ADDR=1
   run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 0 ]
   grep -qxF -- '- module.x.this["***:pull_request"]: create' "${D}/summary.md"
@@ -298,20 +298,20 @@ JSON
 
 @test "masking happens before tofu init" {
   TF_VAR_services="$(services_json)"
-  export TF_VAR_services CI_MASK_JSON=TF_VAR_services TOFU_NEED_MASK=1
+  export TF_VAR_services INFRA_MASK_JSON=TF_VAR_services TOFU_NEED_MASK=1
   run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 0 ]
 }
 
 @test "the escaped forms of a dotted repository name are masked" {
-  export TF_VAR_services='{"a":{"github_repository":"own/my.repo"}}' CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services='{"a":{"github_repository":"own/my.repo"}}' INFRA_MASK_JSON=TF_VAR_services
   run "${SCRIPT}" "${D}/summary.md"
   grep -qxF '::add-mask::my\.repo' <<<"${output}"
   grep -qxF '::add-mask::my\\.repo' <<<"${output}"
 }
 
-@test "with CI_PLAN_OUT and CI_PLAN_JSON the plan file and its JSON are kept there" {
-  CI_PLAN_OUT="${D}/kept.tfplan" CI_PLAN_JSON="${D}/kept.json" run "${SCRIPT}" "${D}/summary.md"
+@test "with INFRA_PLAN_OUT and INFRA_PLAN_JSON the plan file and its JSON are kept there" {
+  INFRA_PLAN_OUT="${D}/kept.tfplan" INFRA_PLAN_JSON="${D}/kept.json" run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 0 ]
   [ "$(cat "${D}/kept.tfplan")" = opaque ]
   jq -e '.resource_changes | length == 6' "${D}/kept.json"
@@ -329,11 +329,11 @@ JSON
   run ! grep -q '##\|<\|&' "${D}/summary.md"
 }
 
-@test "CI_PLAN_OUT and CI_PLAN_JSON must be absolute paths" {
-  CI_PLAN_OUT=rel.tfplan run "${SCRIPT}" "${D}/summary.md"
+@test "INFRA_PLAN_OUT and INFRA_PLAN_JSON must be absolute paths" {
+  INFRA_PLAN_OUT=rel.tfplan run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 1 ]
   grep -qF 'must be absolute paths' <<<"${output}"
-  CI_PLAN_JSON=rel.json run "${SCRIPT}" "${D}/summary.md"
+  INFRA_PLAN_JSON=rel.json run "${SCRIPT}" "${D}/summary.md"
   [ "${status}" -eq 1 ]
 }
 

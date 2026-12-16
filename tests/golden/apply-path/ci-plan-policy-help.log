@@ -1,6 +1,6 @@
 Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
 Checks `tofu show -json` output against the policy guards and appends one line per hit to <summary-file>;
 stdout gets the hit count only.
-Env: CI_MASK_JSON, ALLOW_DESTROY, ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE (true|false),
+Env: INFRA_MASK_JSON, INFRA_ALLOW_DESTROY, INFRA_ALLOW_GITHUB_DESTROY, INFRA_ALLOW_PRIVILEGED_IAM, INFRA_ALLOW_IDENTITY_CHANGE (true|false),
 TF_VAR_*, REDACT_*.
 Exit: 0 no unallowed hit; 1 unreadable JSON or bad input; 3 a hit that is not allowed.

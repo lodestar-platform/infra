@@ -24,8 +24,8 @@ setup() {
   : > "${D}/gh-output"
   : > "${D}/gh-env"
   export PATH="${ROOT}/.tools/bin:${PATH}" HOME="${D}/home" TF_PLUGIN_CACHE_DIR="${D}/cache" TF_CLI_CONFIG_FILE="${D}/cli.rc"
-  export RUNNER_TEMP="${D}/rt" GITHUB_OUTPUT="${D}/gh-output" GITHUB_ENV="${D}/gh-env" CI_PLAN_DIR="${D}/root"
-  unset CI_MASK_JSON CI_PLAN_OUT CI_PLAN_JSON TF_VAR_v TF_VAR_tick
+  export RUNNER_TEMP="${D}/rt" GITHUB_OUTPUT="${D}/gh-output" GITHUB_ENV="${D}/gh-env" INFRA_PLAN_DIR="${D}/root"
+  unset INFRA_MASK_JSON INFRA_PLAN_OUT INFRA_PLAN_JSON TF_VAR_v TF_VAR_tick
   cat > "${D}/root/main.tf" <<'TF'
 terraform {
   encryption {
@@ -71,7 +71,7 @@ vars() { printf 'v = "%s"\ntick = %s\n' "$1" "$2" > "${D}/root/x.auto.tfvars"; }
 
 # plan <plan-file>: ci-plan.sh with the plan kept at that path; asserts the plan is an encrypted plan.
 plan() {
-  CI_PLAN_OUT="$1" CI_PLAN_JSON="${D}/plan.json" run "${ROOT}/scripts/ci-plan.sh" "${D}/plan-summary.md"
+  INFRA_PLAN_OUT="$1" INFRA_PLAN_JSON="${D}/plan.json" run "${ROOT}/scripts/ci-plan.sh" "${D}/plan-summary.md"
   [ "${status}" -eq 0 ]
   "${ROOT}/scripts/ci-plan-encrypted.sh" "$1"
 }

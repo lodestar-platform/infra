@@ -274,6 +274,14 @@ conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violation
   [[ "${output}" == *"violations,"*"excepted (report only)"* ]]
 }
 
+@test "the tree has no N3.4 violation outside scripts/tools.sh (I8f1)" {
+  cd "${ROOT}"
+  run --separate-stderr scripts/names.sh check --report
+  [ "${status}" -eq 0 ]
+  rest="$(grep -E '^names: N3\.4 ' <<<"${output}" | grep -v '^names: N3\.4 scripts/tools\.sh:' || true)"
+  [ -z "${rest}" ]
+}
+
 # --- S95 (I7a) ---------------------------------------------------------------------------------------------------------------------
 @test "--verbose prints a ▷ line for each git read on stderr; without it none; stdout is identical" {
   put scripts/probe-it.sh

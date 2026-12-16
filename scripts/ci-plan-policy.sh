@@ -12,7 +12,7 @@
 #   destroy              any delete, including the delete half of a replace;
 #   github-destroy      any delete (a replace included) of a github_* resource: a GitHub setting, never a cloud resource (a delete of
 #                        github_repository_pages unpublishes the site); it replaces the destroy hit for those types and only
-#                        ALLOW_GITHUB_DESTROY allows it (ALLOW_DESTROY does not);
+#                        INFRA_ALLOW_GITHUB_DESTROY allows it (INFRA_ALLOW_DESTROY does not);
 #   deletion-protection  deletion_protection going from true to false or to unknown;
 #   privileged-iam       an IAM member, binding or policy (any scope) created, changed or deleted with a role in
 #                        scripts/ci-privileged-roles.txt; a project-level roles/secretmanager.secretAccessor grant
@@ -34,11 +34,11 @@
 # A role that is unknown at plan time counts as privileged and is printed as "(unknown role)".
 # Only addresses, actions and role names from the list are written, never an attribute value; every line goes
 # through redaction::redact() (scripts/lib/redaction.sh). If the JSON can't be read, a fixed message is printed and it exits 1.
-# Env: CI_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
-# line), ALLOW_DESTROY (destroy, deletion-protection), ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE: true|false.
+# Env: INFRA_MASK_JSON (redaction::mask_json in scripts/lib/redaction.sh: its leaves are masked in this step and redacted from every
+# line), INFRA_ALLOW_DESTROY (destroy, deletion-protection), INFRA_ALLOW_GITHUB_DESTROY, INFRA_ALLOW_PRIVILEGED_IAM, INFRA_ALLOW_IDENTITY_CHANGE: true|false.
 # Exits 3 when a hit isn't allowed, 0 otherwise. Each allow_* set to true is printed in the summary.
-# Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
-# true|false, invalid CI_MASK_JSON, or a missing argument; 3 a hit that no allow input lets through.
+# Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an INFRA_ALLOW_* value other than
+# true|false, invalid INFRA_MASK_JSON, or a missing argument; 3 a hit that no allow input lets through.
 #
 # stdout: for people (the `policy: N hits` line and ::error:: lines; the hits go to the summary file)
 #
@@ -55,7 +55,7 @@ case "${1:-}" in
 Usage: scripts/ci-plan-policy.sh <plan-json> <summary-file>
 Checks `tofu show -json` output against the policy guards and appends one line per hit to <summary-file>;
 stdout gets the hit count only.
-Env: CI_MASK_JSON, ALLOW_DESTROY, ALLOW_GITHUB_DESTROY, ALLOW_PRIVILEGED_IAM, ALLOW_IDENTITY_CHANGE (true|false),
+Env: INFRA_MASK_JSON, INFRA_ALLOW_DESTROY, INFRA_ALLOW_GITHUB_DESTROY, INFRA_ALLOW_PRIVILEGED_IAM, INFRA_ALLOW_IDENTITY_CHANGE (true|false),
 TF_VAR_*, REDACT_*.
 Exit: 0 no unallowed hit; 1 unreadable JSON or bad input; 3 a hit that is not allowed.
 EOF_USAGE
@@ -70,7 +70,7 @@ here="$(dirname "${BASH_SOURCE[0]}")"
 . "${here}/lib/redaction.sh"
 redaction::mask_json
 
-for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
+for v in INFRA_ALLOW_DESTROY INFRA_ALLOW_GITHUB_DESTROY INFRA_ALLOW_PRIVILEGED_IAM INFRA_ALLOW_IDENTITY_CHANGE; do
   case "${!v:-false}" in true | false) ;; *)
     echo "::error::${v} must be true or false"
     exit 1
@@ -133,18 +133,18 @@ hits="$(jq -sr --rawfile roles "${here}/ci-privileged-roles.txt" "${REDACTION_SA
 block=0
 while IFS=$'\t' read -r guard _; do
   case "${guard}" in
-    github-destroy) allow="${ALLOW_GITHUB_DESTROY:-false}" ;;
-    destroy | deletion-protection) allow="${ALLOW_DESTROY:-false}" ;;
-    privileged-iam) allow="${ALLOW_PRIVILEGED_IAM:-false}" ;;
-    identity) allow="${ALLOW_IDENTITY_CHANGE:-false}" ;;
+    github-destroy) allow="${INFRA_ALLOW_GITHUB_DESTROY:-false}" ;;
+    destroy | deletion-protection) allow="${INFRA_ALLOW_DESTROY:-false}" ;;
+    privileged-iam) allow="${INFRA_ALLOW_PRIVILEGED_IAM:-false}" ;;
+    identity) allow="${INFRA_ALLOW_IDENTITY_CHANGE:-false}" ;;
     *) continue ;;
   esac
   [[ "${allow}" == true ]] || block=1
 done <<<"${hits}"
 
 {
-  for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do
-    if [[ "${!v:-false}" == true ]]; then echo "- \`${v,,}\` used"; fi
+  for v in INFRA_ALLOW_DESTROY INFRA_ALLOW_GITHUB_DESTROY INFRA_ALLOW_PRIVILEGED_IAM INFRA_ALLOW_IDENTITY_CHANGE; do
+    if [[ "${!v:-false}" == true ]]; then w="${v#INFRA_}" && echo "- \`${w,,}\` used"; fi
   done
   if [[ -n "${hits}" ]]; then
     printf '%s\n' '```text'

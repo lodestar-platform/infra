@@ -3,13 +3,14 @@
 #
 # Usage: GITHUB_TOKEN=<token> scripts/github-apply.sh [--allow-destroy] [-v|--verbose]     (make github-apply)
 #        scripts/github-apply.sh -h | --help                                              (this text on stdout, exit 0)
-#   --allow-destroy  let a planned delete of GitHub objects through (sets only ALLOW_GITHUB_DESTROY)
+#   --allow-destroy  let a planned delete of GitHub objects through (sets only INFRA_ALLOW_GITHUB_DESTROY)
 #   -v, --verbose    print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
 # Env: GITHUB_TOKEN (required: a short-lived, fine-grained write token limited to the organization; github/README.md),
 # TF_VAR_state_bucket and TF_VAR_state_kms_key_id (or github/*.local.tfvars) for the state, GITHUB_APPLY_SHOW_FULL (1
 # prints the full plan, IDs included), TMPDIR, TF_PLUGIN_CACHE_DIR (read by github-import-ids.sh), INFRA_VERBOSE,
-# INFRA_BANNER, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's). It sets every ALLOW_* itself
-# (false), so a caller's values never reach the policy guard.
+# INFRA_BANNER, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's). It sets INFRA_ALLOW_DESTROY,
+# INFRA_ALLOW_GITHUB_DESTROY, INFRA_ALLOW_PRIVILEGED_IAM and INFRA_ALLOW_IDENTITY_CHANGE itself (false; only
+# INFRA_ALLOW_GITHUB_DESTROY follows --allow-destroy), so a caller's values never reach the policy guard.
 # Exit codes: 0 applied and the after-check found no changes, or declined (any answer but the word: nothing applied);
 # 1 the policy check could not read the plan, the after-check failed, or a command failed (its own status);
 # 2 misuse, GITHUB_TOKEN not set, or no terminal (before init); 3 a policy hit (before anything is applied);
@@ -17,13 +18,14 @@
 #
 # Also needs your own cloud login for the state. Steps: derive the private inputs (scripts/ci-github-inputs.sh, masked
 # and never printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the
-# plan JSON (every ALLOW_* false; --allow-destroy sets only ALLOW_GITHUB_DESTROY), print the counts, one line per change
-# (never a value) and the policy result. A policy hit exits 3 before anything is applied. Otherwise it asks for the word
-# `apply` (`destroy` when the plan deletes anything) and applies only the saved plan file on exactly that word; any
-# other answer exits 0 and applies nothing. After an apply a second, read-only plan (the same inputs,
-# `-detailed-exitcode`) must show no changes, else the run exits 1 (the after-check: one more state read and GitHub
-# reads, about as long as the first plan). A banner (organization, repositories, revision, time, command), one step per
-# phase and a result table go to stderr. The answer is read from /dev/tty only: with no terminal it exits 2 before init.
+# plan JSON (every INFRA_ALLOW_* false; --allow-destroy sets only INFRA_ALLOW_GITHUB_DESTROY), print the counts,
+# one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
+# Otherwise it asks for the word `apply` (`destroy` when the plan deletes anything) and applies only the saved plan
+# file on exactly that word; any other answer exits 0 and applies nothing. After an apply a second, read-only plan
+# (the same inputs, `-detailed-exitcode`) must show no changes, else the run exits 1 (the after-check: one more state
+# read and GitHub reads, about as long as the first plan). A banner (organization, repositories, revision, time,
+# command), one step per phase and a result table go to stderr. The answer is read from /dev/tty only: with no
+# terminal it exits 2 before init.
 # The plan files are removed on exit. No token or ID is printed.
 #
 # stdout: for people (the plan, the policy result and the outcome; messages, warnings and errors go to stderr)
@@ -67,8 +69,8 @@ step "inputs"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 cleanup_add "${work}"
 export GH_TOKEN="${GITHUB_TOKEN}"
-for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
-export ALLOW_GITHUB_DESTROY="${allow_github_destroy}"
+for v in INFRA_ALLOW_DESTROY INFRA_ALLOW_GITHUB_DESTROY INFRA_ALLOW_PRIVILEGED_IAM INFRA_ALLOW_IDENTITY_CHANGE; do export "${v}=false"; done
+export INFRA_ALLOW_GITHUB_DESTROY="${allow_github_destroy}"
 
 # The private inputs: the CI script writes TF_VAR_* lines to $GITHUB_ENV; read them back without printing.
 GITHUB_ENV="${work}/env" run_read "${here}/ci-github-inputs.sh" >/dev/null

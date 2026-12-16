@@ -1,1 +1,1 @@
-::error::ALLOW_DESTROY must be true or false
+::error::INFRA_ALLOW_DESTROY must be true or false

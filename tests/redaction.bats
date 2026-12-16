@@ -49,7 +49,7 @@ sh() {
 }
 
 @test "redaction::mask_json: every string and number leaf is masked and exported as REDACT_LEAF_<n>" {
-  run sh 'CI_MASK_JSON=J1' 'J1={"a":"SENTINEL-s","n":12345,"b":true,"z":null,"l":["SENTINEL-l",{"k":"SENTINEL-k"}],"e":""}' -- \
+  run sh 'INFRA_MASK_JSON=J1' 'J1={"a":"SENTINEL-s","n":12345,"b":true,"z":null,"l":["SENTINEL-l",{"k":"SENTINEL-k"}],"e":""}' -- \
     'redaction::mask_json; echo "rc=$?"; env | grep ^REDACT_LEAF_ | sort -V'
   [ "${status}" -eq 0 ]
   [ "${output}" = "$(printf '%s\n' \
@@ -58,7 +58,7 @@ sh() {
 }
 
 @test "redaction::mask_json: an owner/repo leaf also masks the owner, the repo and the escaped forms of a dotted one" {
-  run sh 'CI_MASK_JSON=J1' 'J1={"r":"SENTINEL-own/SENTINEL.repo"}' -- 'redaction::mask_json; env | grep ^REDACT_LEAF_ | sort -V'
+  run sh 'INFRA_MASK_JSON=J1' 'J1={"r":"SENTINEL-own/SENTINEL.repo"}' -- 'redaction::mask_json; env | grep ^REDACT_LEAF_ | sort -V'
   [ "${status}" -eq 0 ]
   [[ "${output}" == *'::add-mask::SENTINEL-own/SENTINEL.repo'* ]]
   [[ "${output}" == *'::add-mask::SENTINEL-own'$'\n'* ]]
@@ -69,27 +69,27 @@ sh() {
 }
 
 @test "redaction::mask_json: several variables share one counter, and the leaves then redaction::redact" {
-  run sh 'CI_MASK_JSON=J1 J2' 'J1={"a":"SENTINEL-one"}' 'J2=["SENTINEL-two",7]' -- \
+  run sh 'INFRA_MASK_JSON=J1 J2' 'J1={"a":"SENTINEL-one"}' 'J2=["SENTINEL-two",7]' -- \
     'redaction::mask_json >/dev/null; env | grep ^REDACT_LEAF_ | sort -V; echo "SENTINEL-one SENTINEL-two 7" | redaction::redact'
   [ "${status}" -eq 0 ]
   [ "${output}" = "$(printf '%s\n' 'REDACT_LEAF_1=SENTINEL-one' 'REDACT_LEAF_2=7' 'REDACT_LEAF_3=SENTINEL-two' '*** *** ***')" ]
 }
 
 @test "redaction::mask_json: invalid JSON exits 1, names the variable and prints no value" {
-  run --separate-stderr sh 'CI_MASK_JSON=J1' 'J1={"a":"SENTINEL-s",' -- 'redaction::mask_json'
+  run --separate-stderr sh 'INFRA_MASK_JSON=J1' 'J1={"a":"SENTINEL-s",' -- 'redaction::mask_json'
   [ "${status}" -eq 1 ]
   [ "${output}" = "::error::J1 is not valid JSON" ]
   run ! grep -q SENTINEL <<<"${output}${stderr}"
 }
 
-@test "redaction::mask_json: no CI_MASK_JSON does nothing" {
+@test "redaction::mask_json: no INFRA_MASK_JSON does nothing" {
   run sh 'J1={"a":"SENTINEL-s"}' -- 'redaction::mask_json; echo "rc=$?"; env | grep -c ^REDACT_LEAF_ || true'
   [ "${output}" = $'rc=0\n0' ]
 }
 
 @test "redaction::mask_json: a name that is not set masks nothing and succeeds (an unset input is silent)" {
   # bug: recorded in OPEN (apply path, a later PR of its own)
-  run sh 'CI_MASK_JSON=NOPE' -- 'redaction::mask_json; echo "rc=$?"'
+  run sh 'INFRA_MASK_JSON=NOPE' -- 'redaction::mask_json; echo "rc=$?"'
   [ "${output}" = "rc=0" ]
 }
 

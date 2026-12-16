@@ -59,9 +59,9 @@ esac
 exit "${VERIFY_CODE:-0}"
 STUB
   chmod +x "${D}/bin/tofu"
-  export PATH="${D}/bin:${PATH}" STUB_DIR="${D}" RUNNER_TEMP="${D}/rt" CI_PLAN_DIR="${D}/env"
+  export PATH="${D}/bin:${PATH}" STUB_DIR="${D}" RUNNER_TEMP="${D}/rt" INFRA_PLAN_DIR="${D}/env"
   export TF_VAR_project_id="SENTINEL-PROJECT-4242"
-  unset CI_MASK_JSON
+  unset INFRA_MASK_JSON
   PLAN="${D}/apps.tfplan"
   printf '{"encrypted_data":"QUJD","encryption_version":"v0","meta":{}}' > "${PLAN}"
   SUM="$(sha256sum "${PLAN}" | cut -d' ' -f1)"
@@ -122,7 +122,7 @@ clean_output() {
 }
 
 @test "a service leaf is masked before tofu runs and redacted from a verify address" {
-  export TF_VAR_services='{"shop":{"github_repository":"acme/leafsecret-shop"}}' CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services='{"shop":{"github_repository":"acme/leafsecret-shop"}}' INFRA_MASK_JSON=TF_VAR_services
   VERIFY_CODE=2 VERIFY_MODE=leaf apply
   [ "${status}" -eq 6 ]
   grep -qxF '::add-mask::leafsecret-shop' <<<"${output}"
@@ -133,7 +133,7 @@ clean_output() {
 }
 
 @test "invalid JSON in a masked input exits 1 before tofu, without printing it" {
-  export TF_VAR_services='not json SENTINEL-BAD' CI_MASK_JSON=TF_VAR_services
+  export TF_VAR_services='not json SENTINEL-BAD' INFRA_MASK_JSON=TF_VAR_services
   apply
   [ "${status}" -eq 1 ]
   [ "${output}" = "::error::TF_VAR_services is not valid JSON" ]
@@ -254,7 +254,7 @@ clean_output() {
   [ "${status}" -eq 1 ]
   run "${SCRIPT}" "${PLAN}" "${SUM}"
   [ "${status}" -ne 0 ]
-  CI_PLAN_DIR="" run "${SCRIPT}" "${PLAN}" "${SUM}" "${S}"
+  INFRA_PLAN_DIR="" run "${SCRIPT}" "${PLAN}" "${SUM}" "${S}"
   [ "${status}" -ne 0 ]
   [ ! -e "${D}/args" ]
   [ -z "$(ls -A "${D}/rt")" ]

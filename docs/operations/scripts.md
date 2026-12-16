@@ -82,7 +82,7 @@ Sourced by the CI scripts and, through `common.sh`, by the people's scripts. It 
 | Function | What it does | Arguments, return |
 | --- | --- | --- |
 | `redaction::redact` | Stdin to stdout, replacing every `TF_VAR_*` value (except region and zone) and every `REDACT_*` value with `***`, longest first. | stdin, stdout |
-| `redaction::mask_json` | For each variable named in `CI_MASK_JSON` that holds JSON, registers every leaf with `::add-mask::` and exports it as `REDACT_LEAF_<n>`. A value that is not JSON exits the sourcing shell with 1 and prints no value. | none: reads `CI_MASK_JSON` |
+| `redaction::mask_json` | For each variable named in `INFRA_MASK_JSON` that holds JSON, registers every leaf with `::add-mask::` and exports it as `REDACT_LEAF_<n>`. A value that is not JSON exits the sourcing shell with 1 and prints no value. | none: reads `INFRA_MASK_JSON` |
 | `redaction::error_clauses` | A tofu log on stdin; prints at most 20 `Error: <clause>` lines, redacted and cut at the first `: ` so API detail never prints. | stdin, stdout |
 
 ## Exit codes per script
@@ -92,7 +92,7 @@ listed where the script's header lists them.
 
 | Script | Codes | What they mean |
 | --- | --- | --- |
-| `scripts/ci-apply.sh` | 0, 1, 4, 5, 6 | applied and verified; usage or invalid `CI_MASK_JSON`; refused (no plan, symlink, bad digest, not encrypted); the apply or verify plan failed; applied but the verify plan shows changes |
+| `scripts/ci-apply.sh` | 0, 1, 4, 5, 6 | applied and verified; usage or invalid `INFRA_MASK_JSON`; refused (no plan, symlink, bad digest, not encrypted); the apply or verify plan failed; applied but the verify plan shows changes |
 | `scripts/ci-changed.sh` | 0, 1, 2 | done (`run=true` or `run=false` written); no root argument; unknown root |
 | `scripts/ci-github-inputs.sh` | 0, 1 | done; a required variable missing, an empty private input, or a failed `gh` read |
 | `scripts/ci-plan-encrypted.sh` | 0, 1 | the file is an encrypted plan; anything else |
