@@ -73,6 +73,38 @@ nothing. The answer is read from the terminal only: a pipe (`yes apply | make gi
 terminal the script prints `github-apply.sh: ✗ Not applied: no terminal. ...` and exits 2 before `tofu init`. A policy hit exits before anything is applied (a destroy, for instance: [teardown.md](../teardown.md)). If you stop
 before `unset`, run it anyway; the token also expires by itself.
 
+**What you will see** (all of it on stderr except the plan and apply lines): a banner first, before any GitHub call or token check:
+
+```text
+github-apply: <org>, <N> repositories
+<repository> · <branch>@<revision> (clean|dirty)
+<date and time, UTC>
+command: scripts/github-apply.sh [--allow-destroy]
+```
+
+(a box on a terminal, plain lines otherwise, a `::group::` in GitHub Actions; `INFRA_BANNER=box|plain|group|off` picks one), then `github-apply.sh: repositories: <names>`. The names come from `github/repositories.tf`, so the banner needs no GitHub call. Then one `==>` step per phase: `inputs`, `init` (the import blocks and `tofu init`), `plan` (counts, change lines, policy), `confirm`, `apply`, `after-check`. Each finished step adds a `✓` line and the run ends with the result table:
+
+```text
+result step
+✓      inputs: token set, terminal found, private inputs derived
+✓      init: import blocks written and validated, backend initialized
+✓      plan: Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace; policy: no hits
+✓      confirm: apply typed
+✓      apply: the saved plan applied
+✓      after-check: no changes
+✓ 6 checks passed (95s)
+```
+
+**The after-check.** After a successful apply the script runs one more read-only plan with the same inputs and `-detailed-exitcode`; a state is only done when that plan is empty. It costs one more state read plus the GitHub reads of a plan, about as long as the first plan (the table shows the total time). It does not run when you decline, when the policy hits, or when the apply fails.
+
+| Line | Meaning | Exit |
+| --- | --- | --- |
+| `✓ after-check: no changes` | the live settings match the code | 0 |
+| `✗ after-check: the apply left changes: N to add, M to change, K to destroy` | the apply finished but a plan still wants changes | 1 |
+| `✗ after-check: the plan failed (...)` | the check itself did not run to an answer (a tofu error or a timeout after 900 s); it is never read as "no changes" | 1 |
+
+The first two failures are in the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index).
+
 **A planned destroy: `scripts/github-apply.sh --allow-destroy`.** By default `make github-apply` runs with every `ALLOW_*` off,
 so a plan that deletes any `github_*` object (a repository, a ruleset, an environment or its deployment policy, an Actions
 setting) prints `github-destroy` lines and `Policy: hit; nothing was applied.`, then the hint `A planned destroy needs --allow-destroy: ...`, and exits 3. When the delete is intended (a planned rename or removal of a GitHub object),
@@ -132,6 +164,8 @@ scripts/github-import-ids.sh "<org>"
 Expected: the number of blocks written to `github/imports.local.tf` (git-ignored), as the only line on stdout (`wrote N import blocks`). Messages go to stderr; `-h` prints the usage.
 
 The file is written to a temp file and renamed over `github/imports.local.tf` only after every call succeeded, so a failed run leaves the previous file untouched. A failed read stops the script with `github-import-ids.sh: ✗ cannot list ...` on stderr and exit 1; a missing `gh` or `jq` is exit 127, an unknown option exit 2. Each read has a 60 s limit: one that times out is tried again (up to 3 tries) with `⚠ gh failed (exit 124), attempt 2 of 3 in 10s` on stderr, a timeout that persists is an error (`timed out listing ...`, even on a private repository), and an HTTP error is never retried (see the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index)). Only a private repository whose rulesets cannot be read counts as having none.
+
+After the file is written the script checks it twice. First the number of entries written must equal the number of objects found (`import blocks: wrote N, expected M` is exit 1, and the old file is kept). Then it runs `tofu validate` on the `github/` root: the root is not initialized at this point (CI and `make github-apply` run the script before `init`), so it first runs `tofu init -backend=false -input=false -lockfile=readonly` into a temporary `TF_DATA_DIR` (providers only, a network read under a 120 s limit, using `TF_PLUGIN_CACHE_DIR` when set, which it creates if missing). The real backend and state are never touched. A validate error is `✗ tofu validate failed for the github root` with tofu's diagnostics above it (they hold no secrets: validate reads no state and no variable); the new file stays in place. `tofu` is now a required tool (`make tools`).
 
 ### 9.1 The vars-file
 
