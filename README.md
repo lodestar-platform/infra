@@ -21,9 +21,9 @@ see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 | `modules/gcp-gke-connect-role` | The custom role that lets a deployer reach the cluster's DNS endpoint, created once per project |
 | `envs/apps/` | The root for the apps cluster, composed from the modules |
 | `envs/prod/` | The root for the production project and its regional cluster; built by the [production runbook](docs/operations/setup/production-project-and-state.md) |
-| `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/operations/setup/ci-identity.md) and the [operations runbook](docs/operations/README.md) of every manual step |
+| `docs/` | Plans, decisions, the import runbook, the hardening runbook, the [CI identity runbook](docs/operations/setup/ci-identity.md) and the [operations runbook](docs/operations/README.md) of every manual step, and the [scripts page](docs/operations/scripts.md) (conventions, library, exit codes, merge protocol, how to write a script) |
 | `tools/` | `pins.tsv` (pinned, checksum-verified toolchain) and hash-pinned Python requirements |
-| `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks) |
+| `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks); `scripts-skeleton.sh` (the template of a new script) |
 | `tests/` | Bats tests for the installer, the settings script, the CI scripts, the redaction library and the data-stream contracts (stdout and summary text) |
 | `.github/` | Workflows (CI, PR title, Scorecard, Plan, Drift, Apply), Dependabot and the pull request template |
 

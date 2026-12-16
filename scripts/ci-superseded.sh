@@ -14,6 +14,15 @@
 # Exits 1 when <sha> is not an ancestor of <main-ref> (for example after a force-push), or when <sha> or <main-ref>
 # is not in the checkout (a shallow clone): fail closed, nothing applied; the message tells which.
 # Exits 2 on a usage error.
+# Env: GITHUB_OUTPUT (where superseded=... and by=... go; default /dev/null).
+# Exit codes: 0 done (superseded=true or superseded=false written); 1 <sha> or <main-ref> not in the checkout, or <sha> not an
+# ancestor of <main-ref>; 2 usage error.
+#
+# stdout: for people (a ::notice:: or ::error:: line; the result goes to $GITHUB_OUTPUT)
+#
+# standard S10: a CI script that apply.yml calls with three fixed arguments: it has no -h, and an unknown first argument is
+#   the usage error (exit 2).
+# standard S50, S51: no ERR trap; its one EXIT trap removes its temporary file, and it handles no signal itself.
 set -Eeuo pipefail
 
 usage="usage: ci-superseded.sh <apps|prod> <sha> <main-ref>"

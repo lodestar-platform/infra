@@ -29,8 +29,9 @@ The runbook is split by what you are doing. Each category is one file under abou
 | Teardown | owner only: destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 | Troubleshooting | symptom, cause, fix | [troubleshooting.md](troubleshooting.md) |
 
-Two reference pages are not runbooks and keep their files: [glossary.md](glossary.md#15-concepts-glossary) (the concepts)
-and [ci-applier-roles.md](ci-applier-roles.md) (the CI applier's roles, per root).
+Three reference pages are not runbooks and keep their files: [glossary.md](glossary.md#15-concepts-glossary) (the concepts),
+[ci-applier-roles.md](ci-applier-roles.md) (the CI applier's roles, per root) and [scripts.md](scripts.md) (the scripts: conventions,
+the library, exit codes, the merge protocol, writing a script).
 
 ### Section map
 

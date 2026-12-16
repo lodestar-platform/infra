@@ -12,11 +12,15 @@
 # lib/redaction.sh, ci-plan-policy.sh and ci-plan-encrypted.sh.
 # A manual run (workflow_dispatch) always plans.
 #
+# stdout: none (run=true or run=false goes to $GITHUB_OUTPUT; a message goes to stderr)
+#
 # standard S04: a CI script: it never sources scripts/lib/common.sh (C08), so -h reads its own header inline.
 # standard S24: no run banner: a CI step helper that only writes the step output run=true|false to $GITHUB_OUTPUT;
 #   the workflow log names the step.
 # standard S31: the root is a positional argument checked with ${1:?}, not need_env or need_file (no library).
 # standard S50, S51: no ERR trap and no cleanup registry: no library, and it creates nothing to clean up.
+# standard S55: a missing root argument exits 1 with bash's own ${1:?} message (frozen: the workflows call it),
+#   where the standard says 2; an unknown root exits 2.
 set -Eeuo pipefail
 
 usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; }

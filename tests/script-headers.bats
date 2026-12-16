@@ -6,16 +6,12 @@
 
 bats_require_minimum_version 1.5.0
 load clean-env
+load header
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
 }
 
-# header NAME: the header text of scripts/NAME.sh, comment markers stripped (the line after the shebang to the first non-comment line).
-# Written with sed on purpose: the scripts' own -h uses awk, so the two cannot share a bug.
-header() { sed -n -e '2,${/^#/!q;s/^# \{0,1\}//;p;}' "${ROOT}/scripts/$1.sh"; }
-# section NAME LABEL: the lines from the one that starts with LABEL up to the next blank line.
-section() { header "$1" | awk -v l="$2" 'index($0, l) == 1 { f = 1 } f && $0 == "" { exit } f'; }
 # code NAME: the script's code with comment lines dropped.
 code() { grep -vE '^[[:space:]]*#' "${ROOT}/scripts/$1.sh"; }
 # codes NAME: the exit codes the code can return (a literal exit N, a die with a code, usage_error, need_cmd, ${1:?} and a die without one).
@@ -59,9 +55,6 @@ env_reads() {
   done
   } | sort -u
 }
-# has_code SECTION-TEXT N: N stands as a listed code (after the label, "; " or ", " or at a line start), not as a stray digit in prose.
-has_code() { grep -qE "(^|: |; |, )$2( |,|;|\$)" <<<"$1"; }
-
 # check_header NAME ENV...: purpose, Usage:, Env: (naming each variable), Exit codes: (naming each code), 120 columns.
 check_header() {
   local n="$1" first c v

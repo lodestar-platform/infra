@@ -26,6 +26,8 @@
 # phase and a result table go to stderr. The answer is read from /dev/tty only: with no terminal it exits 2 before init.
 # The plan files are removed on exit. No token or ID is printed.
 #
+# stdout: for people (the plan, the policy result and the outcome; messages, warnings and errors go to stderr)
+#
 # standard S31: GITHUB_TOKEN is checked by hand, not with need_env: the message adds where the token comes from (exit 2
 #   as need_env).
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

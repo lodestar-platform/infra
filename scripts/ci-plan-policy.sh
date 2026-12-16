@@ -40,6 +40,8 @@
 # Exit codes: 0 no hit, or every hit allowed; 1 the plan JSON can't be read, an ALLOW_* value other than
 # true|false, invalid CI_MASK_JSON, or a missing argument; 3 a hit that no allow input lets through.
 #
+# stdout: for people (the `policy: N hits` line and ::error:: lines; the hits go to the summary file)
+#
 # standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
 #   exit 2 (frozen: the I1 goldens pin it).
 # standard S50, S51: the script sets no trap at all (no ERR trap, no cleanup registry); it keeps no temp files.

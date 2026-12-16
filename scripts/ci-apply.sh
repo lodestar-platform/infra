@@ -18,6 +18,9 @@
 # safe_addr, in a fenced text block). On a failure, only redaction::error_clauses (scripts/lib/redaction.sh) are printed.
 # Also read: TF_VAR_*, REDACT_*, RUNNER_TEMP. Calls scripts/ci-plan-encrypted.sh.
 #
+# stdout: for people (the one count line, the verify notes and ::error:: lines of the public log; the summary file holds
+#   the rest)
+#
 # standard S24, S31: the missing arguments come from ${1:?}, which exits 1 with bash's own message, not need_env's
 #   exit 2 (frozen: the I1 goldens pin it).
 # standard S50, S51: the script sets its own EXIT, HUP, INT and TERM traps (exit 129, 130, 143) and has no ERR
