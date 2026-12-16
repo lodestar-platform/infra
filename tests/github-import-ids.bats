@@ -359,7 +359,7 @@ STUB
   cmp "${D}/github/imports.local.tf" "${D}/plain.tf"
   [[ "${stderr}" == *"▷ gh api orgs/o/repos --paginate --jq"* ]]
   [[ "${stderr}" == *"▷ gh api repos/o/infra/rulesets"* ]]
-  [[ "${stderr}" == *"▷ tofu -chdir=github validate -no-color"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir="*"github validate -no-color"* ]]
   PATH="${D}/bin:${PATH}" REDACT_T=deploy run --separate-stderr "${D}/s/github-import-ids.sh" -v o
   [[ "${stderr}" == *"▷ gh api 'repos/o/***/rulesets'"* ]]
 }
@@ -372,4 +372,14 @@ STUB
 @test "-h lists --verbose" {
   run "${D}/s/github-import-ids.sh" -h
   [[ "${output}" == *"--verbose"* ]]
+}
+
+@test "in the repository layout the ▷ line shows -chdir=github, not scripts/../github" {
+  mkdir -p "${D}/r/scripts" "${D}/r/github"
+  cp -r "${ROOT}/scripts/github-import-ids.sh" "${ROOT}/scripts/lib" "${D}/r/scripts/"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/r/scripts/github-import-ids.sh" --verbose o
+  [ "${status}" -eq 0 ]
+  [[ "${stderr}" == *"▷ tofu -chdir=github init -backend=false"* ]]
+  [[ "${stderr}" == *"▷ tofu -chdir=github validate -no-color"* ]]
+  [[ "${stderr}" != *"scripts/../github"* ]]
 }
