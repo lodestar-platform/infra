@@ -282,6 +282,30 @@ conforms() { gate; [ "${status}" -eq 0 ]; [[ "${output}" == *"names: 0 violation
   [ -z "${rest}" ]
 }
 
+@test "make names-check blocks: non-zero and names the rule on a tree with one violation (I8f3)" {
+  cp "${ROOT}/Makefile" "${R}/Makefile"
+  put scripts/probe-it.sh
+  run --separate-stderr make -C "${R}" names-check
+  [ "${status}" -ne 0 ]
+  [[ "${output}" == *"names: N4.1 scripts/probe-it.sh: "* ]]
+  [[ "${output}" == *"(blocking)"* ]]
+}
+
+@test "make names-check passes on the repository as it is (I8f3)" {
+  cd "${ROOT}"
+  run --separate-stderr make names-check
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"names: 0 violations"* ]]
+}
+
+@test "an exception line with a # but no reason is malformed and fails (I8f3)" {
+  put scripts/probe-it.sh
+  put tools/naming-exceptions.txt $'N4.1 scripts/probe-it.sh  #'
+  gate
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"malformed"* ]]
+}
+
 # --- S95 (I7a) ---------------------------------------------------------------------------------------------------------------------
 @test "--verbose prints a ▷ line for each git read on stderr; without it none; stdout is identical" {
   put scripts/probe-it.sh

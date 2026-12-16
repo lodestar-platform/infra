@@ -40,14 +40,12 @@ assigned() {
 IGNORED=" PATH HOME PWD IFS EUID UID SECONDS RANDOM LINENO FUNCNAME BASH_SOURCE BASH_LINENO BASH_REMATCH BASH_COMMAND BASH_VERSION "
 # env_reads NAME: the UPPER_SNAKE names the script reads ($NAME, ${NAME...}) that neither it nor the library assigns, minus IGNORED.
 env_reads() {
-  local f="${ROOT}/scripts/$1.sh" v own internal=" "
-  # the script's own state variables, set empty up front and read back with ${NAME:-} under set -u: not environment
-  [[ "$1" != tools ]] || internal=" TMP PART "
+  local f="${ROOT}/scripts/$1.sh" v own
   own="$({ assigned "${f}"; assigned "${ROOT}/scripts/lib/common.sh"; assigned "${ROOT}/scripts/lib/redaction.sh"; } | sort -u)"
   {
   # a ${NAME:-x}, ${NAME-x}, ${NAME:?x}, ${NAME:=x} or ${NAME:+x} is a read even where the script also assigns NAME (NAME="${NAME:-default}")
   for v in $(grep -vE '^[[:space:]]*#' "${f}" | grep -oE '\$\{[A-Z][A-Z0-9_]*:?[-?=+]' | tr -d '${:?=+-' | sort -u); do
-    [[ "${IGNORED}${internal}" == *" ${v} "* ]] || echo "${v}"
+    [[ "${IGNORED}" == *" ${v} "* ]] || echo "${v}"
   done
   for v in $(grep -vE '^[[:space:]]*#' "${f}" | grep -oE '\$\{?[A-Z][A-Z0-9_]*' | tr -d '${' | sort -u); do
     [[ "${IGNORED}" != *" ${v} "* ]] || continue

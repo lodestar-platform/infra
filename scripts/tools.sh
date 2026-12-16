@@ -42,15 +42,15 @@ case "${INFRA_VERBOSE:-}" in
     exit 2
     ;;
 esac
-TMP="" PART="" CURL_PID=""
+tmp="" part="" curl_pid=""
 
 die() {
   echo "tools: $*" >&2
   exit 1
 }
 cleanup() {
-  [[ -z "${CURL_PID}" ]] || kill "${CURL_PID}" 2>/dev/null || true
-  rm -rf "${TMP:-}" "${PART:-}"
+  [[ -z "${curl_pid}" ]] || kill "${curl_pid}" 2>/dev/null || true
+  rm -rf "${tmp:-}" "${part:-}"
 }
 trap cleanup EXIT
 trap 'exit 143' TERM
@@ -181,29 +181,29 @@ install_pin() { # uses NAME VER URL SHA
     if [[ "${DRY_RUN}" == "true" ]]; then
       echo "  -> download, verify sha256 ${SHA}, extract to ${dest}"
     else
-      TMP="$(mktemp -d)"
-      file="${TMP}/${URL##*/}"
+      tmp="$(mktemp -d)"
+      file="${tmp}/${URL##*/}"
       # In the background so a SIGTERM is handled at once, not after the download ends.
       vread curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}"
       curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
-      CURL_PID=$!
+      curl_pid=$!
       rc=0
-      wait "${CURL_PID}" || rc=$?
-      CURL_PID=""
+      wait "${curl_pid}" || rc=$?
+      curl_pid=""
       [[ "${rc}" -eq 0 ]] || exit "${rc}"
       verify "${file}" "${SHA}"
-      PART="${dest}.part"
-      rm -rf "${PART}"
-      mkdir -p "${PART}"
+      part="${dest}.part"
+      rm -rf "${part}"
+      mkdir -p "${part}"
       if [[ "${URL}" == *.tar.* || "${URL}" == *.tgz || "${URL}" == *.zip ]]; then
-        safe_extract "${file}" "${PART}"
+        safe_extract "${file}" "${part}"
       else
-        cp "${file}" "${PART}/${NAME}"
+        cp "${file}" "${part}/${NAME}"
       fi
-      mv "${PART}" "${dest}"
-      PART=""
-      rm -rf "${TMP}"
-      TMP=""
+      mv "${part}" "${dest}"
+      part=""
+      rm -rf "${tmp}"
+      tmp=""
     fi
   fi
   if [[ "${NAME}" == tflint-ruleset-google ]]; then

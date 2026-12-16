@@ -162,7 +162,7 @@ make check
 ```
 
 Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`; `test` runs `tofu test` per root and `bats tests/`;
-`actions-check` is actionlint and zizmor (offline) over `.github/`; `secrets-check` is gitleaks over the git history; `names-check` reports the names that break `NAMING.md` (report-only for now); `check` runs
+`actions-check` is actionlint and zizmor (offline) over `.github/`; `secrets-check` is gitleaks over the git history; `names-check` fails on the names that break `NAMING.md`; `check` runs
 `fmt`, `tofu-validate`, `lint`, `test`, `scripts-lint`, `secrets-check`, `actions-check` and `names-check`. The old names (`validate`, `tflint`, `checkov`, `shellcheck`, `secrets`, `actions`, `tools-dry-run`) still work until 2027-01-15; see [troubleshooting](../troubleshooting.md). Run `make check` before every push.
 
 #### Every script in `scripts/`
