@@ -125,7 +125,7 @@ install_uv() { # pkg
 }
 
 install_pin() { # uses NAME VER URL SHA
-  local dest file plug
+  local dest file plug rc
   case "${URL}" in
     uv:python)
       run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"
@@ -149,8 +149,10 @@ install_pin() { # uses NAME VER URL SHA
       # In the background so a SIGTERM is handled at once, not after the download ends.
       curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
       CURL_PID=$!
-      wait "${CURL_PID}"
+      rc=0
+      wait "${CURL_PID}" || rc=$?
       CURL_PID=""
+      [[ "${rc}" -eq 0 ]] || exit "${rc}"
       verify "${file}" "${SHA}"
       PART="${dest}.part"
       rm -rf "${PART}"

@@ -108,6 +108,7 @@ github-init:
 	@tofu -chdir=github init -input=false
 
 github-apply:
+	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@scripts/github-apply.sh
 
 check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check
