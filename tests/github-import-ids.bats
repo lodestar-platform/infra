@@ -9,8 +9,15 @@ setup() {
   D="${BATS_TEST_TMPDIR}"
   mkdir -p "${D}/s" "${D}/github" "${D}/bin"
   cp "${ROOT}/scripts/github-import-ids.sh" "${D}/s/"
-  cat > "${D}/bin/gh" <<'STUB'
+  cp -r "${ROOT}/scripts/lib" "${D}/s/"
+  # a no-wait sleep, so retry's pauses cost nothing
+  printf '#!/bin/sh\nexit 0\n' > "${D}/bin/sleep"
+  chmod +x "${D}/bin/sleep"
+  cat > "${D}/bin/gh" <<STUB
 #!/usr/bin/env bash
+echo "\$*" >> "${D}/calls"
+STUB
+  cat >> "${D}/bin/gh" <<'STUB'
 case "$*" in
   "api orgs/o/repos"*) printf 'infra false\ndeploy true\n' ;;
   "api repos/o/infra/rulesets") echo '[{"id":111,"name":"main"}]' ;;
@@ -96,7 +103,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   sed -i -e "${PUBLIC_DEPLOY}" "${D}/bin/gh"
   PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 1 ]
-  [[ "${stderr}" == *"error: cannot list the rulesets of deploy"* ]]
+  [[ "${stderr}" == *"✗ cannot list the rulesets of deploy"* ]]
   [ ! -e "${D}/github/imports.local.tf" ]
 }
 
@@ -112,7 +119,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   sed -i -e 's|"api orgs/o/repos"\*) .*|"api orgs/o/repos"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' "${D}/bin/gh"
   PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 1 ]
-  [[ "${stderr}" == *"error: cannot list the repositories of o"* ]]
+  [[ "${stderr}" == *"✗ cannot list the repositories of o"* ]]
   [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
 }
 
@@ -141,4 +148,61 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [ "${status}" -eq 0 ]
   # shellcheck disable=SC2016 # literal $${ and %%{ as the generator writes them
   grep -qF '"infra:a$${x}%%{y}" = { repo = "infra", name = "a$${x}%%{y}", id = "infra:111" }' "${D}/github/imports.local.tf"
+}
+
+# --- the shared library: usage, tools, retry, annotations --------------------------------------------------------------------
+@test "-h prints the usage and exits 0; an unknown option exits 2" {
+  run "${D}/s/github-import-ids.sh" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Usage: scripts/github-import-ids.sh [org]"* ]]
+  run --separate-stderr "${D}/s/github-import-ids.sh" --bogus
+  [ "${status}" -eq 2 ]
+  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
+  [ ! -e "${D}/calls" ]
+}
+
+@test "a missing gh is exit 127 with the library's message" {
+  mkdir -p "${D}/nogh"
+  for c in dirname basename jq; do ln -s "$(command -v "${c}")" "${D}/nogh/${c}"; done
+  PATH="${D}/nogh" run --separate-stderr /usr/bin/env bash "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 127 ]
+  [[ "${stderr}" == *"gh not found; run make tools"* ]]
+  [ -z "${output}" ]
+}
+
+@test "a gh call that times out (124) is tried again, and the file is still right" {
+  sed -i "1a [[ \"\$*\" == 'api repos/o/infra/rulesets' && ! -e '${D}/once' ]] \&\& { touch '${D}/once'; exit 124; }" "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "wrote 2 import blocks" ]
+  [[ "${stderr}" == *"gh failed (exit 124), attempt 2 of 3"* ]]
+  [ "$(grep -c '^api repos/o/infra/rulesets$' "${D}/calls")" -eq 2 ]
+  grep -qF 'id = "infra:111"' "${D}/github/imports.local.tf"
+}
+
+@test "an HTTP error (exit 1) on a public repository's rulesets is not retried" {
+  sed -i -e "${PUBLIC_DEPLOY}" "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"✗ cannot list the rulesets of deploy"* ]]
+  [[ "${stderr}" != *"attempt 2"* ]]
+  [ "$(grep -c '^api repos/o/deploy/rulesets$' "${D}/calls")" -eq 1 ]
+}
+
+@test "static: sources the library, names no org, every gh call goes through retry --only-timeouts" {
+  f="${ROOT}/scripts/github-import-ids.sh"
+  grep -q 'source .*lib/common.sh' "${f}"
+  grep -q '^lib_init$' "${f}"
+  if grep -v '^ *#' "${f}" | grep -q 'lodestar-platform'; then false; fi
+  n="$(grep -v '^ *#' "${f}" | grep -c 'gh api')"
+  [ "${n}" -ge 4 ]
+  [ "$(grep -v '^ *#' "${f}" | grep -c 'retry --only-timeouts --timeout 60 --attempts 3 .*env -u GH_REPO gh api')" -eq "${n}" ]
+}
+
+@test "under GITHUB_ACTIONS a failure prints the annotation and stdout stays empty" {
+  sed -i -e 's|"api orgs/o/repos"\*) .*|"api orgs/o/repos"*) echo "gh: HTTP 500" >\&2; exit 1 ;;|' "${D}/bin/gh"
+  GITHUB_ACTIONS=true PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [ -z "${output}" ]
+  [[ "${stderr}" == *"::error::github-import-ids.sh: cannot list the repositories of o"* ]]
 }
