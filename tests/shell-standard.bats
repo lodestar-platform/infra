@@ -164,7 +164,7 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
       bad+="${n}: no 'stdout:' line in the header"$'\n'
     elif [[ "${lines}" == *$'\n'* ]]; then
       bad+="${n}: more than one 'stdout:' line in the header"$'\n'
-    elif ! [[ "${lines}" =~ ^stdout:\ (data\ \(.+|for\ people\ \(.+|none)$ ]]; then
+    elif ! [[ "${lines}" =~ ^stdout:\ (data\ \(.+|for\ people\ \(.+|none|none\ \(.+)$ ]]; then
       bad+="${n}: '${lines}' is not 'stdout: data (...)', 'stdout: for people (...)' or 'stdout: none'"$'\n'
     fi
   done
