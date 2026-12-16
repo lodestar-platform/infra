@@ -1,11 +1,28 @@
 #!/usr/bin/env bash
-# Decide whether a root's plan job has work: reads changed file paths on stdin, writes run=true|false
-# to $GITHUB_OUTPUT. Usage: git diff --name-only HEAD^1 HEAD | scripts/ci-changed.sh <apps|prod|github>
+# Decide whether a root's plan job has work: read changed file paths on stdin, write run=true|false to $GITHUB_OUTPUT.
+#
+# Usage: git diff --name-only HEAD^1 HEAD | scripts/ci-changed.sh <apps|prod|github>
+#        scripts/ci-changed.sh -h | --help   (usage on stdout, exit 0)
+# Env: GITHUB_EVENT_NAME (workflow_dispatch always plans), GITHUB_OUTPUT (where run=... goes; default
+# /dev/null).
+# Exit codes: 0 done (run=true or run=false written); 1 no root argument (bash's own ${1:?} message); 2 unknown root.
+#
 # apps: envs/apps/, modules/. prod: envs/prod/, bootstrap/prod/, modules/. github: github/, modules/github-repository/,
 # scripts/github-*.sh and scripts/ci-github-inputs.sh (not the other modules). All: this script, plan.yml, ci-plan.sh,
 # lib/redaction.sh, ci-plan-policy.sh and ci-plan-encrypted.sh.
 # A manual run (workflow_dispatch) always plans.
+#
+# standard S04: a CI script: it never sources scripts/lib/common.sh (C08), so -h reads its own header inline.
+# standard S24: no run banner: a CI step helper that only writes the step output run=true|false to $GITHUB_OUTPUT;
+#   the workflow log names the step.
+# standard S31: the root is a positional argument checked with ${1:?}, not need_env or need_file (no library).
+# standard S50, S51: no ERR trap and no cleanup registry: no library, and it creates nothing to clean up.
 set -Eeuo pipefail
+
+usage() { awk 'NR == 1 { next } !/^#/ { exit } { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; }
+case "${1:-}" in
+  -h | --help) usage && exit 0 ;;
+esac
 
 root="${1:?usage: ci-changed.sh <apps|prod|github>}"
 case "${root}" in

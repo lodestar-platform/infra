@@ -1,25 +1,38 @@
 #!/usr/bin/env bash
-# Writes github/imports.local.tf: the import blocks that need a numeric ID (rulesets and deployment policies).
-# It lists what GitHub has, one literal map per kind, and each block filters that map with local.ruleset_keys or
-# local.deployment_policy_keys (github/imports.tf, tracked): only what the configuration declares is imported, so removing
-# an environment, a pattern or a ruleset from the configuration never leaves an import for a missing address.
+# Write github/imports.local.tf: the import blocks that need a numeric ID (rulesets and deployment policies).
 #
-# Usage: scripts/github-import-ids.sh [-v|--verbose] [org]     (default org: org_default in lib/common.sh; -v prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make); -h prints the usage)
-# Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one untracked file
-# (github/imports.local.tf, git-ignored). Needs gh, jq and tofu. Output: stdout is data, one line, `wrote N import blocks`;
-# messages, warnings and errors go to stderr (exit 1 a failed read, 2 misuse, 127 a missing tool).
-# Each gh call is a read under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
-# Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan
-# answers 403); any other failed read is an error. The file is written to a temp file and renamed over the target
-# only after every call succeeded and the blocks written equal the objects found, so a failed run keeps the old file.
-# Then `tofu validate` of the github root (init -backend=false into a temporary TF_DATA_DIR: no backend, no state, no variables; a validate failure or timeout (120 s) puts the old file back, or removes the new one, and exits 1).
-# The `github-pages` environment is created by GitHub Pages and is not managed.
+# Usage: scripts/github-import-ids.sh [-v|--verbose] [org]     (default org: org_default in scripts/lib/common.sh)
+#        scripts/github-import-ids.sh -h | --help              (this text on stdout, exit 0)
+#   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
+# Env: GH_TOKEN (CI: the App token, read by gh), GH_REPO (unset for every gh call, so it cannot redirect the reads),
+# TMPDIR, TF_PLUGIN_CACHE_DIR (created when set), INFRA_VERBOSE, INFRA_ASCII, INFRA_SCRIPT, NO_COLOR, TERM,
+# GITHUB_ACTIONS (the library's, see scripts/lib/common.sh).
+# Exit codes: 0 written and validated; 1 a failed or timed-out read, a block count that is not the objects found, or a
+# failed init or validate (the old file is back); 2 misuse; 127 gh, jq or tofu missing; 129, 130, 143 stopped by HUP,
+# INT or TERM.
+#
+# It lists what GitHub has, one literal map per kind, and each block filters that map with local.ruleset_keys or
+# local.deployment_policy_keys (github/imports.tf, tracked): only what the configuration declares is imported, so
+# removing an environment, a pattern or a ruleset from the configuration never leaves an import for a missing address.
+# Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one
+# untracked file (github/imports.local.tf, git-ignored). Needs gh, jq and tofu.
+# stdout: data (one line, `wrote N import blocks`); messages, warnings and errors go to stderr. Each gh call is a read
+# under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
+# Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan answers
+# 403); any other failed read is an error. The file is written to a temp file and renamed over the target only after
+# every call succeeded and the blocks written equal the objects found, so a failed run keeps the old file. Then `tofu
+# validate` of the github root (init -backend=false into a temporary TF_DATA_DIR: no backend, no state, no variables; a
+# validate failure or timeout (120 s) puts the old file back, or removes the new one, and exits 1). The `github-pages`
+# environment is created by GitHub Pages and is not managed.
+#
+# standard S24: no run banner: it writes one git-ignored generated file, and github-apply.sh and CI, which run it, show
+#   theirs.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: scripts/github-import-ids.sh [-v|--verbose] [org]   (default org: $(org_default)); writes github/imports.local.tf; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this"; }
+usage() { usage_from_header "${BASH_SOURCE[0]}"; }
 args=()
 for a in "$@"; do
   case "${a}" in

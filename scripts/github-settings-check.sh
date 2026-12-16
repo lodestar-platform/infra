@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
-# Checks the GitHub settings that OpenTofu (github/) does not manage. Read-only: it only GETs from the GitHub API
-# with your own `gh auth login` (CI: the GitHub App's token). Names and verdicts only: no ID, login, e-mail, value or domain is ever printed.
+# Check the GitHub settings that OpenTofu (github/) does not manage; names and verdicts only, read-only.
 #
-# Usage: scripts/github-settings-check.sh [-v|--verbose] [org]     (default org: org_default in lib/common.sh; -v prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make); -h prints the usage)
-# It is a checker: it collects verdicts and does not stop at the first failed check (the S03 exception to stopping at the first error).
-# Output: stdout is data, one line per check: `OK <check>`, `FAIL <check>: <reason>` or `SKIP <check>: <reason>` (and one `INFO` line);
-# messages, warnings and errors go to stderr (exit 1 any check failed, 2 misuse, 127 a missing tool).
-# The org Actions policy and workflow token permissions need admin:org: a 403 there is a SKIP, any other 403 a FAIL.
-# Each gh call is a read under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
-# A read that still times out is never a verdict of OK or SKIP: its check prints `FAIL <check>: timed out`, and the run goes on.
-# Needs: gh, jq, curl.
+# Usage: scripts/github-settings-check.sh [-v|--verbose] [org]     (default org: org_default in scripts/lib/common.sh)
+#        scripts/github-settings-check.sh -h | --help              (this text on stdout, exit 0)
+#   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
+# Env: GH_TOKEN (CI: the App token, read by gh), MERGE_SETTINGS (the merge-settings JSON to compare with; default
+# github/merge-settings.json), PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
+# template's four), GH_REPO (unset for every gh call, so it cannot redirect the reads), INFRA_VERBOSE, INFRA_ASCII,
+# INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's).
+# Exit codes: 0 every check OK, SKIP or INFO; 1 any check FAILed; 2 misuse; 127 gh, curl or jq missing;
+# 129, 130, 143 stopped by HUP, INT or TERM.
+#
+# Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token). Names and
+# verdicts only: no ID, login, e-mail, value or domain is ever printed. Needs: gh, jq, curl.
+# stdout: data (one line per check: `OK <check>`, `FAIL <check>: <reason>` or `SKIP <check>: <reason>`, and one `INFO`
+# line); messages, warnings and errors go to stderr. The org Actions policy and workflow token permissions need
+# admin:org: a 403 there is a SKIP, any other 403 a FAIL. Each gh call is a read under a 60 s timeout; a call that times
+# out is tried again (3 tries, a warning on stderr); an HTTP error never is. A read that still times out is never a
+# verdict of OK or SKIP: its check prints `FAIL <check>: timed out`, and the run goes on.
+#
+# standard S03: a checker: it collects its verdicts and does not stop at the first failed check; -Eeuo pipefail is still
+#   set.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: scripts/github-settings-check.sh [-v|--verbose] [org]   (default org: $(org_default)); prints one OK, FAIL or SKIP line per check; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this"; }
+usage() { usage_from_header "${BASH_SOURCE[0]}"; }
 args=()
 for a in "$@"; do
   case "${a}" in

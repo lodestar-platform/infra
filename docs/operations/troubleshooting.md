@@ -66,7 +66,7 @@
 | a `grep '^Plan:'` on tofu output prints nothing | tofu prints `Plan:` in bold, so a color code comes before it and `^Plan:` never matches | add `-no-color` to the tofu command (`tofu -chdir=bootstrap plan -input=false -no-color 2>&1 \| grep -E '^Plan:\|No changes\|^Error'`); the test `piped tofu commands in the docs use -no-color` in `tests/operations-docs.bats` fails on any piped tofu command in the docs without it |
 | `gh secret set` prints `HTTP 403: Resource not accessible by personal access token` | an apply token is exported as `GITHUB_TOKEN` (or `GH_TOKEN`): `gh` prefers it over its stored login, and the fine-grained apply token cannot write secrets | `unset GITHUB_TOKEN GH_TOKEN`, then rerun the command |
 | `make tools` stops with `curl: (28) Connection timed out` or `Operation timed out after 300...` | a download could not connect within 10 seconds or did not finish within 300 seconds (a slow network, a proxy, or the host is down); nothing was installed from that pin | check the network and rerun `make tools`; finished tools are skipped, and there is no automatic retry |
-| `tools.sh` prints `usage: tools.sh [--dry-run] [-v\|--verbose] install [name...] \| list` and exits 2 | no command, a misspelled command, or only `--dry-run` was given | run `scripts/tools.sh install`, `scripts/tools.sh list` or `scripts/tools.sh -h` |
+| `tools.sh` prints its header (it starts with `Install the pinned dev toolchain`, then `Usage: scripts/tools.sh [--dry-run] [-v\|--verbose] install [name...]`) and exits 2 | no command, a misspelled command, or only `--dry-run` was given | run `scripts/tools.sh install`, `scripts/tools.sh list` or `scripts/tools.sh -h` |
 
 ## 11. Troubleshooting
 
