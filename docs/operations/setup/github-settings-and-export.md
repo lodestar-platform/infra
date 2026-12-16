@@ -103,6 +103,8 @@ Run-wide variables (each also has a flag where the script takes options):
 | `INFRA_ASCII=1` | ASCII symbols instead of `✓ ✗ ⚠ ▶ ▷` |
 | `V=1` on make, `INFRA_VERBOSE=1`, or `--verbose` (`-v`) on the script | print each read command (`gh api` reads, `tofu plan`, `show`, `validate`, `checkov`, `git`) as a masked `▷ cmd` line on stderr before it runs; stdout stays data. Off by default; a `▶` line still marks a command that changes something |
 
+`github-import-ids.sh` also prints its `tofu init -backend=false` and `tofu validate` as `▷` lines: that init is a read, because it writes only into the script's own temporary `TF_DATA_DIR` (no backend, `-lockfile=readonly`), unlike the real `tofu init` of `github-apply.sh`, which writes `.terraform` and prints no `▷` line.
+
 Example: `V=1 make github-apply` (or `make github-apply V=1`, or `scripts/github-apply.sh --verbose`) shows `▷ tofu -chdir=github plan -no-color -input=false -out=...` before the plan runs. A token or secret in an argument is masked in the `▷` line like in the `▶` lines.
 
 **The after-check.** After a successful apply the script runs one more read-only plan with the same inputs and `-detailed-exitcode`; the apply counts as done only when that plan is empty. It costs one more state read plus the GitHub reads of a plan, about as long as the first plan (the table shows the total time). A decline also ends with the table of the steps that passed. The after-check plan runs with `-lock=false`, as the CI plans do, because it only reads. It does not run when you decline, when the policy hits, or when the apply fails.
