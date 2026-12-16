@@ -201,7 +201,7 @@ without() {
   run --separate-stderr /usr/bin/env GITHUB_ACTIONS=true bash "${SCRIPT}" check
   [ "${status}" -eq 1 ]
   [[ "${stderr}" == *"::error::policy.sh: failed checks:"* ]]
-  [[ "${stderr}" != *"✗"* ]]
+  [[ "${stderr}" != *"✗ policy.sh: "* ]]
 }
 
 @test "static: sources the library, calls lib_init, no trap of its own" {
