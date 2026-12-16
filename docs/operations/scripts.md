@@ -158,7 +158,7 @@ chmod 755 scripts/area-verb.sh
 
 The checklist:
 
-1. **The name** is kebab-case with an area word first (`NAMING.md`, N5.1): `github-import-ids.sh`, not `import-ids.sh`. Run `make names-check`.
+1. **The name** is kebab-case with an area word first (`NAMING.md`, N5.1): `github-import-ids.sh`, not `import-ids.sh`. Run `make names-check`; it blocks (exit 1, in CI too). Fix the name, or add an exception line with its reason to `tools/naming-exceptions.txt`.
 2. **The header** (S02): one sentence of purpose, `Usage:`, `Env:` (every variable the code reads that nothing in it assigns), `Exit codes:` (every
    code the code can return), and exactly one `# stdout:` line: `data (...)`, `for people (...)` or `none` (S20). Lines are 120 columns or fewer. Add the script to the exit-code table
    above; `tests/docs-sync.bats` fails until you do.
