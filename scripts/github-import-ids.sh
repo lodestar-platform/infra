@@ -6,12 +6,13 @@
 #
 # Usage: scripts/github-import-ids.sh [org]     (default org: org_default in lib/common.sh; -h prints the usage)
 # Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one untracked file
-# (github/imports.local.tf, git-ignored). Needs gh and jq. Output: stdout is data, one line, `wrote N import blocks`;
+# (github/imports.local.tf, git-ignored). Needs gh, jq and tofu. Output: stdout is data, one line, `wrote N import blocks`;
 # messages, warnings and errors go to stderr (exit 1 a failed read, 2 misuse, 127 a missing tool).
 # Each gh call is a read under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
 # Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan
 # answers 403); any other failed read is an error. The file is written to a temp file and renamed over the target
-# only after every call succeeded, so a failed run keeps the old file.
+# only after every call succeeded and the blocks written equal the objects found, so a failed run keeps the old file.
+# Then `tofu validate` of the github root (init -backend=false into a temporary TF_DATA_DIR: no backend, no state, no variables; a validate failure leaves the new file in place and exits 1).
 # The `github-pages` environment is created by GitHub Pages and is not managed.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
@@ -26,7 +27,7 @@ esac
 
 org="${1:-$(org_default)}"
 out="${here}/../github/imports.local.tf"
-need_cmd gh jq
+need_cmd gh jq tofu
 # A caller's GH_REPO must not redirect these reads to another repository.
 unset GH_REPO
 # Every gh call is a read: retry tries a timeout again, never an HTTP error (exit 1); a timeout that persists is an error, never "none".
@@ -41,6 +42,7 @@ cleanup_add "${tmp}"
 esc='def esc: @json | gsub("\\$\\{"; "$${") | gsub("%\\{"; "%%{");'
 rs=""
 pol=""
+expected=0 # the objects found and kept, counted as they are read, to check the file against
 while read -r repo private; do
   # A private repository on the Free plan answers 403 to the rulesets call: treat it as none.
   rc=0
@@ -51,7 +53,10 @@ while read -r repo private; do
     rulesets="[]"
   fi
   e="$(jq -r --arg r "${repo}" "${esc}"'.[] | "    \(("\($r):\(.name)") | esc) = { repo = \($r | esc), name = \(.name | esc), id = \("\($r):\(.id)" | esc) }"' <<<"${rulesets}")"
-  [[ -z "${e}" ]] || rs+="${e}"$'\n'
+  [[ -z "${e}" ]] || {
+    rs+="${e}"$'\n'
+    expected=$((expected + $(wc -l <<<"${e}")))
+  }
   # A private repository on the Free plan has no environments, and the API answers 403: treat it as none.
   rc=0
   envs="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "repos/${org}/${repo}/environments" --jq '.environments[]?.name')" || rc=$?
@@ -64,7 +69,10 @@ while read -r repo private; do
     [[ -n "${env}" ]] || continue
     [[ "${env}" == github-pages ]] && continue
     e="$(retry --only-timeouts --timeout 60 --attempts 3 -- gh api "repos/${org}/${repo}/environments/${env}/deployment-branch-policies" | jq -r --arg r "${repo}" --arg e "${env}" "${esc}"'.branch_policies[] | "\($e)/\(.type)/\(.name)" as $n | "    \("\($r):\($n)" | esc) = { repo = \($r | esc), name = \($n | esc), id = \("\($r):\($e):\(.id)" | esc) }"')"
-    [[ -z "${e}" ]] || pol+="${e}"$'\n'
+    [[ -z "${e}" ]] || {
+      pol+="${e}"$'\n'
+      expected=$((expected + $(wc -l <<<"${e}")))
+    }
   done <<<"${envs}"
 done <<<"${repos}"
 
@@ -75,6 +83,25 @@ done <<<"${repos}"
   printf 'import {\n  for_each = { for k, v in {\n%s  } : k => v if contains(local.deployment_policy_keys, k) }\n' "${pol}"
   printf '  to       = module.repository[each.value.repo].github_repository_environment_deployment_policy.this[each.value.name]\n  id       = each.value.id\n}\n'
 } >"${tmp}"
+wrote="$(grep -c '^    "' "${tmp}")" || wrote=0
+[[ "${wrote}" -eq "${expected}" ]] || die "import blocks: wrote ${wrote}, expected ${expected}"
 chmod 644 "${tmp}" # mktemp makes it 600; keep the mode a plain redirect gave
 mv "${tmp}" "${out}"
-echo "wrote $(grep -c '^    "' "${out}") import blocks"
+
+# Validate the github root with the new file in place. The root is not initialized when this runs (CI and github-apply.sh run it before init), so
+# init into a temporary TF_DATA_DIR with no backend (providers only, a network read): the real backend and state are never touched.
+root="${here}/../github"
+data="$(mktemp -d "${TMPDIR:-/tmp}/github-import-ids.XXXXXX")"
+cleanup_add "${data}"
+[[ -z "${TF_PLUGIN_CACHE_DIR:-}" ]] || mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+retry --only-timeouts --timeout 120 --attempts 3 -- env "TF_DATA_DIR=${data}" tofu "-chdir=${root}" init -backend=false -input=false -no-color -lockfile=readonly >"${data}/init.log" 2>&1 ||
+  {
+    cat "${data}/init.log" >&2
+    die "tofu init -backend=false failed for the github root"
+  }
+env "TF_DATA_DIR=${data}" tofu "-chdir=${root}" validate -no-color >"${data}/validate.log" 2>&1 ||
+  {
+    cat "${data}/validate.log" >&2
+    die "tofu validate failed for the github root"
+  }
+echo "wrote ${wrote} import blocks"

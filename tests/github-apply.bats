@@ -414,7 +414,7 @@ git_here() {
 @test "step table: the result lists the phases in order and the check count" {
   INFRA_BANNER=plain run_apply_tty apply
   [ "${status}" -eq 0 ]
-  t="$(grep -n -e '^==> ' <<<"${output}" | sed 's/^[0-9]*:==> //' | paste -sd'|')"
+  t="$(sed 's/\x1b\[[0-9;]*m//g' <<<"${output}" | grep -e '^==> ' | sed 's/^==> //' | paste -sd'|')"
   [ "${t}" = "inputs|init|plan|confirm|apply|after-check" ]
   grep -q 'result  *step' <<<"${output}"
   for p in 'inputs:' 'init:' 'plan:' 'confirm:' 'apply:' 'after-check: no changes'; do
