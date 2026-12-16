@@ -240,7 +240,7 @@ PY
 @test "downloads have a connect timeout and an overall timeout" {
   pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
   mkdir "${D}/stubs"
-  printf '#!/bin/sh\necho "$*" >> "%s"\nexec /usr/bin/env curl "$@"\n' "${D}/curl.log" > "${D}/stubs/curl"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec "%s" "$@"\n' "${D}/curl.log" "$(command -v curl)" > "${D}/stubs/curl"
   chmod +x "${D}/stubs/curl"
   PATH="${D}/stubs:${PATH}" run bash "${SCRIPT}" install kind
   [ "${status}" -eq 0 ]
@@ -270,6 +270,7 @@ PY
   cp "${ROOT}/Makefile" "${W}/"
   echo 'a = 1' > "${W}/modules/m/a.tf"
   echo 'a = 1' > "${W}/github/b.tf"
+  # shellcheck disable=SC2016 # the stub body is literal
   printf '#!/bin/sh\n[ -d "$TF_PLUGIN_CACHE_DIR" ] || { echo "Error: The specified plugin cache dir $TF_PLUGIN_CACHE_DIR cannot be opened" >&2; exit 1; }\n' > "${W}/.tools/bin/tofu"
   chmod +x "${W}/.tools/bin/tofu"
   git -C "${W}" init -q
