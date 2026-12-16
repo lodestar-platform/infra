@@ -117,7 +117,7 @@ Example: `V=1 make github-apply` (or `make github-apply V=1`, or `scripts/github
 
 The first two failures are in the [troubleshooting index](../troubleshooting.md#14-troubleshooting-index).
 
-**A planned destroy: `scripts/github-apply.sh --allow-destroy`.** By default `make github-apply` runs with every `ALLOW_*` off,
+**A planned destroy: `scripts/github-apply.sh --allow-destroy`.** By default `make github-apply` runs with every `INFRA_ALLOW_*` off,
 so a plan that deletes any `github_*` object (a repository, a ruleset, an environment or its deployment policy, an Actions
 setting) prints `github-destroy` lines and `Policy: hit; nothing was applied.`, then the hint `A planned destroy needs --allow-destroy: ...`, and exits 3. When the delete is intended (a planned rename or removal of a GitHub object),
 read each `delete` line of the plan first, then run the script directly with the same token routine:
