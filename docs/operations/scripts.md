@@ -14,6 +14,8 @@ Two kinds of script live side by side:
 
 `scripts/safe_extract.py` is the archive extractor `tools.sh` calls; it is Python and outside the shell standard.
 
+`tools.sh` downloads with `curl --retry 3 --retry-delay 5 --retry-connrefused`: curl itself retries a timeout or an HTTP 408, 429, 500, 502, 503 or 504 (never `--retry-all-errors`; a 404 fails at once), and the sha256 check stays the only trust.
+
 ## Conventions
 
 - **The standard.** Rule IDs (`S01` to `S95`, `C01` to `C11`) are the standard's. A script that departs from a rule says so with a comment
