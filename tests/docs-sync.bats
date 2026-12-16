@@ -39,7 +39,7 @@ page_section() { awk -v t="## $1" '$0 == t { f = 1; next } /^## / { f = 0 } f' "
 }
 
 # header_codes NAME: the exit codes listed in the Exit codes: section of the header, one per line, sorted.
-header_codes() { section "$1" 'Exit codes: ' | grep -oE '(^|: |; |, |\. )[0-9]+( |,|;|$)' | grep -oE '[0-9]+' | sort -un; }
+header_codes() { section "$1" 'Exit codes: ' | grep -oP '(?<=^|: |; |, |\. )[0-9]+(?=[ ,;]|$)' | sort -un; }
 # page_codes SCRIPT: the numbers in the second cell of the script's row in "Exit codes per script", sorted.
 page_codes() { page_section 'Exit codes per script' | awk -F' \\| ' -v s="| \`scripts/$1.sh\`" 'index($0, s) == 1 { print $2 }' | grep -oE '[0-9]+' | sort -un; }
 

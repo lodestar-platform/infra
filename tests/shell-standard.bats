@@ -188,7 +188,7 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
     n="$(stem "${f}")"
     sec="$(section "${n}" 'Exit codes: ')"
     has_code "${sec}" 0 || bad+="${n}: Exit codes: lists no 0"$'\n'
-    listed="$(grep -oE '(^|: |; |, |\. )[0-9]+( |,|;|$)' <<<"${sec}" | grep -oE '[0-9]+' | sort -un)"
+    listed="$(grep -oP '(?<=^|: |; |, |\. )[0-9]+(?=[ ,;]|$)' <<<"${sec}" | sort -un)"
     for c in ${listed}; do
       case "${c}" in
         0 | 1 | 2 | 3 | 124 | 127 | 129 | 130 | 143) ;;
