@@ -195,6 +195,15 @@ without() {
   [ -z "${output}" ]
 }
 
+@test "under GITHUB_ACTIONS a failed check is an annotation too (the err path)" {
+  CK_JSON="$(json 1 0 '[{"check_id":"CKV_X_1","resource":"google_x.y","file_path":"/main.tf"}]')"
+  export CK_JSON
+  run --separate-stderr /usr/bin/env GITHUB_ACTIONS=true bash "${SCRIPT}" check
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"::error::policy.sh: failed checks:"* ]]
+  [[ "${stderr}" != *"✗"* ]]
+}
+
 @test "static: sources the library, calls lib_init, no trap of its own" {
   f="${BATS_TEST_DIRNAME}/../scripts/policy.sh"
   grep -q 'source .*lib/common.sh' "${f}"
