@@ -34,7 +34,7 @@ case "${1:-}" in
 esac
 
 org="${1:-$(org_default)}"
-out="${here}/../github/imports.local.tf"
+out="$(dirname "${here}")/github/imports.local.tf"
 need_cmd gh jq tofu
 # A caller's GH_REPO must not redirect these reads to another repository.
 unset GH_REPO
@@ -97,7 +97,7 @@ wrote="$(grep -c '^    "' "${tmp}")" || wrote=0
 # Validate the github root with the new file in place. The root is not initialized when this runs (CI and github-apply.sh run it before init), so
 # init into a temporary TF_DATA_DIR with no backend (providers only, a network read): the real backend and state are never touched.
 # The init needs no imports file, so it runs first; a failed validate (or a timeout) puts the old file back, or removes the new one.
-root="${here}/../github"
+root="$(dirname "${here}")/github"
 data="$(mktemp -d "${TMPDIR:-/tmp}/github-import-ids.XXXXXX")"
 cleanup_add "${data}"
 export TF_DATA_DIR="${data}" # this script runs no other tofu

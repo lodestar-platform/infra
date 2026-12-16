@@ -33,11 +33,25 @@ fail() { printf 'names.sh: %s\n' "$*" >&2; }
 
 # S95 (standalone: this script is copied alone into test repositories, so it does not source the library). A saved copy of stderr, so a call's 2>/dev/null keeps the line.
 verbose=0 vfd=2 vsym='▷'
-case "${INFRA_VERBOSE:-}" in 1 | true | yes | on) verbose=1 ;; esac
+case "${INFRA_VERBOSE:-}" in
+  1 | true | yes | on) verbose=1 ;;
+  0 | false | no | off | '') ;;
+  *) die "INFRA_VERBOSE=${INFRA_VERBOSE}: use 1 or 0" 2 ;;
+esac
 [[ "${INFRA_ASCII:-}" != 1 ]] || vsym='<'
-# run_read CMD...: print "▷ CMD..." (%q-quoted) when verbose, then run it.
+vroot="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/"
+# shellcheck disable=SC2088 # a literal ~/ for display
+vtilde='~/'
+# run_read CMD...: print "▷ CMD..." (%q-quoted; the repository as a relative path and $HOME as ~/, S93) when verbose, then run it.
 run_read() {
-  [[ "${verbose}" == 0 ]] || printf '%s %s\n' "${vsym}" "$(printf '%q ' "$@" | sed 's/ $//')" >&"${vfd}"
+  local s
+  if [[ "${verbose}" != 0 ]]; then
+    s="$(printf '%q ' "$@")"
+    s="${s% }"
+    s="${s//"${vroot}"/}"
+    [[ -z "${HOME:-}" ]] || s="${s//"${HOME}/"/"${vtilde}"}"
+    printf '%s %s\n' "${vsym}" "${s}" >&"${vfd}"
+  fi
   "$@"
 }
 

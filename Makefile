@@ -89,7 +89,7 @@ else
 endif
 	@if grep -rn --include='*.tf' --exclude-dir=.terraform 'google_secret_manager_secret_version' $(TF_DIRS); then \
 	  echo "secret values must never go through OpenTofu"; exit 1; fi
-	@bats tests/
+	@env -u INFRA_VERBOSE bats tests/
 
 # shfmt skips tests/*.bats: shfmt -ln bats also rewrites `;` into newlines, which is more than whitespace (I4b ruling).
 scripts-lint:

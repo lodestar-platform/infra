@@ -20,7 +20,14 @@ REQS="${REQS:-${ROOT}/tools/requirements}"
 TOOLS_DIR="${TOOLS_DIR:-${ROOT}/.tools}"
 DRY_RUN=false # only --dry-run sets it
 VERBOSE=false # --verbose, -v or INFRA_VERBOSE=1 (1, true, yes or on) set it
-case "${INFRA_VERBOSE:-}" in 1 | true | yes | on) VERBOSE=true ;; esac
+case "${INFRA_VERBOSE:-}" in
+  1 | true | yes | on) VERBOSE=true ;;
+  0 | false | no | off | '') ;;
+  *)
+    echo "tools: INFRA_VERBOSE=${INFRA_VERBOSE}: use 1 or 0" >&2
+    exit 2
+    ;;
+esac
 TMP="" PART="" CURL_PID=""
 
 die() {
