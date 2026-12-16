@@ -263,3 +263,20 @@ PY
   [ "${rc}" -eq 143 ]
   [ -z "$(ls -A "${D}/scratch")" ]
 }
+
+@test "targets that run tofu create the plugin cache directory first" {
+  W="${D}/clone"
+  mkdir -p "${W}/modules/m" "${W}/github" "${W}/.tools/bin"
+  cp "${ROOT}/Makefile" "${W}/"
+  echo 'a = 1' > "${W}/modules/m/a.tf"
+  echo 'a = 1' > "${W}/github/b.tf"
+  printf '#!/bin/sh\n[ -d "$TF_PLUGIN_CACHE_DIR" ] || { echo "Error: The specified plugin cache dir $TF_PLUGIN_CACHE_DIR cannot be opened" >&2; exit 1; }\n' > "${W}/.tools/bin/tofu"
+  chmod +x "${W}/.tools/bin/tofu"
+  git -C "${W}" init -q
+  git -C "${W}" add -A
+  for t in fmt github-init tofu-validate test; do
+    rm -rf "${W}/.tools/tf-plugin-cache"
+    run make -C "${W}" "${t}"
+    [[ "${output}" != *"cannot be opened"* ]]
+  done
+}
