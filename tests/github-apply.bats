@@ -203,7 +203,7 @@ JSON
 @test "-h prints the usage and exits 0; an unknown argument is a usage error, exit 2, nothing run" {
   run bash "${D}/scripts/github-apply.sh" -h
   [ "${status}" -eq 0 ]
-  grep -q '^Usage: GITHUB_TOKEN=' <<<"${output}"
+  grep -q '^Usage: scripts/github-apply.sh ' <<<"${output}"
   PATH="${D}/bin:${PATH}" GITHUB_TOKEN=tok-secret-123 run bash "${D}/scripts/github-apply.sh" --nope
   [ "${status}" -eq 2 ]
   grep -q 'github-apply.sh: .*unexpected argument: --nope' <<<"${output}"

@@ -468,6 +468,24 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == *"✗ unknown option: -z"* && "${output}" == *"Usage: t.sh"* ]]
 }
 
+@test "usage_from_header strips '# ' and '#' and stops at the first line that is not a comment" {
+  printf '#!/usr/bin/env bash\n# Purpose line.\n#\n# Usage: t.sh [x]\n#   indented\n#no space\nset -e\n# not part of it\n' > "${BATS_TEST_TMPDIR}/h.sh"
+  run env -i PATH="${PATH}" bash -c 'source "$1"; lib_init; usage_from_header "$2"' _ "${LIB}" "${BATS_TEST_TMPDIR}/h.sh"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf 'Purpose line.\n\nUsage: t.sh [x]\n  indented\nno space')" ]
+}
+
+@test "usage_from_header works on a file with no non-comment line after the header, and none before the end" {
+  printf '#!/usr/bin/env bash\n# One line.' > "${BATS_TEST_TMPDIR}/h.sh"
+  run env -i PATH="${PATH}" bash -c 'source "$1"; lib_init; usage_from_header "$2"' _ "${LIB}" "${BATS_TEST_TMPDIR}/h.sh"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "One line." ]
+  printf '#!/usr/bin/env bash\nset -e\n' > "${BATS_TEST_TMPDIR}/h.sh"
+  run env -i PATH="${PATH}" bash -c 'source "$1"; lib_init; usage_from_header "$2"' _ "${LIB}" "${BATS_TEST_TMPDIR}/h.sh"
+  [ "${status}" -eq 0 ]
+  [ -z "${output}" ]
+}
+
 # --- static rules --------------------------------------------------------------------------------------------------------------
 @test "no apply-path file sources common.sh (C08)" {
   cd "${ROOT}"
