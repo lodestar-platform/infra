@@ -27,9 +27,11 @@ esac
 org="${1:-$(org_default)}"
 out="${here}/../github/imports.local.tf"
 need_cmd gh jq
-# Every gh call is a read: retry tries a timeout again, never an HTTP error (exit 1). `env -u GH_REPO gh` because timeout cannot run a function.
+# A caller's GH_REPO must not redirect these reads to another repository.
+unset GH_REPO
+# Every gh call is a read: retry tries a timeout again, never an HTTP error (exit 1); a timeout that persists is an error, never "none".
 
-repos="$(retry --only-timeouts --timeout 60 --attempts 3 -- env -u GH_REPO gh api "orgs/${org}/repos" --paginate --jq '.[] | "\(.name) \(.private)"')" || die "cannot list the repositories of ${org}"
+repos="$(retry --only-timeouts --timeout 60 --attempts 3 -- gh api "orgs/${org}/repos" --paginate --jq '.[] | "\(.name) \(.private)"')" || die "cannot list the repositories of ${org}"
 tmp="$(mktemp "$(dirname "${out}")/imports.local.tf.XXXXXX")"
 cleanup_add "${tmp}"
 
@@ -41,25 +43,27 @@ rs=""
 pol=""
 while read -r repo private; do
   # A private repository on the Free plan answers 403 to the rulesets call: treat it as none.
-  if ! rulesets="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- env -u GH_REPO gh api "repos/${org}/${repo}/rulesets")"; then
-    [[ "${private}" == true ]] || {
-      die "cannot list the rulesets of ${repo}"
-    }
+  rc=0
+  rulesets="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "repos/${org}/${repo}/rulesets")" || rc=$?
+  if [[ "${rc}" -ne 0 ]]; then
+    [[ "${rc}" -ne 124 && "${rc}" -ne 137 ]] || die "timed out listing the rulesets of ${repo}"
+    [[ "${private}" == true ]] || die "cannot list the rulesets of ${repo}"
     rulesets="[]"
   fi
   e="$(jq -r --arg r "${repo}" "${esc}"'.[] | "    \(("\($r):\(.name)") | esc) = { repo = \($r | esc), name = \(.name | esc), id = \("\($r):\(.id)" | esc) }"' <<<"${rulesets}")"
   [[ -z "${e}" ]] || rs+="${e}"$'\n'
   # A private repository on the Free plan has no environments, and the API answers 403: treat it as none.
-  if ! envs="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- env -u GH_REPO gh api "repos/${org}/${repo}/environments" --jq '.environments[]?.name')"; then
-    [[ "${private}" == true ]] || {
-      die "cannot list the environments of ${repo}"
-    }
+  rc=0
+  envs="$(retry --only-timeouts --timeout 60 --attempts 3 --discard-stderr -- gh api "repos/${org}/${repo}/environments" --jq '.environments[]?.name')" || rc=$?
+  if [[ "${rc}" -ne 0 ]]; then
+    [[ "${rc}" -ne 124 && "${rc}" -ne 137 ]] || die "timed out listing the environments of ${repo}"
+    [[ "${private}" == true ]] || die "cannot list the environments of ${repo}"
     envs=""
   fi
   while read -r env; do
     [[ -n "${env}" ]] || continue
     [[ "${env}" == github-pages ]] && continue
-    e="$(retry --only-timeouts --timeout 60 --attempts 3 -- env -u GH_REPO gh api "repos/${org}/${repo}/environments/${env}/deployment-branch-policies" | jq -r --arg r "${repo}" --arg e "${env}" "${esc}"'.branch_policies[] | "\($e)/\(.type)/\(.name)" as $n | "    \("\($r):\($n)" | esc) = { repo = \($r | esc), name = \($n | esc), id = \("\($r):\($e):\(.id)" | esc) }"')"
+    e="$(retry --only-timeouts --timeout 60 --attempts 3 -- gh api "repos/${org}/${repo}/environments/${env}/deployment-branch-policies" | jq -r --arg r "${repo}" --arg e "${env}" "${esc}"'.branch_policies[] | "\($e)/\(.type)/\(.name)" as $n | "    \("\($r):\($n)" | esc) = { repo = \($r | esc), name = \($n | esc), id = \("\($r):\($e):\(.id)" | esc) }"')"
     [[ -z "${e}" ]] || pol+="${e}"$'\n'
   done <<<"${envs}"
 done <<<"${repos}"

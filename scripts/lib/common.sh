@@ -189,7 +189,7 @@ _lib_num() { [[ "$2" =~ ^[0-9]+$ && "$2" -ge "$3" ]] || die "retry: --$1 needs a
 # an apply, create, set, delete or upgrade. The warning names the command, never its arguments.
 # --foreground: so a terminal Ctrl-C reaches the command. 126, 127 and 130 return at once: they are not transient.
 # --discard-stderr drops CMD's own stderr (it can carry a token or an address) and keeps the warning.
-# --only-timeouts: only a try that timed out (124) is tried again; any other failure returns at once with its status (for a read whose
+# --only-timeouts: only a try that timed out (124, or 137 when --kill-after had to kill it) is tried again; any other failure returns at once with its status (for a read whose
 #   error exit is an answer, such as an HTTP 403 from gh, not a transient fault).
 retry() {
   local attempts=3 delay=10 limit="" quiet_cmd=0 only_to=0 n=1 rc
@@ -215,7 +215,7 @@ retry() {
     fi
     case "${rc}" in 126 | 127 | 130) return "${rc}" ;; esac
     [[ "${rc}" != 0 && "${n}" -lt "${attempts}" ]] || return "${rc}"
-    [[ "${only_to}" == 0 || "${rc}" == 124 ]] || return "${rc}"
+    [[ "${only_to}" == 0 || "${rc}" == 124 || "${rc}" == 137 ]] || return "${rc}"
     warn "$(basename "$1") failed (exit ${rc}), attempt $((n + 1)) of ${attempts} in ${delay}s"
     sleep "${delay}"
     n=$((n + 1))
