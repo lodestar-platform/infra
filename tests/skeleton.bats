@@ -76,3 +76,16 @@ setup() {
   run shfmt -d -i 2 -ci "${ROOT}/scripts/scripts-skeleton.sh"
   [ "${status}" -eq 0 ] || { echo "${output}"; false; }
 }
+
+@test "every line of the skeleton is 120 columns or fewer" {
+  run env LC_ALL=C.UTF-8 awk 'length($0) > 120 { print NR ": " length($0); bad = 1 } END { exit bad }' "${ROOT}/scripts/scripts-skeleton.sh"
+  [ "${status}" -eq 0 ] || { echo "too long: ${output}"; false; }
+}
+
+@test "-h shows the purpose, Usage, Env, Exit codes and stdout, and none of the template notes (they follow the header, for the author of a copy)" {
+  run --separate-stderr bash "${S}" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Usage: "* && "${output}" == *"Env: "* && "${output}" == *"Exit codes: "* && "${output}" == *"stdout: data"* ]]
+  [[ "${output}" != *"Template notes"* && "${output}" != *"Mode 644"* && "${output}" != *"delete"* ]]
+  grep -q '^# Template notes (delete this block in a copy)' "${ROOT}/scripts/scripts-skeleton.sh"
+}

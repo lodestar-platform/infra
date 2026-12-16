@@ -94,7 +94,7 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
   [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
 }
 
-@test "S05: a library says it is a library when run, exits 2, and still answers -h with exit 0, or says why in a standard S05 comment; the shared library checks the bash version" {
+@test "S05: a library says it is a library when run (exit 2; -h exits 0) unless a standard S05 comment says why; lib_init refuses bash older than 4.4 with exit 2 (the version is stubbed)" {
   local f
   for f in $(libs); do
     excused "${f}" S05 && continue
@@ -104,8 +104,12 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
     run --separate-stderr bash "${f}" -h
     [ "${status}" -eq 0 ] || { echo "$(rel "${f}") -h: exit ${status}"; false; }
   done
-  # the check scripts rely on: lib_init refuses bash older than 4.4 with exit 2
-  grep -q 'bash 4.4 or newer is needed' "${ROOT}/scripts/lib/common.sh"
+  run --separate-stderr env -i PATH="${PATH}" bash -c 'source "$1"; _lib_bash_version() { echo 4.3.0; }; lib_init' _ "${ROOT}/scripts/lib/common.sh"
+  [ "${status}" -eq 2 ]
+  [[ "${stderr}" == *"bash 4.4 or newer is needed"* ]]
+  run --separate-stderr env -i PATH="${PATH}" bash -c 'source "$1"; _lib_bash_version() { echo 4.4.0; }; lib_init; echo fine' _ "${ROOT}/scripts/lib/common.sh"
+  [ "${status}" -eq 0 ]
+  [ "${output}" = fine ]
 }
 
 @test "S07: no script that sources a library defines a function of the same name" {
@@ -145,8 +149,8 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
   [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
 }
 
-@test "S20: the library's output functions write nothing to stdout; a script that declares # stdout: data says what the lines are" {
-  local f n line bad="" out
+@test "S20: the library's output functions write nothing to stdout; every script declares its stdout in the header with exactly one stdout: line (data (...), for people (...) or none)" {
+  local f n lines bad="" out
   out="$(env -i PATH="${PATH}" HOME="${BATS_TEST_TMPDIR}" bash -c '
     source "$1/scripts/lib/common.sh"
     info a; ok a; warn a; err a; step a; pass a; fail a; run true; INFRA_BANNER=plain run_banner t x; verbose_on; run_read true; summary 2>/dev/null || true
@@ -155,8 +159,14 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
   for f in $(scripts); do
     excused "${f}" S20 && continue
     n="$(stem "${f}")"
-    line="$(header "${n}" | grep -E '^stdout: ' || true)"
-    [ -z "${line}" ] || [[ "${line}" == "stdout: data ("* || "${line}" == "stdout: data for "* ]] || bad+="${n}: '${line}' is not 'stdout: data (...)'"$'\n'
+    lines="$(header "${n}" | grep -E '^stdout: ' || true)"
+    if [ -z "${lines}" ]; then
+      bad+="${n}: no 'stdout:' line in the header"$'\n'
+    elif [[ "${lines}" == *$'\n'* ]]; then
+      bad+="${n}: more than one 'stdout:' line in the header"$'\n'
+    elif ! [[ "${lines}" =~ ^stdout:\ (data\ \(.+|for\ people\ \(.+|none)$ ]]; then
+      bad+="${n}: '${lines}' is not 'stdout: data (...)', 'stdout: for people (...)' or 'stdout: none'"$'\n'
+    fi
   done
   [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
 }
@@ -175,7 +185,7 @@ ci_only() { [[ "$(basename "$1")" == ci-* ]]; }
   for f in $(scripts) $(libs); do
     excused "${f}" S51 && continue
     [[ "${f}" == */scripts/lib/common.sh ]] && continue
-    hits="$(code_lines "${f}" | grep -E '^[[:space:]]*trap[[:space:]]' | grep -E "EXIT|INT|TERM|HUP|[A-Z]{3,4}\$" || true)"
+    hits="$(code_lines "${f}" | grep -E '^[[:space:]]*trap[[:space:]]' | grep -E '[[:space:]](EXIT|INT|TERM|HUP)([[:space:]]|$)' || true)"
     [ -z "${hits}" ] || bad+="$(rel "${f}"): ${hits//$'\n'/ | }"$'\n'
   done
   [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
