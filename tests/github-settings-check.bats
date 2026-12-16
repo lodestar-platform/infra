@@ -332,7 +332,7 @@ repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
 @test "-h prints the usage and exits 0; an unknown option exits 2" {
   run "${ROOT}/scripts/github-settings-check.sh" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Usage: scripts/github-settings-check.sh [org]"* ]]
+  [[ "${output}" == *"Usage: scripts/github-settings-check.sh [-v|--verbose] [org]"* ]]
   PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --bogus
   [ "${status}" -eq 2 ]
   [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
@@ -454,7 +454,7 @@ nocurl() {
   PATH="${D}/bin:${PATH}" GH_TOKEN=ghp_FAKEenvtoken REDACT_ARG=o.github.io run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --verbose o
   [[ "${stderr}" != *"ghp_FAKEenvtoken"* ]]
   [[ "${stderr}" != *"o.github.io"* ]]
-  [[ "${stderr}" == *"▷ gh api repos/o/***/pages"* ]]
+  [[ "${stderr}" == *"▷ gh api 'repos/o/***/pages'"* ]]
 }
 
 @test "-h lists --verbose" {

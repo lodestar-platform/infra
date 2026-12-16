@@ -457,10 +457,10 @@ git_here() {
   run ! grep -q 'confirm: ' <<<"${output}"
 }
 
-@test "--verbose prints a ▷ line for each read (plan, show, policy, after-check), none for init or apply; the output is the same otherwise" {
+@test "--verbose prints a ▷ line for each read (plan, show, policy, after-check), none for the backend init or the apply; the output is the same otherwise" {
   export INFRA_BANNER=off
   # strip what differs by nature: the ▷ lines, the durations, the verbose flag in a banner
-  norm() { grep -v '^▷' | sed -E 's/\([0-9]+s\)//' ; }
+  norm() { sed -E 's/\x1b\[[0-9;]*m//g' | grep -v '^▷' | sed -E 's/\([0-9]+s\)//'; }
   run_apply_tty apply
   plain="$(norm <<<"${output}")"
   [[ "${output}" != *"▷"* ]]
@@ -469,11 +469,12 @@ git_here() {
   [ "${status}" -eq 0 ]
   v="${output}"
   [ "$(norm <<<"${v}")" = "${plain}" ]
-  grep -q '^▷ tofu -chdir=.* plan -no-color -input=false -out=' <<<"${v}"
-  grep -q '^▷ tofu -chdir=.* show -no-color -json ' <<<"${v}"
-  grep -q '^▷ tofu -chdir=.* plan -no-color -input=false -lock=false -detailed-exitcode' <<<"${v}"
+  v="$(sed -E 's/\x1b\[[0-9;]*m//g' <<<"${v}")"
+  grep -q '^▷ tofu -chdir=github plan -no-color -input=false -out=' <<<"${v}"
+  grep -q '^▷ tofu -chdir=github show -no-color -json ' <<<"${v}"
+  grep -q '^▷ tofu -chdir=github plan -no-color -input=false -lock=false -detailed-exitcode' <<<"${v}"
   grep -q '^▷ scripts/ci-plan-policy.sh ' <<<"${v}"
-  run ! grep -E '^▷ tofu .* (init|apply) ' <<<"${v}"
+  run ! grep -E '^▷ tofu .* (init -no-color|apply) ' <<<"${v}"
   run ! grep -E 'tok-secret-123' <<<"${v}"
 }
 

@@ -169,7 +169,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
 @test "-h prints the usage and exits 0; an unknown option exits 2" {
   run "${D}/s/github-import-ids.sh" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"Usage: scripts/github-import-ids.sh [org]"* ]]
+  [[ "${output}" == *"Usage: scripts/github-import-ids.sh [-v|--verbose] [org]"* ]]
   run --separate-stderr "${D}/s/github-import-ids.sh" --bogus
   [ "${status}" -eq 2 ]
   [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
@@ -359,8 +359,8 @@ STUB
   [[ "${stderr}" == *"▷ gh api orgs/o/repos --paginate --jq"* ]]
   [[ "${stderr}" == *"▷ gh api repos/o/infra/rulesets"* ]]
   [[ "${stderr}" == *"▷ tofu -chdir="*" validate -no-color"* ]]
-  PATH="${D}/bin:${PATH}" REDACT_T=o run --separate-stderr "${D}/s/github-import-ids.sh" -v o
-  [[ "${stderr}" == *"▷ gh api orgs/***/repos"* ]]
+  PATH="${D}/bin:${PATH}" REDACT_T=deploy run --separate-stderr "${D}/s/github-import-ids.sh" -v o
+  [[ "${stderr}" == *"▷ gh api 'repos/o/***/rulesets'"* ]]
 }
 
 @test "the ▷ line survives the call's own 2>/dev/null (rulesets)" {

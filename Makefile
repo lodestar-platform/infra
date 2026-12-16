@@ -13,25 +13,30 @@ ROOTS := $(sort $(patsubst %/,%,$(dir $(shell find bootstrap modules envs github
 TF_DIRS := $(wildcard bootstrap modules envs github)
 NO_ROOTS = echo "no OpenTofu roots yet"
 
+# V=1 make <target> and make <target> V=1 (V is run-wide, like DRY_RUN) run the scripts with INFRA_VERBOSE=1: they print each read command too (the ▷ lines), masked.
+ifneq ($(filter 1 true yes on,$(V)),)
+export INFRA_VERBOSE := 1
+endif
+
 .PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check github-init github-apply check
 
 help:
 	@printf 'Available Makefile commands:\n'
 	@printf '  %-14s %s\n' \
 	  help "List these commands (the default)" \
-	  tools "Install the pinned toolchain into ./.tools (DRY_RUN=1: show what it would do, install nothing)" \
+	  tools "Install the pinned toolchain into ./.tools (DRY_RUN=1: show what it would do, install nothing; V=1: print each download as a ▷ line)" \
 	  fmt "tofu fmt -check" \
 	  tofu-validate "tofu init -backend=false and tofu validate per root" \
 	  tofu-lint "tflint per root" \
-	  policy-check "checkov over the roots; tests excluded, a parse failure fails" \
+	  policy-check "checkov over the roots; tests excluded, a parse failure fails; V=1: print each read as a ▷ line" \
 	  lint "tofu-lint, then policy-check" \
 	  test "tofu test per root with a tests/ directory, then bats tests/" \
 	  scripts-lint "shellcheck over scripts/*.sh, scripts/lib/*.sh and tests/*.bats, then shfmt -d (never rewrites) over the scripts" \
 	  secrets-check "gitleaks over the git history" \
 	  actions-check "actionlint and zizmor (offline) over .github/" \
-	  names-check "Report the names that break NAMING.md (report-only for now)" \
+	  names-check "Report the names that break NAMING.md (report-only for now; V=1: print each git read as a ▷ line)" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
-	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN)" \
+	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN; V=1: print each read as a ▷ line)" \
 	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check"
 
 # make tools DRY_RUN=1 passes --dry-run to scripts/tools.sh.

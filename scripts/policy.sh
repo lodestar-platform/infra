@@ -5,13 +5,21 @@
 # It is a checker: it collects its verdicts (failed checks, unparsed files, a scan that did not complete) instead of stopping at the first failure (S03).
 # Output: stdout is data (the `checkov <version>: Passed checks: ...` line, and the GITHUB_STEP_SUMMARY table); messages go to stderr (exit 1 a failed gate, 2 misuse, 127 a missing tool).
 # Needs: checkov, jq. Run from the repository root (make policy-check).
-# Usage: scripts/policy.sh check
+# Usage: scripts/policy.sh [-v|--verbose] check   (-v prints each checkov call as a masked ▷ line on stderr; INFRA_VERBOSE=1, V=1 make policy-check)
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "usage: scripts/policy.sh check   (checkov over every OpenTofu file; fails on a failed check or an unparsed file; -h prints this)"; }
+usage() { echo "usage: scripts/policy.sh [-v|--verbose] check   (checkov over every OpenTofu file; fails on a failed check or an unparsed file; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this)"; }
+args=()
+for a in "$@"; do
+  case "${a}" in
+    -v | --verbose) verbose_on ;;
+    *) args+=("${a}") ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
 case "${1:-}" in
   -h | --help) usage && exit 0 ;;
 esac
@@ -28,7 +36,7 @@ cleanup_add "${OUT}"
 # checkov exits non-zero on failed checks; the counts decide below, but a non-zero exit with clean counts
 # (a crash after the output) or unreadable JSON is a failure too.
 ck_rc=0
-checkov "${ARGS[@]}" --quiet -o json >"${OUT}" || ck_rc=$?
+run_read checkov "${ARGS[@]}" --quiet -o json >"${OUT}" || ck_rc=$?
 JQ_ONE='if type == "array" then .[0] else . end'
 read -r PASSED FAILED SKIPPED PARSE VERSION < <(jq -r "${JQ_ONE} | .summary | [.passed // 0, .failed // 0, .skipped // 0, .parsing_errors // 0, .checkov_version // \"unknown\"] | @tsv" "${OUT}") ||
   die "checkov gave no JSON result"
@@ -55,7 +63,7 @@ if ((FAILED > 0)); then
 fi
 if ((PARSE > 0)); then
   err "files checkov could not parse:"
-  LOG_LEVEL=DEBUG checkov "${ARGS[@]}" --quiet 2>&1 | sed -n 's/.*failed while parsing file //p' | sort -u | sed 's/^/  /' >&2 || true
+  run_read env LOG_LEVEL=DEBUG checkov "${ARGS[@]}" --quiet 2>&1 | sed -n 's/.*failed while parsing file //p' | sort -u | sed 's/^/  /' >&2 || true
   rc=1
 fi
 exit "${rc}"

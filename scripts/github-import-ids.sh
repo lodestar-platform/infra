@@ -4,7 +4,7 @@
 # local.deployment_policy_keys (github/imports.tf, tracked): only what the configuration declares is imported, so removing
 # an environment, a pattern or a ruleset from the configuration never leaves an import for a missing address.
 #
-# Usage: scripts/github-import-ids.sh [org]     (default org: org_default in lib/common.sh; -h prints the usage)
+# Usage: scripts/github-import-ids.sh [-v|--verbose] [org]     (default org: org_default in lib/common.sh; -v prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make); -h prints the usage)
 # Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one untracked file
 # (github/imports.local.tf, git-ignored). Needs gh, jq and tofu. Output: stdout is data, one line, `wrote N import blocks`;
 # messages, warnings and errors go to stderr (exit 1 a failed read, 2 misuse, 127 a missing tool).
@@ -19,7 +19,15 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: scripts/github-import-ids.sh [org]   (default org: $(org_default)); writes github/imports.local.tf; -h prints this"; }
+usage() { echo "Usage: scripts/github-import-ids.sh [-v|--verbose] [org]   (default org: $(org_default)); writes github/imports.local.tf; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this"; }
+args=()
+for a in "$@"; do
+  case "${a}" in
+    -v | --verbose) verbose_on ;;
+    *) args+=("${a}") ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
 case "${1:-}" in
   -h | --help) usage && exit 0 ;;
   -*) usage_error "unexpected option: $1" ;;

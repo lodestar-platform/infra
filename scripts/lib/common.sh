@@ -5,9 +5,9 @@
 # misuse) or 127 (a missing tool). Output goes to stderr only, so a script's stdout stays data. Colour only on a terminal.
 # Port of orrery's scripts/lib/common.sh: the same names, arguments and meaning for what both have; no environments, paths, locks or logs.
 #
-# Provides: lib_init; info ok warn err die step pass fail summary run_banner; run dry is_on retry; need_cmd need_env need_file
+# Provides: lib_init; info ok warn err die step pass fail summary run_banner; run run_read verbose_on dry is_on retry; need_cmd need_env need_file
 # need_secret_file refuse_root; org_default; confirm_word; cleanup_add; usage_error; display_path.
-# Environment: INFRA_ASCII=1 (ASCII symbols), NO_COLOR, TERM, DRY_RUN (run only prints), INFRA_BANNER=box|plain|group|off, INFRA_SCRIPT (name shown),
+# Environment: INFRA_ASCII=1 (ASCII symbols), INFRA_VERBOSE=1 (S95: print each read command as a masked ▷ line on stderr; V=1 make <target>), NO_COLOR, TERM, DRY_RUN (run only prints), INFRA_BANNER=box|plain|group|off, INFRA_SCRIPT (name shown),
 # GITHUB_ACTIONS (annotations).
 #
 # standard S04, S05: no double-source guard and no refusal to run directly: sourcing only defines functions (and sources redaction.sh).
@@ -35,9 +35,9 @@ _lib_ui() {
   _LIB_UI=1
   _LIB_ME="${INFRA_SCRIPT:-$(basename "${BASH_SOURCE[${#BASH_SOURCE[@]} - 1]:-script}")}"
   if [[ "${INFRA_ASCII:-}" == 1 ]]; then
-    _LIB_OK=OK _LIB_ERR=FAIL _LIB_WARN=WARN _LIB_RUN='>'
+    _LIB_OK=OK _LIB_ERR=FAIL _LIB_WARN=WARN _LIB_RUN='>' _LIB_READ='<'
   else
-    _LIB_OK='✓' _LIB_ERR='✗' _LIB_WARN='⚠' _LIB_RUN='▶'
+    _LIB_OK='✓' _LIB_ERR='✗' _LIB_WARN='⚠' _LIB_RUN='▶' _LIB_READ='▷'
   fi
   if [[ -t 2 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != dumb ]]; then
     _LIB_RED=$'\033[31m' _LIB_GRN=$'\033[32m' _LIB_YEL=$'\033[33m' _LIB_DIM=$'\033[2m' _LIB_BOLD=$'\033[1m' _LIB_OFF=$'\033[0m'
@@ -63,6 +63,7 @@ lib_init() {
   trap '_lib_on_signal INT 130' INT
   trap '_lib_on_signal TERM 143' TERM
   trap '_lib_on_signal HUP 129' HUP
+  ! is_on INFRA_VERBOSE || verbose_on
 }
 
 # --- output: all of it on stderr, with the script's name ------------------------------------------------------------------
@@ -181,6 +182,36 @@ run() {
   is_on DRY_RUN || "$@"
 }
 dry() { is_on DRY_RUN; }
+# S95 verbose reads. _LIB_VFD is a saved copy of stderr, where the ▷ lines go, so a call's own `2>/dev/null` or `2>&1` never swallows or captures them.
+# It is opened by verbose_on only, so a run without -v/--verbose/INFRA_VERBOSE=1 has no extra descriptor.
+_LIB_VERBOSE=0
+_LIB_VFD=2
+# verbose_on: turn the ▷ lines on (a script's parser calls it for --verbose and -v; lib_init calls it for INFRA_VERBOSE=1). It exports INFRA_VERBOSE=1,
+# so the library scripts this one starts print theirs too.
+verbose_on() {
+  _lib_ui
+  [[ "${_LIB_VERBOSE}" == 1 ]] || { exec {_LIB_VFD}>&2 || _LIB_VFD=2; }
+  _LIB_VERBOSE=1
+  export INFRA_VERBOSE=1
+}
+# _lib_read_line CMD...: the ▷ line, masked like the ▶ line (and its paths shown as S93 asks), when verbose is on.
+_lib_read_line() {
+  [[ "${_LIB_VERBOSE}" == 1 ]] || return 0
+  local s root
+  # shellcheck disable=SC2088 # a literal ~/ for display
+  local tilde='~/'
+  s="$(_lib_quote "$@")"
+  root="$(_lib_root)/"
+  s="${s//"${root}"/}" # S93: paths for people are repo-relative or ~/..., never the expanded home directory
+  [[ -z "${HOME:-}" ]] || s="${s//"${HOME}/"/"${tilde}"}"
+  printf '%s%s%s %s\n' "${_LIB_DIM}" "${_LIB_READ}" "${_LIB_OFF}" "${s}" >&"${_LIB_VFD}"
+}
+# run_read CMD...: a read (it changes nothing outside the script's own temp files): print "▷ CMD..." when verbose is on, then run it, also under
+# DRY_RUN; same argv, same exit status. A write goes through run. retry prints the ▷ line for its command itself.
+run_read() {
+  _lib_read_line "$@"
+  "$@"
+}
 # _lib_num NAME VALUE MIN: a whole number of at least MIN, else exit 2.
 _lib_num() { [[ "$2" =~ ^[0-9]+$ && "$2" -ge "$3" ]] || die "retry: --$1 needs a whole number of $3 or more" 2; }
 # retry [--attempts N] [--delay S] [--discard-stderr | --stderr-to FILE] [--only-timeouts] --timeout S -- CMD...: an idempotent read, tried up to N times (default 3), each try
@@ -214,6 +245,7 @@ retry() {
   [[ "${quiet_cmd}" == 0 || -z "${err_to}" ]] || die "retry: --stderr-to and --discard-stderr cannot be combined" 2
   [[ "${quiet_cmd}" == 0 ]] || err_to=/dev/null
   [[ $# -gt 0 ]] || die "retry: no command" 2
+  _lib_read_line "$@"
   while :; do
     rc=0
     if [[ -n "${err_to}" ]]; then

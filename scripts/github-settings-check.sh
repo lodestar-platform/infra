@@ -2,7 +2,7 @@
 # Checks the GitHub settings that OpenTofu (github/) does not manage. Read-only: it only GETs from the GitHub API
 # with your own `gh auth login` (CI: the GitHub App's token). Names and verdicts only: no ID, login, e-mail, value or domain is ever printed.
 #
-# Usage: scripts/github-settings-check.sh [org]     (default org: org_default in lib/common.sh; -h prints the usage)
+# Usage: scripts/github-settings-check.sh [-v|--verbose] [org]     (default org: org_default in lib/common.sh; -v prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make); -h prints the usage)
 # It is a checker: it collects verdicts and does not stop at the first failed check (the S03 exception to stopping at the first error).
 # Output: stdout is data, one line per check: `OK <check>`, `FAIL <check>: <reason>` or `SKIP <check>: <reason>` (and one `INFO` line);
 # messages, warnings and errors go to stderr (exit 1 any check failed, 2 misuse, 127 a missing tool).
@@ -15,7 +15,15 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: scripts/github-settings-check.sh [org]   (default org: $(org_default)); prints one OK, FAIL or SKIP line per check; -h prints this"; }
+usage() { echo "Usage: scripts/github-settings-check.sh [-v|--verbose] [org]   (default org: $(org_default)); prints one OK, FAIL or SKIP line per check; -v, --verbose prints each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1); -h prints this"; }
+args=()
+for a in "$@"; do
+  case "${a}" in
+    -v | --verbose) verbose_on ;;
+    *) args+=("${a}") ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
 case "${1:-}" in
   -h | --help) usage && exit 0 ;;
   -*) usage_error "unexpected option: $1" ;;
@@ -300,7 +308,7 @@ check_variables() {
 check_public_images() {
   local p=() img
   for img in ${PUBLIC_IMAGES}; do
-    env -u GH_TOKEN -u GITHUB_TOKEN curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:${img}:pull" 2>/dev/null |
+    run_read env -u GH_TOKEN -u GITHUB_TOKEN curl -fsS --max-time 20 "https://ghcr.io/token?scope=repository:${img}:pull" 2>/dev/null |
       jq -e '(.token // "") | length > 0' >/dev/null 2>&1 || p+=("${img} is not pullable anonymously (make the package public)")
   done
   report public-images "${p[@]}"

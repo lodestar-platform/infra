@@ -125,7 +125,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
 @test "a missing or unknown verb prints the usage and exits 2" {
   run bash "${SCRIPT}"
   [ "${status}" -eq 2 ]
-  [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${output}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   run bash "${SCRIPT}" bogus
   [ "${status}" -eq 2 ]
 }
@@ -133,7 +133,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
 @test "-h and --help print the usage on stdout and exit 0" {
   run --separate-stderr bash "${SCRIPT}" -h
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${output}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   [ -z "${stderr}" ]
   run bash "${SCRIPT}" --help
   [ "${status}" -eq 0 ]
@@ -144,7 +144,7 @@ json() { printf '{"check_type":"terraform","results":{"failed_checks":%s},"summa
   run --separate-stderr bash "${SCRIPT}" --bogus
   [ "${status}" -eq 2 ]
   [ -z "${output}" ]
-  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"usage: scripts/policy.sh check"* ]]
+  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"usage: scripts/policy.sh [-v|--verbose] check"* ]]
   run bash "${SCRIPT}" check extra
   [ "${status}" -eq 2 ]
   [ ! -e "${CK_LOG}" ]

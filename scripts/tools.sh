@@ -3,12 +3,14 @@
 #
 # Usage: scripts/tools.sh [--dry-run] install [name...]   install all pins, or just the named ones
 #        scripts/tools.sh list                            show the pins for this platform
+#        scripts/tools.sh [-v|--verbose] ...              also print each download and uv read as a ▷ line on stderr (INFRA_VERBOSE=1, V=1 make tools)
 #        scripts/tools.sh -h | --help                     print the usage (exit 0); misuse exits 2
 #
 # Every download goes to a temp file, is checked against the sha256 in tools/pins.tsv, and only
 # then extracted. A mismatch aborts before anything lands in .tools. Python tools install from
 # hash-pinned requirements (tools/requirements/<name>.txt) into their own venv.
 # Downloads time out: 10 s to connect, 300 s in total. No retry.
+# Standalone and bash 3.2-safe (it installs the tools the library's scripts need), so it has its own minimal S95 (a fixed saved descriptor, printf %q).
 # Env overrides (used by the tests): PINS, TOOLS_DIR, TOOLS_PROTO (curl --proto, default =https).
 set -Eeuo pipefail
 
@@ -17,6 +19,8 @@ PINS="${PINS:-${ROOT}/tools/pins.tsv}"
 REQS="${REQS:-${ROOT}/tools/requirements}"
 TOOLS_DIR="${TOOLS_DIR:-${ROOT}/.tools}"
 DRY_RUN=false # only --dry-run sets it
+VERBOSE=false # --verbose, -v or INFRA_VERBOSE=1 (1, true, yes or on) set it
+case "${INFRA_VERBOSE:-}" in 1 | true | yes | on) VERBOSE=true ;; esac
 TMP="" PART="" CURL_PID=""
 
 die() {
@@ -35,6 +39,16 @@ case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) PLATFORM=darwin-arm64 ;;
   *) die "unsupported platform $(uname -s)-$(uname -m)" ;;
 esac
+
+# vread CMD...: when verbose, the ▷ line (INFRA_ASCII=1: <) on stderr, %q-quoted; a URL or a path, never a secret (the pins hold none). The command is run by the caller.
+vread() {
+  if [[ "${VERBOSE}" == "true" ]]; then
+    if [[ "${INFRA_ASCII:-}" == 1 ]]; then printf '< '; else printf '▷ '; fi >&2
+    printf '%q ' "$@" | sed 's/ $//' >&2
+    echo >&2
+  fi
+  return 0
+}
 
 # run: print the argv and execute nothing under --dry-run.
 run() {
@@ -109,9 +123,11 @@ install_uv() { # pkg
   if [[ "${DRY_RUN}" == "true" ]]; then
     pybin="<uv-managed python ${py:-3.13}>"
   else
+    vread uv python find --managed-python "${py:-3.13}"
     pybin="$(uv python find --managed-python "${py:-3.13}" 2>/dev/null || true)"
     if [[ -z "${pybin}" ]]; then
       UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${py:-3.13}"
+      vread uv python find --managed-python "${py:-3.13}"
       pybin="$(uv python find --managed-python "${py:-3.13}")" || die "${NAME}: no uv-managed python ${py:-3.13}"
     fi
   fi
@@ -147,6 +163,7 @@ install_pin() { # uses NAME VER URL SHA
       TMP="$(mktemp -d)"
       file="${TMP}/${URL##*/}"
       # In the background so a SIGTERM is handled at once, not after the download ends.
+      vread curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}"
       curl -fsSL --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
       CURL_PID=$!
       rc=0
@@ -219,14 +236,19 @@ cmd_list() {
 
 args=()
 for a in "$@"; do
-  if [[ "${a}" == --dry-run ]]; then DRY_RUN=true; else args+=("${a}"); fi
+  case "${a}" in
+    --dry-run) DRY_RUN=true ;;
+    -v | --verbose) VERBOSE=true ;;
+    *) args+=("${a}") ;;
+  esac
 done
 set -- ${args[@]+"${args[@]}"}
-usage="usage: tools.sh [--dry-run] install [name...] | list"
+usage="usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"
 case "${1:-}" in
   -h | --help)
     echo "${usage}"
     echo "Installs the pinned dev toolchain into .tools, checking every download against its sha256."
+    echo "-v, --verbose (INFRA_VERBOSE=1) prints each download and uv read as a masked ▷ line on stderr."
     ;;
   install)
     shift

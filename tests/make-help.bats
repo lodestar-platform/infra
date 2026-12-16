@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016 # single quotes are meant: the text is a script body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # A bare `make` lists the commands and runs no gate; every .PHONY target has a help row.
 # No test runs a bare make or a gate: a default goal of check would run bats and recurse.

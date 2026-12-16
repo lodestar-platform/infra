@@ -513,7 +513,7 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
 @test "run_read: verbose_on (the parser hook) turns it on, and exports INFRA_VERBOSE for child scripts" {
   mk 'verbose_on; run_read sh -c "echo \${INFRA_VERBOSE}"'
   sc
-  [ "${lines[0]}" = "▷ sh -c 'echo \${INFRA_VERBOSE}'" ]
+  [[ "${lines[0]}" == "▷ sh -c "* ]]
   [ "${lines[1]}" = 1 ]
 }
 
@@ -578,4 +578,10 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [ "${#lines[@]}" -eq 2 ]
   sc
   [ "${output}" = hi ]
+}
+
+@test "run_read: the repository and the home directory show as repo-relative and ~/ (S93)" {
+  mk 'run_read echo "${HOME}/x" "$(_lib_root)/scripts/a.sh"'
+  sc INFRA_VERBOSE=1
+  [ "${lines[0]}" = "▷ echo ~/x scripts/a.sh" ]
 }

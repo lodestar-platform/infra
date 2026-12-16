@@ -215,14 +215,14 @@ PY
 @test "an unknown command prints the usage and exits 2" {
   run bash "${SCRIPT}" nope
   [ "${status}" -eq 2 ]
-  [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+  [[ "${output}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
 }
 
 @test "-h and --help print the usage on stdout and exit 0" {
   for f in -h --help; do
     run --separate-stderr bash "${SCRIPT}" "${f}"
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [[ "${output}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
     [ -z "${stderr}" ]
   done
 }
@@ -233,7 +233,7 @@ PY
     run --separate-stderr bash "${SCRIPT}" ${a}
     [ "${status}" -eq 2 ]
     [ -z "${output}" ]
-    [[ "${stderr}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [[ "${stderr}" == *"usage: tools.sh [--dry-run] [-v|--verbose] install [name...] | list"* ]]
   done
 }
 

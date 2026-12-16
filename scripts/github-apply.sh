@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The owner's local apply of the github/ root, behind the same policy guard CI uses on plans.
 #
-# Usage: GITHUB_TOKEN=<a short-lived, fine-grained write token limited to the organization; see github/README.md> scripts/github-apply.sh [--allow-destroy]   (or: make github-apply)
+# Usage: GITHUB_TOKEN=<a short-lived, fine-grained write token limited to the organization; see github/README.md> scripts/github-apply.sh [--allow-destroy] [-v|--verbose]   (or: make github-apply, V=1 make github-apply)
 # Also needs the state inputs as TF_VAR_state_bucket and TF_VAR_state_kms_key_id (or github/*.local.tfvars) and your
 # own cloud login for the state. Steps: derive the private inputs (scripts/ci-github-inputs.sh, masked and never
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
@@ -15,8 +15,17 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${here}/lib/common.sh"
 lib_init
 
-usage() { echo "Usage: GITHUB_TOKEN=<fine-grained write token> scripts/github-apply.sh [--allow-destroy]   (or: make github-apply); --allow-destroy lets a planned delete of GitHub objects through; -h prints this"; }
+usage() { echo "Usage: GITHUB_TOKEN=<fine-grained write token> scripts/github-apply.sh [--allow-destroy] [-v|--verbose]   (or: make github-apply); --allow-destroy lets a planned delete of GitHub objects through; -v, --verbose (INFRA_VERBOSE=1, V=1 make) prints each read command as a masked ▷ line on stderr; -h prints this"; }
 allow_github_destroy=false
+all_args=("$@") # the banner shows the command as typed
+args=()
+for a in "$@"; do
+  case "${a}" in
+    -v | --verbose) verbose_on ;;
+    *) args+=("${a}") ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
 case "${1:-}" in
   -h | --help) usage && exit 0 ;;
   --allow-destroy) allow_github_destroy=true ;;
@@ -29,7 +38,7 @@ root="$(dirname "${here}")"
 repo_list="$(awk '/^  repositories = \{/{f=1;next} f&&/^  \}/{f=0} f&&/^    [^ #].* = \{$/{print $1}' "${root}/github/repositories.tf" 2>/dev/null | sed -e 's/^"//' -e 's/"$//' -e 's/^(local.pages_repo)$/<org>.github.io/')" || repo_list=''
 repo_count="$(grep -c . <<<"${repo_list}")" || repo_count=0
 repo_names="$(paste -sd, - <<<"${repo_list}" | sed 's/,/, /g')"
-run_banner "github-apply: $(org_default), ${repo_count} repositories" "$@"
+run_banner "github-apply: $(org_default), ${repo_count} repositories" ${all_args[@]+"${all_args[@]}"}
 info "repositories: ${repo_names:-none found in github/repositories.tf}"
 step "inputs"
 [[ -n "${GITHUB_TOKEN:-}" ]] || die "GITHUB_TOKEN is not set: export a short-lived, fine-grained write token limited to the organization (see github/README.md)" 2
@@ -42,7 +51,7 @@ for v in ALLOW_DESTROY ALLOW_GITHUB_DESTROY ALLOW_PRIVILEGED_IAM ALLOW_IDENTITY_
 export ALLOW_GITHUB_DESTROY="${allow_github_destroy}"
 
 # The private inputs: the CI script writes TF_VAR_* lines to $GITHUB_ENV; read them back without printing.
-GITHUB_ENV="${work}/env" "${here}/ci-github-inputs.sh" >/dev/null
+GITHUB_ENV="${work}/env" run_read "${here}/ci-github-inputs.sh" >/dev/null
 while IFS='=' read -r k v; do export "${k}=${v}"; done <"${work}/env"
 
 pass "inputs: token set, terminal found, private inputs derived"
@@ -53,8 +62,8 @@ tofu -chdir="${root}/github" init -no-color -input=false >/dev/null
 pass "init: import blocks written and validated, backend initialized"
 
 step "plan"
-tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
-tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
+run_read tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
+run_read tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
 
 # Counts (plus ", N to move" only when a moved block applies) and one line per move and per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
 # that only sensitivity markers differ; never a value. (The same lines go to plan.txt; its first line is the count line for the step table.)
@@ -84,11 +93,11 @@ jq -r '
 
 if [[ "${GITHUB_APPLY_SHOW_FULL:-}" == 1 ]]; then
   echo "The full plan below holds IDs; keep it on this screen and do not paste it anywhere."
-  tofu -chdir="${root}/github" show -no-color "${work}/plan"
+  run_read tofu -chdir="${root}/github" show -no-color "${work}/plan"
 fi
 
 code=0
-"${here}/ci-plan-policy.sh" "${work}/plan.json" "${work}/policy.md" >/dev/null || code=$?
+run_read "${here}/ci-plan-policy.sh" "${work}/plan.json" "${work}/policy.md" >/dev/null || code=$?
 if [[ "${code}" -eq 1 ]]; then # no summary file is written on this path
   die "the policy check failed (unreadable plan JSON); nothing was applied"
 fi
