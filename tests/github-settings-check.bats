@@ -6,10 +6,17 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
+  # the annotation test sets it itself.
+  unset GITHUB_ACTIONS
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
   D="${BATS_TEST_TMPDIR}"
   A="${D}/api"
   mkdir -p "${A}" "${D}/bin"
+  # a no-wait sleep, so retry's pauses cost nothing
+  printf '#!/bin/sh\nexit 0\n' > "${D}/bin/sleep"
+  chmod +x "${D}/bin/sleep"
+  export CALLS="${D}/calls"
   cat > "${D}/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 [[ "$1" == api ]] || exit 2
@@ -21,6 +28,10 @@ while (($#)); do
 done
 path="${path%%\?*}"
 key="${path//[\/?=]/_}"
+echo "$key" >> "$CALLS"
+# <key>.timeout: every call times out (124); <key>.timeout1: only the first one does
+if [[ -e "$A/$key.timeout" ]]; then exit 124; fi
+if [[ -e "$A/$key.timeout1" ]]; then rm "$A/$key.timeout1"; exit 124; fi
 if [[ -e "$A/$key.ratelimit" ]]; then echo "gh: HTTP 403: API rate limit exceeded" >&2; exit 1; fi
 if [[ -e "$A/$key.403" ]]; then echo "gh: HTTP 403" >&2; exit 1; fi
 if [[ -e "$A/$key" ]]; then cat "$A/$key"; exit 0; fi
@@ -315,4 +326,104 @@ repo_list_checks=(code-security pages ruleset-contexts environment-reviewers)
   run_check
   [ "${status}" -eq 0 ]
   run ! grep -q 'cannot read the repository list' <<<"${output}"
+}
+
+# --- the shared library: usage, tools, timeouts, annotations --------------------------------------------------------------
+@test "-h prints the usage and exits 0; an unknown option exits 2" {
+  run "${ROOT}/scripts/github-settings-check.sh" -h
+  [ "${status}" -eq 0 ]
+  [[ "${output}" == *"Usage: scripts/github-settings-check.sh [org]"* ]]
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${ROOT}/scripts/github-settings-check.sh" --bogus
+  [ "${status}" -eq 2 ]
+  [[ "${stderr}" == *"--bogus"* && "${stderr}" == *"Usage:"* ]]
+  [ ! -e "${CALLS}" ]
+}
+
+nocurl() {
+  mkdir -p "${D}/nocurl"
+  local c
+  for c in dirname basename jq; do ln -sf "$(command -v "${c}")" "${D}/nocurl/${c}"; done
+  ln -sf "${D}/bin/gh" "${D}/nocurl/gh"
+}
+
+@test "a missing curl is exit 127 with the library's message" {
+  nocurl
+  run --separate-stderr /usr/bin/env PATH="${D}/nocurl" /usr/bin/bash "${ROOT}/scripts/github-settings-check.sh" o
+  [ "${status}" -eq 127 ]
+  [[ "${stderr}" == *"curl not found; run make tools"* ]]
+  [ -z "${output}" ]
+}
+
+@test "under GITHUB_ACTIONS a failure prints the annotation and stdout stays empty" {
+  nocurl
+  run --separate-stderr /usr/bin/env GITHUB_ACTIONS=true PATH="${D}/nocurl" /usr/bin/bash "${ROOT}/scripts/github-settings-check.sh" o
+  [ "${status}" -eq 127 ]
+  [[ "${stderr}" == *"::error::github-settings-check.sh: curl not found"* ]]
+  [ -z "${output}" ]
+}
+
+@test "a read that times out once is tried again and answers: the stream is unchanged, a warning is on stderr" {
+  : > "${A}/orgs_o_actions_permissions.timeout1"
+  run_split
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "$(printf '%s\n' \
+    'OK org-settings' 'OK org-workflow-token' 'OK org-actions-policy' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
+    'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
+    'INFO merge-settings-rest: hidden')" ]
+  [[ "${stderr}" == *"gh failed (exit 124), attempt 2 of 3"* ]]
+  [ "$(grep -c '^orgs_o_actions_permissions$' "${CALLS}")" -eq 2 ]
+}
+
+@test "a read that times out every time is FAIL <check>: timed out, the other checks run, exit 1" {
+  : > "${A}/orgs_o_actions_permissions.timeout"
+  run_split
+  [ "${status}" -eq 1 ]
+  [ "${output}" = "$(printf '%s\n' \
+    'OK org-settings' 'OK org-workflow-token' 'FAIL org-actions-policy: timed out' 'OK code-security' 'OK pages' 'OK ruleset-contexts' \
+    'OK release-tags-bypass' 'OK environment-reviewers' 'OK variables' 'OK public-images' 'OK merge-settings' \
+    'INFO merge-settings-rest: hidden')" ]
+  [ "$(grep -c '^orgs_o_actions_permissions$' "${CALLS}")" -eq 3 ]
+}
+
+@test "a timeout is never a SKIP: the workflow token, and the release-tags owner check" {
+  : > "${A}/orgs_o_actions_permissions_workflow.timeout"
+  run_check
+  [ "${status}" -eq 1 ]
+  grep -qxF 'FAIL org-workflow-token: timed out' <<<"${output}"
+  run ! grep -q '^SKIP' <<<"${output}"
+  rm "${A}/orgs_o_actions_permissions_workflow.timeout"
+  put repos_o_fullstack_template_rulesets_2 '{"name":"release-tags","bypass_actors":[],"rules":[]}'
+  : > "${A}/user.timeout"
+  run_check
+  [ "${status}" -eq 1 ]
+  grep -qxF 'FAIL release-tags-bypass: timed out' <<<"${output}"
+  run ! grep -q '^SKIP' <<<"${output}"
+}
+
+@test "a timeout inside a check that would otherwise be OK still fails it (a workflow file read)" {
+  : > "${A}/repos_o_infra_contents_.github_workflows_ci.yml.timeout"
+  run_check
+  [ "${status}" -eq 1 ]
+  grep -qxF 'FAIL ruleset-contexts: timed out' <<<"${output}"
+}
+
+@test "a 403 on the Actions policy is still a SKIP and is not retried" {
+  : > "${A}/orgs_o_actions_permissions.403"
+  run_split
+  [ "${status}" -eq 0 ]
+  grep -qxF 'SKIP org-actions-policy: needs admin:org' <<<"${output}"
+  [[ "${stderr}" != *"attempt 2"* ]]
+  [ "$(grep -c '^orgs_o_actions_permissions$' "${CALLS}")" -eq 1 ]
+}
+
+@test "static: sources the library, names no org, unsets GH_REPO, every gh api read goes through retry --only-timeouts" {
+  f="${ROOT}/scripts/github-settings-check.sh"
+  grep -q 'source .*lib/common.sh' "${f}"
+  grep -q '^lib_init$' "${f}"
+  if grep -v '^ *#' "${f}" | grep -q 'lodestar-platform'; then false; fi
+  n="$(grep -v '^ *#' "${f}" | grep -c 'gh api')"
+  [ "${n}" -ge 2 ]
+  [ "$(grep -v '^ *#' "${f}" | grep -c 'retry --only-timeouts --timeout 60 --attempts 3 .* gh api')" -eq "${n}" ]
+  grep -q '^unset GH_REPO$' "${f}"
+  if grep -v '^ *#' "${f}" | grep -q 'gh() '; then false; fi
 }

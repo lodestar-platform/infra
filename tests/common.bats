@@ -194,6 +194,21 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [[ "${output}" == *"rc=3"* && "${output}" != *SENTINEL* && "${output}" == *"noisy failed"* ]]
 }
 
+@test "retry --stderr-to: the file holds the last try's stderr; the warning is on stderr, not in the file" {
+  printf '#!/bin/sh\necho x >> "%s/calls"\necho "try-$(wc -l < "%s/calls")" >&2\nexit 3\n' "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/noisy"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/noisy"
+  mk "retry --attempts 3 --delay 0 --stderr-to '${BATS_TEST_TMPDIR}/err' --timeout 5 -- noisy || echo \"rc=\$?\""
+  sc
+  [[ "${output}" == *"rc=3"* && "${output}" == *"noisy failed (exit 3), attempt 3 of 3"* && "${output}" != *try-* ]]
+  [ "$(cat "${BATS_TEST_TMPDIR}/err")" = "try-3" ]
+}
+
+@test "retry --stderr-to and --discard-stderr together is exit 2" {
+  mk "retry --discard-stderr --stderr-to '${BATS_TEST_TMPDIR}/err' --timeout 5 -- true"
+  sc -2
+  [[ "${output}" == *"--stderr-to and --discard-stderr cannot be combined"* ]]
+}
+
 @test "retry --only-timeouts: exit 1 is tried once and returned" {
   printf '#!/bin/sh\necho x >> "%s/calls"\nexit 1\n' "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
   chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
