@@ -256,7 +256,7 @@ PY
   PATH="${D}/stubs:${PATH}" run --separate-stderr env INFRA_VERBOSE=1 bash "${SCRIPT}" install kind
   [ "${status}" -eq 0 ]
   grep -q -- '--retry 3 --retry-delay 5 --retry-connrefused' "${D}/curl.log"
-  ! grep -q -- '--retry-all-errors' "${D}/curl.log"
+  run -1 grep -q -- '--retry-all-errors' "${D}/curl.log"
   [[ "${stderr}" == *"--retry 3 --retry-delay 5 --retry-connrefused"* ]]
   [[ "${stderr}" != *"--retry-all-errors"* ]]
 }
