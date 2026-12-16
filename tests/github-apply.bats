@@ -414,6 +414,7 @@ git_here() {
 @test "step table: the result lists the phases in order and the check count" {
   INFRA_BANNER=plain run_apply_tty apply
   [ "${status}" -eq 0 ]
+  # shellcheck disable=SC2001 # a regex (the terminal's color codes), not a plain substitution
   t="$(sed 's/\x1b\[[0-9;]*m//g' <<<"${output}" | grep -e '^==> ' | sed 's/^==> //' | paste -sd'|')"
   [ "${t}" = "inputs|init|plan|confirm|apply|after-check" ]
   grep -q 'result  *step' <<<"${output}"
