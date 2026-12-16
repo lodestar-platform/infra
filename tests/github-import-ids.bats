@@ -5,6 +5,9 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  # CI sets GITHUB_ACTIONS=true, which makes the library print ::error:: annotations instead of the terminal form these tests pin;
+  # the annotation test sets it itself.
+  unset GITHUB_ACTIONS
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
   D="${BATS_TEST_TMPDIR}"
   mkdir -p "${D}/s" "${D}/github" "${D}/bin"
@@ -175,7 +178,7 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
   [ "${status}" -eq 0 ]
   [ "${output}" = "wrote 2 import blocks" ]
-  [[ "${stderr}" == *"env failed (exit 124), attempt 2 of 3"* ]]
+  [[ "${stderr}" == *"gh failed (exit 124), attempt 2 of 3"* ]]
   [ "$(grep -c '^api repos/o/infra/rulesets$' "${D}/calls")" -eq 2 ]
   grep -qF 'id = "infra:111"' "${D}/github/imports.local.tf"
 }
@@ -196,7 +199,8 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   if grep -v '^ *#' "${f}" | grep -q 'lodestar-platform'; then false; fi
   n="$(grep -v '^ *#' "${f}" | grep -c 'gh api')"
   [ "${n}" -ge 4 ]
-  [ "$(grep -v '^ *#' "${f}" | grep -c 'retry --only-timeouts --timeout 60 --attempts 3 .*env -u GH_REPO gh api')" -eq "${n}" ]
+  [ "$(grep -v '^ *#' "${f}" | grep -c 'retry --only-timeouts --timeout 60 --attempts 3 .* gh api')" -eq "${n}" ]
+  grep -q '^unset GH_REPO$' "${f}"
 }
 
 @test "under GITHUB_ACTIONS a failure prints the annotation and stdout stays empty" {
@@ -205,4 +209,23 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [ "${status}" -eq 1 ]
   [ -z "${output}" ]
   [[ "${stderr}" == *"::error::github-import-ids.sh: cannot list the repositories of o"* ]]
+}
+
+@test "a private repository whose rulesets call times out on every try is an error, not none, and the old file is kept" {
+  printf 'SENTINEL-old\n' > "${D}/github/imports.local.tf"
+  sed -i -e 's|"api repos/o/deploy/rulesets") .*|"api repos/o/deploy/rulesets") exit 124 ;;|' "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"timed out listing the rulesets of deploy"* ]]
+  [ "$(grep -c '^api repos/o/deploy/rulesets$' "${D}/calls")" -eq 3 ]
+  [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
+@test "a private repository whose environments call times out on every try is an error, not none, and the old file is kept" {
+  printf 'SENTINEL-old\n' > "${D}/github/imports.local.tf"
+  sed -i -e 's|"api repos/o/deploy/environments --jq"\*) ;;|"api repos/o/deploy/environments --jq"*) exit 124 ;;|' "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"timed out listing the environments of deploy"* ]]
+  [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
 }
