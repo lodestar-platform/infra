@@ -114,7 +114,6 @@ PY
   run grep -nE '\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([[:space:]]|$)|bash <\(|sh -c "\$\(curl' "${ROOT}/scripts/tools.sh" "${ROOT}/Makefile"
   [ "${status}" -ne 0 ]
   grep -q -- '--proto-redir =https' "${ROOT}/scripts/tools.sh"
-  grep -q 'trap cleanup EXIT' "${ROOT}/scripts/tools.sh"
 }
 
 @test "every shipped pin has a 64-hex sha256 or a hashed requirements file" {
@@ -213,8 +212,54 @@ PY
   run ! grep -vE '^[a-z0-9-]+ [^ ]+$' <<<"${out}"
 }
 
-@test "an unknown command prints the usage and exits 1" {
+@test "an unknown command prints the usage and exits 2" {
   run bash "${SCRIPT}" nope
-  [ "${status}" -eq 1 ]
+  [ "${status}" -eq 2 ]
   [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+}
+
+@test "-h and --help print the usage on stdout and exit 0" {
+  for f in -h --help; do
+    run --separate-stderr bash "${SCRIPT}" "${f}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+    [ -z "${stderr}" ]
+  done
+}
+
+@test "no command, --dry-run alone and an unknown command are usage errors (exit 2, stderr)" {
+  for a in "" "--dry-run" "bogus"; do
+    # shellcheck disable=SC2086 # an empty ${a} must give zero arguments
+    run --separate-stderr bash "${SCRIPT}" ${a}
+    [ "${status}" -eq 2 ]
+    [ -z "${output}" ]
+    [[ "${stderr}" == *"usage: tools.sh [--dry-run] install [name...] | list"* ]]
+  done
+}
+
+@test "downloads have a connect timeout and an overall timeout" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  mkdir "${D}/stubs"
+  printf '#!/bin/sh\necho "$*" >> "%s"\nexec /usr/bin/env curl "$@"\n' "${D}/curl.log" > "${D}/stubs/curl"
+  chmod +x "${D}/stubs/curl"
+  PATH="${D}/stubs:${PATH}" run bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  grep -q -- '--connect-timeout 10 --max-time 300' "${D}/curl.log"
+}
+
+@test "SIGTERM during a download exits 143 and removes the temporary directory" {
+  pin "$(sha256sum "${D}/kind-linux-amd64" | cut -d' ' -f1)"
+  mkdir "${D}/stubs"
+  printf '#!/bin/sh\ntouch "%s/started"\nsleep 30\n' "${D}" > "${D}/stubs/curl"
+  chmod +x "${D}/stubs/curl"
+  PATH="${D}/stubs:${PATH}" bash "${SCRIPT}" install kind >/dev/null 2>&1 3>&- &
+  pid=$!
+  for _ in $(seq 50); do [ -e "${D}/started" ] && break; sleep 0.1; done
+  [ -e "${D}/started" ]
+  [ -n "$(ls -A "${D}/scratch")" ]
+  kill -TERM "${pid}"
+  rc=0
+  wait "${pid}" || rc=$?
+  [ "${rc}" -eq 143 ]
+  [ -z "$(ls -A "${D}/scratch")" ]
 }
