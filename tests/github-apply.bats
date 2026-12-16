@@ -33,6 +33,8 @@ STUB
 #!/usr/bin/env bash
 echo "$*" >> "$TOFU_LOG"
 case "$*" in
+  *" plan "*-detailed-exitcode*) [[ -z "${AFTER_OUT:-}" ]] || echo "$AFTER_OUT"; exit "${AFTER_RC:-0}" ;;
+  *" apply "*) exit "${APPLY_RC:-0}" ;;
   *" show -no-color "[!-]*) echo "STUB FULL PLAN" ;;
   *" show "*) cat "$PLAN_JSON" ;;
   *" plan "*) for a in "$@"; do [[ "$a" == -out=* ]] && echo planfile > "${a#-out=}"; done ;;
@@ -69,11 +71,16 @@ env_plan() {
   grep -q '^Plan: 0 to import, 0 to add, 1 to change, 0 to destroy, 0 to replace\.$' <<<"${output}"
   grep -q 'Type apply to continue' <<<"${output}"
   run ! grep -E '900[1-4]|tok-secret-123' <<<"${out}"
-  [ "$(grep -c . "${TOFU_LOG}")" -eq 4 ]
-  sed -n 1p "${TOFU_LOG}" | grep -q ' init '
-  sed -n 2p "${TOFU_LOG}" | grep -q ' plan .*-out='
-  sed -n 3p "${TOFU_LOG}" | grep -q ' show '
-  sed -n 4p "${TOFU_LOG}" | grep -qE ' apply .* [^ ]+/plan$'
+  # I6: github-import-ids.sh now runs init -backend=false and validate first, and a second plan follows the apply; the I1a order is the lines between
+  [ "$(grep -c . "${TOFU_LOG}")" -eq 7 ]
+  sed -n 1p "${TOFU_LOG}" | grep -q ' init .*-backend=false'
+  sed -n 2p "${TOFU_LOG}" | grep -q ' validate '
+  sed -n 3p "${TOFU_LOG}" | grep -q ' init '
+  sed -n 4p "${TOFU_LOG}" | grep -q ' plan .*-out='
+  sed -n 5p "${TOFU_LOG}" | grep -q ' show '
+  sed -n 6p "${TOFU_LOG}" | grep -qE ' apply .* [^ ]+/plan$'
+  sed -n 7p "${TOFU_LOG}" | grep -q ' plan .*-detailed-exitcode'
+  run ! grep -q -e '-out=' <(sed -n 7p "${TOFU_LOG}")
   run ! grep -q 'auto-approve' "${TOFU_LOG}"
 }
 
@@ -217,7 +224,8 @@ JSON
 
 @test "a failing tofu step is reported once with its file:line and the plan files are removed" {
   mkdir -p "${D}/tmp"
-  printf '#!/usr/bin/env bash\nexit 1\n' > "${D}/bin/tofu"
+  # I6: init -backend=false and validate (github-import-ids.sh) must pass so the failing step is the script's own init
+  printf '#!/usr/bin/env bash\ncase "$*" in *-backend=false*|*" validate "*) exit 0 ;; esac\nexit 1\n' > "${D}/bin/tofu"
   TMPDIR="${D}/tmp" run_apply_tty apply
   [ "${status}" -eq 1 ]
   grep -q 'scripts/github-apply.sh:[0-9]*: command failed (exit 1)' <<<"${output}"
@@ -309,4 +317,142 @@ JSON
   [ "${status}" -eq 3 ]
   grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
   run ! grep -q 'allow-destroy' <<<"${output}"
+}
+
+# --- I6: banner, step table, after-check (S61) -------------------------------------------------------------------------------
+# The stub's AFTER_RC/AFTER_OUT answer the second plan (-detailed-exitcode); APPLY_RC the apply. A git repository in ${D} gives the banner a revision.
+git_here() {
+  git -C "${D}" init -q
+  git -C "${D}" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x
+}
+
+@test "after-check: a second plan with exit 0 passes with 'no changes', exit 0, after the apply" {
+  run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  grep -q 'after-check: no changes' <<<"${output}"
+  grep -qx 'Applied\.' <<<"${output}"
+  grep -q ' plan .*-detailed-exitcode' "${TOFU_LOG}"
+}
+
+@test "after-check: exit 2 fails with the counts line and exit 1, never a value" {
+  AFTER_RC=2 AFTER_OUT='Plan: 1 to add, 2 to change, 3 to destroy.' run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q 'after-check: the apply left changes: 1 to add, 2 to change, 3 to destroy' <<<"${output}"
+  grep -q 'troubleshooting.md' <<<"${output}"
+  run ! grep -q 'after-check: no changes' <<<"${output}"
+}
+
+@test "after-check: exit 2 with imports in the count line still reads add, change, destroy" {
+  AFTER_RC=2 AFTER_OUT='Plan: 4 to import, 0 to add, 1 to change, 0 to destroy.' run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q 'the apply left changes: 0 to add, 1 to change, 0 to destroy' <<<"${output}"
+}
+
+@test "after-check: exit 1 fails with 'the plan failed', exit 1, never 'no changes'" {
+  AFTER_RC=1 run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q 'after-check: the plan failed' <<<"${output}"
+  run ! grep -q 'after-check: no changes' <<<"${output}"
+}
+
+@test "after-check: a timeout (124) is 'the plan failed', never 'no changes'" {
+  AFTER_RC=124 run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q 'after-check: the plan failed (timed out' <<<"${output}"
+  run ! grep -q 'after-check: no changes' <<<"${output}"
+}
+
+@test "after-check: a declined confirm, a failed apply and a policy hit run no second plan" {
+  run_apply_tty yes
+  [ "${status}" -eq 0 ]
+  run ! grep -q -e '-detailed-exitcode' "${TOFU_LOG}"
+  : > "${TOFU_LOG}"
+  APPLY_RC=1 run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  run ! grep -q -e '-detailed-exitcode' "${TOFU_LOG}"
+  run ! grep -q 'after-check' <<<"${output}"
+  : > "${TOFU_LOG}"
+  echo '{"format_version":"1.2","resource_changes":[{"address":"github_repository.x","type":"github_repository","change":{"actions":["delete"]}}]}' > "${PLAN_JSON}"
+  run_apply_tty apply
+  [ "${status}" -eq 3 ]
+  run ! grep -q -e '-detailed-exitcode' "${TOFU_LOG}"
+}
+
+@test "banner: plain form names the organization, repositories, revision and command, and never the token" {
+  git_here
+  printf 'locals {\n  repositories = {\n    alpha = {\n    }\n    ".github" = {\n    }\n    (local.pages_repo) = {\n    }\n  }\n}\n' > "${D}/github/repositories.tf"
+  INFRA_BANNER=plain run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  grep -q 'github-apply: lodestar-platform, 3 repositories' <<<"${output}"
+  grep -q 'repositories: alpha, .github, <org>.github.io' <<<"${output}"
+  grep -q '@[0-9a-f]\{7,\} (' <<<"${output}"
+  grep -q 'command: .*github-apply.sh' <<<"${output}"
+  run ! grep -q 'tok-secret-123' <<<"${output}"
+}
+
+@test "banner: box form shows the same facts, no token" {
+  git_here
+  INFRA_BANNER=box run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  grep -q '║ github-apply: lodestar-platform' <<<"${output}"
+  grep -q '@[0-9a-f]\{7,\}' <<<"${output}"
+  grep -q 'github-apply.sh' <<<"${output}"
+  run ! grep -q 'tok-secret-123' <<<"${output}"
+}
+
+@test "banner: the command line shows the script and its arguments" {
+  INFRA_BANNER=plain run_apply_tty apply "--allow-destroy"
+  grep -q 'command: .*github-apply.sh --allow-destroy' <<<"${output}"
+}
+
+@test "banner: it comes before the token check, so a refused run still shows what it was" {
+  INFRA_BANNER=plain PATH="${D}/bin:${PATH}" run env -u GITHUB_TOKEN bash "${D}/scripts/github-apply.sh"
+  [ "${status}" -eq 2 ]
+  grep -q 'github-apply: lodestar-platform' <<<"${output}"
+}
+
+@test "step table: the result lists the phases in order and the check count" {
+  INFRA_BANNER=plain run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  # shellcheck disable=SC2001 # a regex (the terminal's color codes), not a plain substitution
+  t="$(sed 's/\x1b\[[0-9;]*m//g' <<<"${output}" | grep -e '^==> ' | sed 's/^==> //' | paste -sd'|')"
+  [ "${t}" = "inputs|init|plan|confirm|apply|after-check" ]
+  grep -q 'result  *step' <<<"${output}"
+  for p in 'inputs:' 'init:' 'plan:' 'confirm:' 'apply:' 'after-check: no changes'; do
+    grep -q "✓ .*${p}" <<<"${output}"
+  done
+  grep -q '6 checks passed' <<<"${output}"
+}
+
+@test "step table: a failed after-check shows its row and the failed count" {
+  AFTER_RC=2 AFTER_OUT='Plan: 0 to add, 1 to change, 0 to destroy.' run_apply_tty apply
+  grep -q '✗ .*after-check: the apply left changes' <<<"${output}"
+  grep -q '1 of 6 checks failed' <<<"${output}"
+}
+
+@test "under GITHUB_ACTIONS the banner is a group and a failed after-check is an annotation" {
+  AFTER_RC=1 GITHUB_ACTIONS=true run_apply_tty apply
+  [ "${status}" -eq 1 ]
+  grep -q '^::group::github-apply: lodestar-platform' <<<"${output}"
+  grep -q '^::error::after-check: the plan failed' <<<"${output}"
+}
+
+@test "fix1: the after-check plan is read-only (-lock=false) with -detailed-exitcode; the first plan is unchanged" {
+  run_apply_tty apply
+  [ "${status}" -eq 0 ]
+  grep -q ' plan .*-detailed-exitcode' "${TOFU_LOG}"
+  grep ' -detailed-exitcode' "${TOFU_LOG}" | grep -q -e '-lock=false'
+  first="$(grep ' plan .*-out=' "${TOFU_LOG}")"
+  [[ "${first}" == *"-no-color -input=false -out="* ]]
+  [[ "${first}" != *"-lock=false"* && "${first}" != *"-detailed-exitcode"* ]]
+}
+
+@test "fix1: a declined confirm prints the step table of what passed, and exits 0" {
+  INFRA_BANNER=plain run_apply_tty yes
+  [ "${status}" -eq 0 ]
+  grep -qx 'Not applied\.' <<<"${output}"
+  grep -q 'result  *step' <<<"${output}"
+  grep -q '✓ .*plan:' <<<"${output}"
+  grep -q '3 checks passed' <<<"${output}"
+  run ! grep -q 'confirm: ' <<<"${output}"
 }

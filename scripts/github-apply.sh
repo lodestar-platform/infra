@@ -7,7 +7,9 @@
 # printed), generate the import blocks, init, plan to a temporary file, run scripts/ci-plan-policy.sh on the plan JSON
 # (every ALLOW_* false; --allow-destroy sets only ALLOW_GITHUB_DESTROY), print the counts, one line per change (never a value) and the policy result. A policy hit exits 3 before anything is applied.
 # Otherwise it asks for the word `apply` (`destroy` when the plan deletes anything) and applies only the saved plan file on exactly that word;
-# any other answer exits 0 and applies nothing. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
+# any other answer exits 0 and applies nothing. After an apply a second, read-only plan (the same inputs, `-detailed-exitcode`) must show no changes,
+# else the run exits 1 (the after-check: one more state read and GitHub reads, about as long as the first plan). A banner (organization,
+# repositories, revision, time, command), one step per phase and a result table go to stderr. The answer is read from /dev/tty only: with no terminal it exits 2 before init. The plan files are removed on exit. No token or ID is printed.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${here}/lib/common.sh"
@@ -22,10 +24,17 @@ case "${1:-}" in
   *) usage_error "unexpected argument: $1" ;;
 esac
 
+root="$(dirname "${here}")"
+# The repositories this run manages: the keys of local.repositories in github/repositories.tf (no GitHub call).
+repo_list="$(awk '/^  repositories = \{/{f=1;next} f&&/^  \}/{f=0} f&&/^    [^ #].* = \{$/{print $1}' "${root}/github/repositories.tf" 2>/dev/null | sed -e 's/^"//' -e 's/"$//' -e 's/^(local.pages_repo)$/<org>.github.io/')" || repo_list=''
+repo_count="$(grep -c . <<<"${repo_list}")" || repo_count=0
+repo_names="$(paste -sd, - <<<"${repo_list}" | sed 's/,/, /g')"
+run_banner "github-apply: $(org_default), ${repo_count} repositories" "$@"
+info "repositories: ${repo_names:-none found in github/repositories.tf}"
+step "inputs"
 [[ -n "${GITHUB_TOKEN:-}" ]] || die "GITHUB_TOKEN is not set: export a short-lived, fine-grained write token limited to the organization (see github/README.md)" 2
 # The confirmation comes from the terminal only, so a pipe cannot answer it; check before init touches the backend.
 { : </dev/tty; } 2>/dev/null || die "Not applied: no terminal. Run \`make github-apply\` in a terminal." 2
-root="$(dirname "${here}")"
 work="$(mktemp -d "${TMPDIR:-/tmp}/github-apply.XXXXXX")"
 cleanup_add "${work}"
 export GH_TOKEN="${GITHUB_TOKEN}"
@@ -36,13 +45,19 @@ export ALLOW_GITHUB_DESTROY="${allow_github_destroy}"
 GITHUB_ENV="${work}/env" "${here}/ci-github-inputs.sh" >/dev/null
 while IFS='=' read -r k v; do export "${k}=${v}"; done <"${work}/env"
 
+pass "inputs: token set, terminal found, private inputs derived"
+
+step "init"
 "${here}/github-import-ids.sh" >/dev/null
 tofu -chdir="${root}/github" init -no-color -input=false >/dev/null
+pass "init: import blocks written and validated, backend initialized"
+
+step "plan"
 tofu -chdir="${root}/github" plan -no-color -input=false -out="${work}/plan" >/dev/null
 tofu -chdir="${root}/github" show -no-color -json "${work}/plan" >"${work}/plan.json"
 
 # Counts (plus ", N to move" only when a moved block applies) and one line per move and per change: addresses, actions and the dotted paths of changed attributes (at most 8), or a note
-# that only sensitivity markers differ; never a value.
+# that only sensitivity markers differ; never a value. (The same lines go to plan.txt; its first line is the count line for the step table.)
 jq -r '
   def imp: .change.importing != null;
   def act: .change.actions;
@@ -65,7 +80,7 @@ jq -r '
         (if ($k | length) > 0 then " (changed: \($k[:8] | join(", "))" + (if ($k | length) > 8 then ", +\($k | length - 8) more" else "" end) + ")"
          elif $sens then " (sensitivity only: same values)" else "" end)
       else "" end))
-' "${work}/plan.json"
+' "${work}/plan.json" | tee "${work}/plan.txt"
 
 if [[ "${GITHUB_APPLY_SHOW_FULL:-}" == 1 ]]; then
   echo "The full plan below holds IDs; keep it on this screen and do not paste it anywhere."
@@ -87,7 +102,9 @@ if [[ "${code}" -ne 0 ]]; then
   exit "${code}"
 fi
 echo "Policy: no hits."
+pass "plan: $(head -n1 "${work}/plan.txt" | tr -d '.'); policy: no hits"
 
+step "confirm"
 # confirm_word dies on a wrong answer; a subshell keeps that to "Not applied." and exit 0 (the library's message is the reason, on stderr).
 declined=0
 word=apply
@@ -100,7 +117,31 @@ fi
 echo # the line break after the answer, on stdout as before
 if [[ "${declined}" -ne 0 ]]; then
   echo "Not applied."
+  summary
   exit 0
 fi
+pass "confirm: ${word} typed"
+
+step "apply"
 tofu -chdir="${root}/github" apply -no-color -input=false "${work}/plan" >/dev/null
 echo "Applied."
+pass "apply: the saved plan applied"
+
+# S61: the apply is checked, not trusted. A second read-only plan with the same inputs must show no changes: 0 clean, 2 changes left, 1 or a timeout a failed check.
+step "after-check"
+rc=0
+retry --attempts 1 --timeout 900 -- tofu -chdir="${root}/github" plan -no-color -input=false -lock=false -detailed-exitcode >"${work}/after.txt" || rc=$?
+case "${rc}" in
+  0) pass "after-check: no changes" ;;
+  2)
+    plan_line="$(grep -m1 '^Plan: ' "${work}/after.txt" || true)"
+    add="$(grep -oE '[0-9]+ to add' <<<"${plan_line}" | cut -d' ' -f1)"
+    chg="$(grep -oE '[0-9]+ to change' <<<"${plan_line}" | cut -d' ' -f1)"
+    del="$(grep -oE '[0-9]+ to destroy' <<<"${plan_line}" | cut -d' ' -f1)"
+    fail "after-check: the apply left changes: ${add:-?} to add, ${chg:-?} to change, ${del:-?} to destroy"
+    info "Run the plan again (scripts/github-apply.sh, answer anything but apply) and read its change lines; see docs/operations/troubleshooting.md, 'the apply left changes'."
+    ;;
+  124 | 137) fail "after-check: the plan failed (timed out after 900s); the apply itself finished" ;;
+  *) fail "after-check: the plan failed (exit ${rc}); the apply itself finished" ;;
+esac
+summary
