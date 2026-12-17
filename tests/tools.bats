@@ -403,6 +403,7 @@ STUB
     [ "$(grep -c '^curl ' "${D}/calls")" -eq 3 ]
     [ ! -e "${TOOLS_DIR}/bin" ]
     [ ! -e "${TOOLS_DIR}/opt" ]
+    # setup points TMPDIR at ${D}/scratch, so an empty scratch proves no partial file is left
     [ -z "$(ls -A "${D}/scratch")" ]
   done
 }
@@ -429,4 +430,12 @@ STUB
     [ "$(sort -u "${D}/calls" | wc -l)" -eq 1 ]
     grep -qF -- 'curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10 --max-time 300 --proto =file --proto-redir =https -o ' "${D}/calls"
   done
+}
+
+@test "under INFRA_ASCII=1 the retry line is ASCII: WARN instead of ⚠" {
+  reset_stubs
+  PATH="${D}/stubs:${PATH}" CURL_EXITS="35 0" run --separate-stderr env INFRA_ASCII=1 bash "${SCRIPT}" install kind
+  [ "${status}" -eq 0 ]
+  [[ "${stderr}" == *"WARN download of kind reset (curl exit 35), attempt 2 of 3"* ]]
+  run ! grep -qP '[^\x00-\x7F]' <<<"${stderr}"
 }
