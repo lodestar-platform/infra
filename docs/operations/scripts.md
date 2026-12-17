@@ -14,7 +14,7 @@ Two kinds of script live side by side:
 
 `scripts/safe_extract.py` is the archive extractor `tools.sh` calls; it is Python and outside the shell standard.
 
-`tools.sh` downloads with `curl --retry 3 --retry-delay 5 --retry-connrefused`: curl itself retries a timeout or an HTTP 408, 429, 500, 502, 503 or 504 (never `--retry-all-errors`; a 404 fails at once), and the sha256 check stays the only trust.
+`tools.sh` downloads with `curl --retry 3 --retry-delay 5 --retry-connrefused`: curl itself retries a timeout or an HTTP 408, 429, 500, 502, 503 or 504 (never `--retry-all-errors`; a 404 fails at once), and the sha256 check stays the only trust. A connection reset is not in curl's list: `tools.sh` wraps the call in a loop of at most 3 attempts, 5 s apart (`sleep`), that repeats only on curl exit 35, 52 or 56, prints `⚠ download of <tool> reset (curl exit N), attempt K of 3` for each repeat, and fails at once on any other exit with curl's own status (`tools: download of <tool> <version> failed (curl exit N)`, plus `after 3 attempts` for a reset). Worst case, each tool takes about an hour (3 attempts x curl's 4 tries x the 300 s `--max-time`), though a real reset fails in seconds. A partial file from a failed try is overwritten by the next (`-o`) and never reaches the sha256 check.
 
 ## Conventions
 
