@@ -164,7 +164,7 @@ install_uv() { # pkg
 }
 
 install_pin() { # uses NAME VER URL SHA
-  local dest file plug rc attempt
+  local dest file plug rc attempt warn_sym
   case "${URL}" in
     uv:python)
       run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"
@@ -187,6 +187,7 @@ install_pin() { # uses NAME VER URL SHA
       file="${tmp}/${URL##*/}"
       # curl's own --retry skips a reset connection (exit 35, 52, 56); those get 2 more tries here, 5 s apart. Any other exit fails at once, with curl's status.
       # A partial file from a failed try is overwritten by the next one (-o) and removed with tmp; verify never sees it.
+      # The failure lines use echo and exit "${rc}", not die: die always exits 1, and the status must stay curl's.
       attempt=1
       while :; do
         # In the background so a SIGTERM is handled at once, not after the download ends.
@@ -209,7 +210,9 @@ install_pin() { # uses NAME VER URL SHA
           exit "${rc}"
         fi
         attempt=$((attempt + 1))
-        echo "⚠ download of ${NAME} reset (curl exit ${rc}), attempt ${attempt} of 3" >&2
+        warn_sym='⚠'
+        [[ "${INFRA_ASCII:-}" != 1 ]] || warn_sym=WARN
+        echo "${warn_sym} download of ${NAME} reset (curl exit ${rc}), attempt ${attempt} of 3" >&2
         sleep 5
       done
       verify "${file}" "${SHA}"
