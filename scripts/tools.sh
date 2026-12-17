@@ -164,7 +164,7 @@ install_uv() { # pkg
 }
 
 install_pin() { # uses NAME VER URL SHA
-  local dest file plug rc
+  local dest file plug rc attempt
   case "${URL}" in
     uv:python)
       run env UV_PYTHON_BIN_DIR="${TOOLS_DIR}/bin" uv python install "${VER}"
@@ -185,14 +185,33 @@ install_pin() { # uses NAME VER URL SHA
     else
       tmp="$(mktemp -d)"
       file="${tmp}/${URL##*/}"
-      # In the background so a SIGTERM is handled at once, not after the download ends.
-      vread curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}"
-      curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
-      curl_pid=$!
-      rc=0
-      wait "${curl_pid}" || rc=$?
-      curl_pid=""
-      [[ "${rc}" -eq 0 ]] || exit "${rc}"
+      # curl's own --retry skips a reset connection (exit 35, 52, 56); those get 2 more tries here, 5 s apart. Any other exit fails at once, with curl's status.
+      # A partial file from a failed try is overwritten by the next one (-o) and removed with tmp; verify never sees it.
+      attempt=1
+      while :; do
+        # In the background so a SIGTERM is handled at once, not after the download ends.
+        vread curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}"
+        curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused --connect-timeout 10 --max-time 300 --proto "${TOOLS_PROTO:-=https}" --proto-redir =https -o "${file}" "${URL}" &
+        curl_pid=$!
+        rc=0
+        wait "${curl_pid}" || rc=$?
+        curl_pid=""
+        [[ "${rc}" -ne 0 ]] || break
+        case "${rc}" in
+          35 | 52 | 56) ;;
+          *)
+            echo "tools: download of ${NAME} ${VER} failed (curl exit ${rc})" >&2
+            exit "${rc}"
+            ;;
+        esac
+        if [[ "${attempt}" -ge 3 ]]; then
+          echo "tools: download of ${NAME} ${VER} failed (curl exit ${rc}) after ${attempt} attempts" >&2
+          exit "${rc}"
+        fi
+        attempt=$((attempt + 1))
+        echo "⚠ download of ${NAME} reset (curl exit ${rc}), attempt ${attempt} of 3" >&2
+        sleep 5
+      done
       verify "${file}" "${SHA}"
       part="${dest}.part"
       rm -rf "${part}"
