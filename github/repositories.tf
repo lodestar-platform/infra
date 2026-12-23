@@ -99,8 +99,10 @@ locals {
         }
       }
       environments = {
-        dev        = { can_admins_bypass = true, branch_patterns = ["main"], tag_patterns = ["v*"] }
-        qa         = { can_admins_bypass = true, branch_patterns = ["main"], tag_patterns = ["v*"] }
+        dev = { can_admins_bypass = true, branch_patterns = ["main"], tag_patterns = ["v*"] }
+        qa  = { can_admins_bypass = true, branch_patterns = ["main"], tag_patterns = ["v*"] }
+        # The template calls production "prod" since 5.0. production goes once prod is in use.
+        prod       = { can_admins_bypass = true, reviewers_owner = true, tag_patterns = ["v*"], import_enabled = false }
         production = { can_admins_bypass = true, reviewers_owner = true, tag_patterns = ["v*"] }
         release    = { can_admins_bypass = true, branch_patterns = ["main"] }
       }
