@@ -53,8 +53,8 @@ Monitoring, Alerting, the policy `OpenBao unseal key changed` is enabled.
 
 ## 4. When the alert fires
 
-It fires when a version of the key is scheduled for destruction or changed (disabled, for example), or the key's IAM
-policy is set. A change you made yourself, or your own apply that changes the key's bindings, needs nothing more.
+It fires when a version of the key is scheduled for destruction or changed (disabled, for example), or the IAM
+policy of the key or its ring is set. A role given on the whole project doesn't fire it. A change you made yourself, or your own apply that changes the key's bindings, needs nothing more.
 Otherwise restore the version first, then find who did it. A version scheduled for destruction can be restored for
 30 days; after that it is gone.
 
@@ -81,4 +81,5 @@ gcloud logging read 'protoPayload.serviceName="cloudkms.googleapis.com" AND prot
 ```
 
 For a binding you did not make, a plan of `bootstrap/` shows only missing members, not added ones: read the policy
-(section 3) and remove the extra binding with `gcloud kms keys remove-iam-policy-binding`.
+(section 3; for the ring: `gcloud kms keyrings get-iam-policy`) and remove the extra binding with
+`gcloud kms keys remove-iam-policy-binding`, or `gcloud kms keyrings remove-iam-policy-binding`.

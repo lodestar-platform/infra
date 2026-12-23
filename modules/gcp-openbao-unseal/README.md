@@ -7,8 +7,8 @@ in the namespace `openbao` (Workload Identity Federation for GKE, no Google serv
 
 The ring and the key carry `prevent_destroy = true`, and a version scheduled for destruction is destroyed only after
 30 days. Cloud KMS never deletes a ring or a key name. An alert e-mails `alert_email` when a version of this key is
-scheduled for destruction or changed, or the key's IAM policy is set. It does not watch the IAM policy of the ring or
-of the project.
+scheduled for destruction or changed, or the IAM policy of the key or its ring is set. It does not watch the IAM
+policy of the project.
 
 Only `bootstrap/` calls this module, and only the owner applies `bootstrap/`. The CI applier's
 `roles/cloudkms.admin` is conditioned to the key ring `gke` (`prod-gke` in production), so CI can't grant itself the

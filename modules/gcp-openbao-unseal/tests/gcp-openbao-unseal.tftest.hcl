@@ -54,10 +54,10 @@ run "an_alert_fires_when_a_key_version_is_scheduled_for_destruction_or_disabled"
       for s in [
         "protoPayload.serviceName=\"cloudkms.googleapis.com\"",
         "\"DestroyCryptoKeyVersion\"", "\"UpdateCryptoKeyVersion\"", "\"SetIamPolicy\"",
-        "protoPayload.resourceName=~\"^projects/your-project-id/locations/europe-west1/keyRings/openbao/cryptoKeys/unseal(/|$)\"",
+        "protoPayload.resourceName=~\"^projects/your-project-id/locations/europe-west1/keyRings/openbao(/cryptoKeys/unseal(/.*)?)?$\"",
       ] : strcontains(google_monitoring_alert_policy.this.conditions[0].condition_matched_log[0].filter, s)
     ])
-    error_message = "the filter names the three methods on this key only"
+    error_message = "the filter names the three methods on this key and its ring only"
   }
   assert {
     condition     = google_monitoring_alert_policy.this.alert_strategy[0].notification_rate_limit[0].period == "300s"

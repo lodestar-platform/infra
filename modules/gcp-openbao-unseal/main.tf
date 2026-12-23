@@ -2,13 +2,14 @@ locals {
   # The Kubernetes ServiceAccount of OpenBao, through Workload Identity Federation for GKE (no Google service account).
   openbao = "principal://iam.googleapis.com/projects/${var.project_number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/${var.namespace}/sa/${var.service_account_name}"
 
-  key_name = "projects/${var.project_id}/locations/${var.region}/keyRings/${var.kms_key_ring_name}/cryptoKeys/${var.kms_key_name}"
+  ring_name = "projects/${var.project_id}/locations/${var.region}/keyRings/${var.kms_key_ring_name}"
+  key_name  = "${local.ring_name}/cryptoKeys/${var.kms_key_name}"
 
-  # Admin activity audit entries of this key and its versions. These are always written, at no cost.
+  # Admin activity audit entries of this key, its versions and its ring (a role on the ring reaches the key). These are always written, at no cost.
   alert_filter = <<-EOT
     protoPayload.serviceName="cloudkms.googleapis.com"
     protoPayload.methodName=("DestroyCryptoKeyVersion" OR "UpdateCryptoKeyVersion" OR "SetIamPolicy")
-    protoPayload.resourceName=~"^${local.key_name}(/|$)"
+    protoPayload.resourceName=~"^${local.ring_name}(/cryptoKeys/${var.kms_key_name}(/.*)?)?$"
   EOT
 }
 
@@ -62,7 +63,7 @@ resource "google_monitoring_alert_policy" "this" {
   combiner     = "OR"
 
   conditions {
-    display_name = "A version or the IAM policy of the unseal key changed"
+    display_name = "A version of the unseal key, or the IAM policy of the key or its ring, changed"
 
     condition_matched_log {
       filter = local.alert_filter
@@ -78,7 +79,7 @@ resource "google_monitoring_alert_policy" "this" {
   documentation {
     mime_type = "text/markdown"
     content   = <<-EOT
-      The key that unseals OpenBao (`${local.key_name}`) had a version scheduled for destruction or changed (disabled, for example), or its IAM policy was set.
+      The key that unseals OpenBao (`${local.key_name}`) had a version scheduled for destruction or changed (disabled, for example), or the IAM policy of the key or its ring was set.
 
       If you did not do this yourself:
 
