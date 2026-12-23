@@ -1,8 +1,9 @@
 # Service Usage is required in the project by envs/apps, whose provider bills requests to the project (user_project_override).
 # The APIs stay here, not in the module: they are a property of the project, and keeping them keeps their live address.
+# Monitoring and Logging carry the alert on the OpenBao unseal key (openbao.tf).
 # Secret Manager holds the GitHub App's secrets (github-app.tf); envs/apps also lists the API, and both keep it on, so neither can disable it.
 resource "google_project_service" "this" {
-  for_each = toset(["cloudkms.googleapis.com", "storage.googleapis.com", "serviceusage.googleapis.com", "secretmanager.googleapis.com"])
+  for_each = toset(["cloudkms.googleapis.com", "storage.googleapis.com", "serviceusage.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "logging.googleapis.com"])
 
   service            = each.key
   disable_on_destroy = false

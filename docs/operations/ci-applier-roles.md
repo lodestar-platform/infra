@@ -151,6 +151,13 @@ Every applier role that can act on Cloud KMS or Cloud Storage at project level i
   only create new keys in an Autokey project; they cannot touch an existing ring. `KeyHandle` is not a resource
   type that conditions can name. This is accepted below.
 
+## The OpenBao unseal key is out of reach
+
+The key that unseals OpenBao is in its own key ring, `openbao`, made by `bootstrap/` (`modules/gcp-openbao-unseal`),
+which only the owner applies. The applier's `roles/cloudkms.admin` condition does not admit that ring, and no applier
+role list names it, so CI can't grant itself the use of the key. `tests/applier-roles.bats` checks this. It is why the
+key is in `bootstrap/` and not in `envs/apps`.
+
 ## Admin roles: reach to the CI identities, the state backend and audit settings
 
 The CI identities (`tofu-planner`, `tofu-applier`, pools `github-infra` and `github-infra-apply`) live in the same

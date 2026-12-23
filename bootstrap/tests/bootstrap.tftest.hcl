@@ -17,6 +17,8 @@ variables {
   github_owner_id   = "111111111"
   ci_github_repo_id = "333333333"
   import_ci_planner = false
+
+  openbao_alert_email = "your-alert-address"
 }
 
 override_resource {
@@ -43,8 +45,21 @@ run "apis_include_serviceusage" {
     error_message = "Service Usage must be enabled (envs/apps bills requests to the project)"
   }
   assert {
-    condition     = length(google_project_service.this) == 4
-    error_message = "cloudkms, storage, serviceusage and secretmanager"
+    condition     = length(google_project_service.this) == 6
+    error_message = "cloudkms, storage, serviceusage, secretmanager, monitoring and logging"
+  }
+}
+
+run "openbao_unseal_key_is_in_this_project_and_region" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(google_project_service.this), "monitoring.googleapis.com") && contains(keys(google_project_service.this), "logging.googleapis.com")
+    error_message = "the alert needs Monitoring and Logging"
+  }
+  assert {
+    condition     = module.openbao_unseal.key_ring == "openbao" && module.openbao_unseal.crypto_key == "unseal" && module.openbao_unseal.location == "europe-west1"
+    error_message = "ring openbao, key unseal, in the root's region"
   }
 }
 
