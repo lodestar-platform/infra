@@ -105,7 +105,7 @@ jobs:
         id: remind
         shell: bash
         run: |
-          if git diff --no-renames --name-only HEAD^1 HEAD | grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role))/'; then
+          if git diff --no-renames --name-only HEAD^1 HEAD | grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-unseal))/'; then
             echo "::notice::bootstrap changed: apply by hand (docs/operations/ci-applies.md)"
             echo "bootstrap changed: apply by hand (docs/operations/ci-applies.md)" >> "${GITHUB_STEP_SUMMARY}"
             echo "changed=true" >> "${GITHUB_OUTPUT}"

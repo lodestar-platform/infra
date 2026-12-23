@@ -3,7 +3,7 @@
 The resources of the bucket and key live in `modules/gcp-state-backend` (the same module serves
 [`prod/`](prod/README.md)); this root enables the APIs and calls it, with `moved` blocks that keep the live state.
 Creates the GCS bucket that holds OpenTofu state for the other roots, enables the Cloud KMS, Cloud Storage and
-Service Usage APIs (3 `google_project_service` resources; envs/apps needs Service Usage in the project), and the Cloud KMS key that
+Service Usage, Secret Manager, Monitoring and Logging APIs (6 `google_project_service` resources; envs/apps needs Service Usage in the project), and the Cloud KMS key that
 encrypts that state (OpenTofu native state encryption, `aes_gcm` with the `gcp_kms` key provider).
 
 The bucket is versioned, uses uniform bucket-level access, enforces public access prevention and has
@@ -39,7 +39,7 @@ cp terraform.tfvars.example terraform.tfvars
 The copy is git-ignored; never commit it.
 
 Edit `terraform.tfvars`: at least `project_id`, a globally unique `state_bucket_name`, `project_number`,
-`billing_account` and the four `ci_*` values of the CI identities ([CI identity runbook, section
+`billing_account` `openbao_alert_email` and the four `ci_*` values of the CI identities ([CI identity runbook, section
 2](../docs/operations/setup/ci-identity.md#2-add-the-variables-to-the-bootstrap)). On a project without a planner, set
 `import_ci_planner = false`. On the `apps` project, whose planner `envs/apps` created, keep the default `true`: the
 plan then imports it ([CI applies, rollout step 2](../docs/operations/deploy/ci-apply-rollout.md#step-2-the-apps-project-by-hand)).
@@ -99,6 +99,11 @@ gcloud storage buckets describe "gs://${BUCKET}" --project "${PROJECT_ID}" \
 
 Expect `versioning.enabled: true`, uniform access enabled, `public_access_prevention: enforced` and
 no `retention_policy`. An object under `bootstrap/` in the bucket should not be readable as plain text.
+
+## The OpenBao unseal key
+
+`openbao.tf` calls `modules/gcp-openbao-unseal`: the key that unseals OpenBao and the alert on it. Apply and alert:
+[`docs/operations/setup/openbao-unseal-key.md`](../docs/operations/setup/openbao-unseal-key.md).
 
 ## The GitHub App secrets
 

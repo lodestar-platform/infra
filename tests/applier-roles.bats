@@ -219,3 +219,15 @@ granted() {
     [ -z "${bad}" ] || { echo "${r}: unknown placeholder(s): ${bad}"; return 1; }
   done
 }
+
+@test "the CI applier can't grant itself the use of the key" {
+  ring="$(sed -n '/^variable "kms_key_ring_name"/,/^}/s/^[[:space:]]*default[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "${ROOT}/modules/gcp-openbao-unseal/variables.tf")"
+  [ -n "${ring}" ]
+  for r in apps prod; do
+    rings="$(jq -r '.resource_conditions[]' "${ROLES}/${r}.json" | grep -oE '/keyRings/[a-z0-9_-]+' | sort -u)"
+    [ -n "${rings}" ]
+    run ! grep -qxF "/keyRings/${ring}" <<<"${rings}"
+    run ! grep -qiF "${ring}" "${ROLES}/${r}.json"
+  done
+  run ! grep -rqiF "${ring}" --include='*.tf' --exclude-dir=.terraform "${ROOT}/modules/gcp-ci-applier"
+}

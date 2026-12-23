@@ -141,3 +141,9 @@ variable "import_ci_planner" {
   description = "Import the existing planner (true for the apps project, whose planner envs/apps created). False only for a project without a planner, and in the mock tests. False on the apps project fails closed: the creates conflict with the live objects, and any create under module.ci_planner is a stop."
   default     = true
 }
+
+variable "openbao_alert_email" {
+  type        = string
+  description = "E-mail address that the alert on the OpenBao unseal key notifies."
+  sensitive   = true
+}

@@ -184,7 +184,8 @@ containers and the budget. Checks: `gcloud container clusters list --project=<pr
 
 `bootstrap/`: the same rules as `bootstrap/prod/` (section 4). It also holds the two Secret Manager containers of
 the read-only GitHub App (`lodestar-github-app-id`, `lodestar-github-key`); a destroy deletes them with their versions.
-Forget `module.state`, then run the destroy sequence for `bootstrap/`.
+Forget `module.state`, then run the destroy sequence for `bootstrap/`. Forget `module.openbao_unseal` too: its ring
+and key carry `prevent_destroy`.
 
 ### What stays, and what to do about it
 
@@ -211,7 +212,7 @@ gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
 
 | Thing | Protection | What happens instead |
 | --- | --- | --- |
-| KMS key ring and key (state key; the GKE secrets key) | `prevent_destroy`; also Cloud KMS has no delete for key rings or keys | The key and ring stay in the project forever (they cost nothing without active versions). You destroy the key's **versions**. |
+| KMS key ring and key (state key; the GKE secrets key; the OpenBao unseal key) | `prevent_destroy`; also Cloud KMS has no delete for key rings or keys | The key and ring stay in the project forever (they cost nothing without active versions). You destroy the key's **versions**. |
 | State bucket | `prevent_destroy`, `force_destroy = false`, versioning | Stays unless you empty every version (section 5). |
 | Repositories (`github/`) | `prevent_destroy`, `archive_on_destroy` | Archived, never deleted. |
 | GKE clusters | `deletion_protection` | Lift in code, apply, then destroy (sections 3 and 5). |
@@ -220,8 +221,8 @@ gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
 ### Destroy the versions of a KMS key (owner)
 
 A version is not deleted at once: it moves to `DESTROY_SCHEDULED` and is destroyed after the key's scheduled-destruction
-delay (30 days unless the key was created with another; `destroy_scheduled_duration` is not set in this repository, so
-the default applies). Until then you can still restore it.
+delay (30 days unless the key was created with another; the OpenBao unseal key sets 30 days; the other keys do not set
+`destroy_scheduled_duration`, so the default applies). Until then you can still restore it.
 
 🔍 List the versions.
 
