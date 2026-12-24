@@ -17,7 +17,8 @@
 # Read-only: it only GETs from the GitHub API with your own `gh auth login` (CI: the GitHub App's token), and writes one
 # untracked file (github/imports.local.tf, git-ignored). Needs gh, jq and tofu.
 # stdout: data (one line, `wrote N import blocks`); messages, warnings and errors go to stderr. Each gh call is a read
-# under a 60 s timeout; a call that times out is tried again (3 tries, a warning on stderr); an HTTP error never is.
+# under a 60 s timeout; a call that times out, a TLS handshake included, is tried again (3 tries, a warning on stderr);
+# an HTTP error never is.
 # Repositories whose rulesets cannot be read get none only when private (a private repository on the Free plan answers
 # 403); any other failed read is an error. The file is written to a temp file and renamed over the target only after
 # every call succeeded and the blocks written equal the objects found, so a failed run keeps the old file. Then `tofu

@@ -223,9 +223,11 @@ _lib_num() { [[ "$2" =~ ^[0-9]+$ && "$2" -ge "$3" ]] || die "retry: --$1 needs a
 # --stderr-to FILE writes CMD's own stderr to FILE, truncated on each try, so FILE holds the last try's (a caller that tells a 403 from
 #   another failure reads it). The warning goes to the caller's stderr, never into FILE. Not together with --discard-stderr (exit 2).
 # --only-timeouts: only a try that timed out (124, or 137 when --kill-after had to kill it) is tried again; any other failure returns at once with its status (for a read whose
-#   error exit is an answer, such as an HTTP 403 from gh, not a transient fault).
+#   error exit is an answer, such as an HTTP 403 from gh, not a transient fault). A try whose own stderr names a network timeout or a reset
+#   connection (_LIB_NET_TIMEOUT) got no answer, so it counts as one that timed out: status 124. CMD's stderr is shown after each try.
+_LIB_NET_TIMEOUT='TLS handshake timeout|i/o timeout|Client\.Timeout exceeded|context deadline exceeded|connection reset by peer'
 retry() {
-  local attempts=3 delay=10 limit="" quiet_cmd=0 err_to="" only_to=0 n=1 rc
+  local attempts=3 delay=10 limit="" quiet_cmd=0 err_to="" only_to=0 n=1 rc err
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --attempts) attempts="${2:-}" && _lib_num attempts "${attempts}" 1 && shift 2 ;;
@@ -243,16 +245,23 @@ retry() {
   done
   [[ -n "${limit}" ]] || die "retry: --timeout is required" 2
   [[ "${quiet_cmd}" == 0 || -z "${err_to}" ]] || die "retry: --stderr-to and --discard-stderr cannot be combined" 2
-  [[ "${quiet_cmd}" == 0 ]] || err_to=/dev/null
+  [[ "${quiet_cmd}" == 0 || "${only_to}" == 1 ]] || err_to=/dev/null
   [[ $# -gt 0 ]] || die "retry: no command" 2
   _lib_read_line "$@"
   while :; do
     rc=0
+    err=""
     if [[ -n "${err_to}" ]]; then
       timeout --foreground --kill-after=10 "${limit}" "$@" 2>"${err_to}" || rc=$?
+      [[ "${only_to}" == 0 || ! -f "${err_to}" ]] || err="$(<"${err_to}")"
+    elif [[ "${only_to}" == 1 ]]; then
+      # stdout goes past the capture on fd 3, so err holds CMD's stderr alone.
+      { err="$(timeout --foreground --kill-after=10 "${limit}" "$@" 2>&1 >&3)" || rc=$?; } 3>&1
+      [[ -z "${err}" || "${quiet_cmd}" == 1 ]] || printf '%s\n' "${err}" >&2
     else
       timeout --foreground --kill-after=10 "${limit}" "$@" || rc=$?
     fi
+    [[ "${only_to}" == 0 || "${rc}" == 0 || ! "${err}" =~ ${_LIB_NET_TIMEOUT} ]] || rc=124
     case "${rc}" in 126 | 127 | 130) return "${rc}" ;; esac
     [[ "${rc}" != 0 && "${n}" -lt "${attempts}" ]] || return "${rc}"
     [[ "${only_to}" == 0 || "${rc}" == 124 || "${rc}" == 137 ]] || return "${rc}"
