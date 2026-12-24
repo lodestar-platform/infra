@@ -240,12 +240,20 @@ installed. The fix is to install the App and rerun `make github-apply`; it updat
 **The shared workflows (`pipelines`) use the same App.** The owner does this once, in this order:
 
 1. The App's page, **Install App**, the organization, **Configure**: add `pipelines` to the selected repositories.
-2. `make github-apply`. It creates the `release` environment, requires the CI checks on `main`, and adds two rules for `v*` tags: only the
+2. `make github-apply`. *Expected:* `4 to add, 1 to change, 0 to destroy`, all in `pipelines`. It creates the `release` environment, requires the CI checks on `main`, and adds two rules for `v*` tags: only the
    App creates one, and nobody moves or deletes one, the App included.
-3. In `pipelines`, **Settings, Environments, release, Add environment secret**: `RELEASE_APP_PRIVATE_KEY`, a private key of the App.
-4. In `pipelines`, **Settings, Secrets and variables, Actions, Variables**: `RELEASE_APP_ID`, the same value as in `fullstack_template`.
+3. In `pipelines`, **Settings, Environments, release, Add environment secret**: `RELEASE_APP_PRIVATE_KEY`, a private key of the App:
+   the whole `.pem` file, with its `BEGIN` and `END` lines. A new one: the App's page, **Credentials, Key pairs, New key**. Leave the other
+   keys there, `fullstack_template` uses one. Not **New repository secret**: every workflow could read that. Then save the key in the
+   password manager and delete the file.
+4. In `pipelines`, **Settings, Secrets and variables, Actions, Variables, New repository variable**: `RELEASE_APP_ID`, the App ID (a number,
+   not the Client ID), the same value as in `fullstack_template`. It must be a **repository** variable: the workflow reads it before the job
+   enters the environment, so a variable of the environment counts as missing, and the run is green without a release.
    Until this variable is there, the release workflow skips itself with a notice.
 5. In `pipelines`, **Settings, General, Releases**: turn on **release immutability**. OpenTofu's GitHub provider (6.13.0) has no setting for it.
+
+To remove one variable or secret of an environment, use the bin beside it. **Deleting the environment deletes its secrets and its branch rule
+too.** To get it back: `make github-apply` (`2 to add`: the environment and its `main` rule), then add the secret again.
 
 ### 9.4 Set the variables
 
