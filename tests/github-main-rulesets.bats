@@ -12,8 +12,8 @@ setup() {
 # block NAME: the repository's entry in github/repositories.tf (NAME as written there, quotes included).
 block() { awk -v n="    $1 = {" '$0 == n { p = 1 } p { print } p && /^    }$/ { exit }' "${ROOT}/github/repositories.tf" | grep -v "^ *#"; }
 
-@test "pipelines and .github get a main ruleset on the default branch: squash only, no required checks" {
-  for r in pipelines '".github"'; do
+@test ".github gets a main ruleset on the default branch: squash only, no required checks" {
+  for r in '".github"'; do
     b="$(block "${r}")"
     grep -q 'main = {' <<<"${b}"
     grep -q 'target  = "branch"' <<<"${b}"
@@ -21,4 +21,29 @@ block() { awk -v n="    $1 = {" '$0 == n { p = 1 } p { print } p && /^    }$/ { 
     grep -q 'pull_request_merge_methods = \["squash"\]' <<<"${b}"
     run ! grep -qE 'required_checks[[:space:]]+=[[:space:]]+local|strict_checks[[:space:]]+=' <<<"${b}"
   done
+}
+
+# ruleset NAME: the ruleset's lines in the repository block on stdin.
+ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^        }$/ { exit }'; }
+
+@test "pipelines requires its checks on an up-to-date branch" {
+  b="$(block pipelines | ruleset main)"
+  grep -q 'include = \["~DEFAULT_BRANCH"\]' <<<"${b}"
+  grep -q 'pull_request_merge_methods = \["squash"\]' <<<"${b}"
+  grep -qE 'required_checks +=[ ]local\.checks' <<<"${b}"
+  grep -qE 'strict_checks +=[ ]true' <<<"${b}"
+}
+
+@test "pipelines: only the release App makes a version tag" {
+  b="$(block pipelines | ruleset release-tags)"
+  grep -q 'include     = \["refs/tags/v\*"\]' <<<"${b}"
+  grep -q 'bypass_apps = \[var.release_app_id\]' <<<"${b}"
+  grep -q 'creation = true' <<<"${b}"
+}
+
+@test "pipelines: nobody moves or deletes a version tag, the release App included" {
+  b="$(block pipelines | ruleset release-tags-final)"
+  grep -q 'include = \["refs/tags/v\*"\]' <<<"${b}"
+  grep -q 'update = true, deletion = true, non_fast_forward = true' <<<"${b}"
+  run ! grep -q 'bypass' <<<"${b}"
 }

@@ -318,7 +318,7 @@ The repositories now live in the organization `lodestar-platform`:
 
 | Repository | Visibility | Note |
 | --- | --- | --- |
-| `pipelines` | public | |
+| `pipelines` | public | its `v*` tags are made by the release App only and can't be moved or deleted |
 | `deploy` | private | |
 | `infra` | public | moved and renamed from its old name |
 | `fullstack_template` | public | a template repository; its release App moved with it |
