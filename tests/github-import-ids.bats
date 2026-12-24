@@ -243,6 +243,16 @@ PUBLIC_DEPLOY='s|infra false\\ndeploy true|infra false\\ndeploy false|'
   [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
 }
 
+@test "a private repository whose rulesets call fails with a TLS handshake timeout on every try is an error, not none" {
+  printf 'SENTINEL-old\n' > "${D}/github/imports.local.tf"
+  sed -i -e 's|"api repos/o/deploy/rulesets") .*|"api repos/o/deploy/rulesets") echo "net/http: TLS handshake timeout" >\&2; exit 1 ;;|' "${D}/bin/gh"
+  PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o
+  [ "${status}" -eq 1 ]
+  [[ "${stderr}" == *"timed out listing the rulesets of deploy"* ]]
+  [ "$(grep -c '^api repos/o/deploy/rulesets$' "${D}/calls")" -eq 3 ]
+  [ "$(cat "${D}/github/imports.local.tf")" = "SENTINEL-old" ]
+}
+
 # --- after-checks: the count of blocks, then validate of the github root -----------------------------------------------------
 @test "after-check: validate runs once, after the file is written, with init -backend=false into a temporary TF_DATA_DIR" {
   PATH="${D}/bin:${PATH}" run --separate-stderr "${D}/s/github-import-ids.sh" o

@@ -245,6 +245,39 @@ on_tty() { script -qec "$(printf '%q ' "$@")" /dev/null; }
   [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 2 ]
 }
 
+# net_flaky N MESSAGE: a stand-in that prints one line on stdout and fails N times with MESSAGE on stderr, then succeeds.
+net_flaky() {
+  printf '#!/bin/sh\necho x >> "%s/calls"\nif [ "$(wc -l < "%s/calls")" -gt %s ]; then echo answer; exit 0; fi\necho "%s" >&2\nexit 1\n' \
+    "${BATS_TEST_TMPDIR}" "${BATS_TEST_TMPDIR}" "$1" "$2" > "${BATS_TEST_TMPDIR}/bin/flaky"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"
+}
+
+@test "retry --only-timeouts: a network timeout the command reports itself is tried again, stdout stays the answer alone" {
+  for how in '' '--discard-stderr' "--stderr-to '${BATS_TEST_TMPDIR}/err'"; do
+    rm -f "${BATS_TEST_TMPDIR}/calls"
+    net_flaky 1 'Get https://api.example.test/x: net/http: TLS handshake timeout'
+    mk "got=\"\$(retry --only-timeouts --attempts 3 --delay 0 ${how} --timeout 5 -- flaky)\"; echo \"rc=\$? got=<\${got}>\""
+    sc
+    [[ "${output}" == *"rc=0 got=<answer>"* && "${output}" == *"flaky failed (exit 124), attempt 2 of 3"* ]]
+    [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 2 ]
+    if [ -z "${how}" ]; then [[ "${output}" == *"TLS handshake timeout"* ]]; else [[ "${output}" != *"TLS handshake timeout"* ]]; fi
+  done
+}
+
+@test "retry --only-timeouts: a network timeout on every try ends 124; an HTTP error is tried once and keeps its status" {
+  net_flaky 9 'read tcp: connection reset by peer'
+  mk 'retry --only-timeouts --attempts 3 --delay 0 --timeout 5 -- flaky || echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=124"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 3 ]
+  rm -f "${BATS_TEST_TMPDIR}/calls"
+  net_flaky 9 'gh: Resource not accessible (HTTP 403)'
+  mk 'retry --only-timeouts --attempts 3 --delay 0 --timeout 5 -- flaky || echo "rc=$?"'
+  sc
+  [[ "${output}" == *"rc=1"* && "${output}" == *"HTTP 403"* ]]
+  [ "$(wc -l < "${BATS_TEST_TMPDIR}/calls")" -eq 1 ]
+}
+
 @test "retry without --only-timeouts still retries exit 1" {
   printf '#!/bin/sh\necho x >> "%s/calls"\nexit 1\n' "${BATS_TEST_TMPDIR}" > "${BATS_TEST_TMPDIR}/bin/flaky"
   chmod +x "${BATS_TEST_TMPDIR}/bin/flaky"

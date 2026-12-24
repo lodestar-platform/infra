@@ -64,7 +64,7 @@ A script sources `common.sh` from its own directory and calls `lib_init`; a name
 | `verbose_on` | Turns the `▷` lines on and exports `INFRA_VERBOSE=1`; a script's parser calls it for `--verbose` and `-v`. | none |
 | `dry` | True when `DRY_RUN` is on. | return 0 or 1 |
 | `is_on` | The boolean setting `NAME`: 0 for `1`, `true`, `yes`, `on`; 1 for `0`, `false`, `no`, `off` or empty; any other value exits 2 with `use 1 or 0`. | `NAME [DEFAULT]` |
-| `retry` | An idempotent read, tried up to `--attempts` times (default 3), each under `timeout --kill-after=10`; the pause starts at `--delay` (default 10) and doubles to 60. It prints the `▷` line; it never wraps a change. | `[--attempts N] [--delay S] [--discard-stderr \| --stderr-to FILE] [--only-timeouts] --timeout S -- CMD...`: the last try's status, 124 on a timeout |
+| `retry` | An idempotent read, tried up to `--attempts` times (default 3), each under `timeout --kill-after=10`; the pause starts at `--delay` (default 10) and doubles to 60. It prints the `▷` line; it never wraps a change. | `[--attempts N] [--delay S] [--discard-stderr \| --stderr-to FILE] [--only-timeouts] --timeout S -- CMD...`: the last try's status, 124 on a timeout. With `--only-timeouts`, a network timeout or a reset connection that the command reports itself (`TLS handshake timeout`) counts as a timeout |
 | `need_cmd` | Every named tool exists, else exit 127 with `run make tools`. | `NAME...` |
 | `need_env` | Every named variable is set and not empty, else exit 2; the value is never printed. | `NAME...` |
 | `need_file` | The file exists and, when given, has the mode, else exit 1. | `PATH [MODE [HINT]]` |
