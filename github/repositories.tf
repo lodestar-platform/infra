@@ -31,13 +31,33 @@ locals {
       has_wiki                = true
       security                = local.secure
       allowed_action_patterns = local.action_patterns
-      # No required checks yet, since the repository has no CI to produce them; add required_checks = local.checks with its first CI workflow.
       rulesets = {
         main = {
           target  = "branch"
           include = ["~DEFAULT_BRANCH"]
-          rules   = { pull_request_merge_methods = ["squash"] }
+          rules = {
+            pull_request_merge_methods = ["squash"]
+            required_checks            = local.checks
+            strict_checks              = true
+          }
         }
+        # Only the release App makes a version tag.
+        release-tags = {
+          target      = "tag"
+          include     = ["refs/tags/v*"]
+          bypass_apps = [var.release_app_id]
+          rules       = { creation = true, deletion = false, non_fast_forward = false }
+        }
+        # Nobody moves or deletes one, the App included: projects run these workflows by tag, and clusters trust the tag's signature.
+        release-tags-final = {
+          target  = "tag"
+          include = ["refs/tags/v*"]
+          rules   = { update = true, deletion = true, non_fast_forward = true }
+        }
+      }
+      environments = {
+        # Holds the release App's key.
+        release = { can_admins_bypass = true, branch_patterns = ["main"], import_enabled = false }
       }
     }
 

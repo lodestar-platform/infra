@@ -237,6 +237,16 @@ actor (code in `github/`, taking the ID from the `RELEASE_APP_ID` variable), and
 `HTTP 422 Actor ... integration must be part of the ruleset source or owner organization` while the App is not
 installed. The fix is to install the App and rerun `make github-apply`; it updates in place, so the rerun is safe.
 
+**The shared workflows (`pipelines`) use the same App.** The owner does this once, in this order:
+
+1. The App's page, **Install App**, the organization, **Configure**: add `pipelines` to the selected repositories.
+2. `make github-apply`. It creates the `release` environment, requires the CI checks on `main`, and adds two rules for `v*` tags: only the
+   App creates one, and nobody moves or deletes one, the App included.
+3. In `pipelines`, **Settings, Environments, release, Add environment secret**: `RELEASE_APP_PRIVATE_KEY`, a private key of the App.
+4. In `pipelines`, **Settings, Secrets and variables, Actions, Variables**: `RELEASE_APP_ID`, the same value as in `fullstack_template`.
+   Until this variable is there, the release workflow skips itself with a notice.
+5. In `pipelines`, **Settings, General, Releases**: turn on **release immutability**. OpenTofu's GitHub provider (6.13.0) has no setting for it.
+
 ### 9.4 Set the variables
 
 ✏️ Sets each variable of the vars-file, repository and environment ones, with `gh variable set`.
