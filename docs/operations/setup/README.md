@@ -16,7 +16,7 @@ you should see before you go on.
 | 9 | [production-envs-prod.md](production-envs-prod.md) | the production runbook, 3 to 5 | `envs/prod` applied, the planner secrets set, the cluster reachable |
 | 10 | [production-add-ons-and-checks.md](production-add-ons-and-checks.md) | the production runbook, 6, 7 | the add-ons run and the checks pass |
 | 11 | [production-secrets-and-variables.md](production-secrets-and-variables.md) | the production runbook, 8, 9 | the secret values and the template variables are set |
-| 12 | [openbao-unseal-key.md](openbao-unseal-key.md) | the OpenBao unseal key, 1 to 4 | the unseal key and its alert exist |
+| 12 | [openbao-unseal-key.md](openbao-unseal-key.md) | the OpenBao unseal key, 1 to 5 | the unseal key and its alert exist |
 
 Before you start: the legend, the conventions and the env files are in [the operations README](../README.md#0-how-to-use-this-runbook).
 
