@@ -51,7 +51,38 @@ Expected: `ENCRYPT_DECRYPT`, `7776000s`, `2592000s`; two bindings, `roles/cloudk
 `roles/cloudkms.viewer`, each with the one member that ends in `subject/ns/openbao/sa/openbao`. In the Cloud console,
 Monitoring, Alerting, the policy `OpenBao unseal key changed` is enabled.
 
-## 4. When the alert fires
+## 4. See the alert fire once
+
+Do this once, before OpenBao uses the key. Later, a disabled key keeps every OpenBao Pod that restarts sealed. Disabling
+a version loses nothing: it can be enabled again at any time.
+
+```bash
+source ~/gke-setup.env
+gcloud kms keys versions list --key=unseal --keyring=openbao --location="${REGION}" --project="${PROJECT_ID}"
+```
+
+Expected: version `1`, `ENABLED`.
+
+✏️ Switch it off, wait a minute, and switch it on again.
+
+```bash
+gcloud kms keys versions disable 1 --key=unseal --keyring=openbao --location="${REGION}" --project="${PROJECT_ID}"
+sleep 60
+gcloud kms keys versions enable 1 --key=unseal --keyring=openbao --location="${REGION}" --project="${PROJECT_ID}"
+gcloud kms keys versions list --key=unseal --keyring=openbao --location="${REGION}" --project="${PROJECT_ID}"
+```
+
+Expected: `state: DISABLED` after the first command, and `ENABLED` in the last list. Don't leave before it says `ENABLED`.
+
+The mail comes within a few minutes, from Google Cloud Alerting. Its subject starts with
+`[ALERT - No severity] OpenBao unseal key changed for Cloud KMS CryptoKeyVersion`, and it says `Log alert fired`. Look in
+the spam folder too. The policy sends at most one mail in five minutes, so the two changes give one mail.
+
+Seen on 2026-12-25: the mail came in the same minute as the start time that it names. If none comes within 15 minutes, look
+for the change with the `gcloud logging read` command of section 5. If it is there, check the policy and the address of
+its notification channel (Monitoring, Alerting).
+
+## 5. When the alert fires
 
 It fires when a version of the key is scheduled for destruction or changed (disabled, for example), or the IAM
 policy of the key or its ring is set. A role given on the whole project doesn't fire it. A change you made yourself, or your own apply that changes the key's bindings, needs nothing more.
