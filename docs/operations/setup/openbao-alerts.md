@@ -38,7 +38,7 @@ and plan and apply again.
 
 ## 3. Check that each counter has a point
 
-An absence alert stays quiet for a counter that never had a point. Do this once after the apply.
+These alerts may stay quiet for a counter that never had a point. Do this once after the apply.
 
 In the deploy repository, take a snapshot now, so that you need not wait for the next run:
 
@@ -60,13 +60,14 @@ A metric without a point: its filter finds nothing, and its alert protects nothi
 Each sends a mail to the alert address; look in the spam folder too. `kc` is the `kubectl` of the deploy repository's
 runbook.
 
-**No answer.** ✏️ Stop the probe for 30 minutes. OpenBao keeps running.
+**No answer.** ✏️ Stop the probe for up to an hour. OpenBao keeps running.
 
 ```bash
 kc patch cronjob openbao-audit-probe -p '{"spec":{"suspend":true}}'
 ```
 
-✏️ When the mail has come, or after 40 minutes, start it again. Nothing else starts it again.
+✏️ When the mail has come, or after 60 minutes, start it again. Nothing else starts it again. No mail in that time, not
+even in the spam folder: the alert does not work yet, so do not rely on it.
 
 ```bash
 kc patch cronjob openbao-audit-probe -p '{"spec":{"suspend":false}}'

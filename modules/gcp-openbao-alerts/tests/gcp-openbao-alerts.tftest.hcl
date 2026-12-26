@@ -50,35 +50,71 @@ run "the_three_counters_count_their_line" {
   }
 }
 
-run "silence_fires_after_20_minutes_13_hours_and_20_minutes" {
+run "silence_fires_after_30_minutes_13_hours_and_30_minutes" {
   command = plan
 
   assert {
-    condition = { for k, p in google_monitoring_alert_policy.silence : k => p.conditions[0].condition_absent[0].duration } == {
-      openbao_probe_answered = "1200s", openbao_snapshot_uploaded = "46800s", openbao_audit_lines = "1200s"
+    condition = { for k, p in google_monitoring_alert_policy.silence : k => p.conditions[1].condition_absent[0].duration } == {
+      openbao_probe_answered = "1800s", openbao_snapshot_uploaded = "46800s", openbao_audit_lines = "1800s"
     }
-    error_message = "20 minutes, 13 hours, 20 minutes"
+    error_message = "30 minutes, 13 hours, 30 minutes"
   }
   assert {
     condition = alltrue([
       for k, p in google_monitoring_alert_policy.silence :
-      p.conditions[0].condition_absent[0].filter == "metric.type=\"logging.googleapis.com/user/${k}\" AND resource.type=\"k8s_container\""
+      p.conditions[1].condition_absent[0].filter == "metric.type=\"logging.googleapis.com/user/${k}\" AND resource.type=\"k8s_container\""
     ])
     error_message = "each alert watches its own counter"
   }
   assert {
     condition = alltrue([
       for p in google_monitoring_alert_policy.silence :
-      p.conditions[0].condition_absent[0].aggregations[0].alignment_period == "300s" &&
-      p.conditions[0].condition_absent[0].aggregations[0].per_series_aligner == "ALIGN_DELTA" &&
-      p.conditions[0].condition_absent[0].aggregations[0].cross_series_reducer == "REDUCE_SUM" &&
-      tolist(p.conditions[0].condition_absent[0].aggregations[0].group_by_fields) == tolist(["resource.label.cluster_name"])
+      p.conditions[1].condition_absent[0].aggregations[0].alignment_period == "600s" &&
+      p.conditions[1].condition_absent[0].aggregations[0].per_series_aligner == "ALIGN_DELTA" &&
+      p.conditions[1].condition_absent[0].aggregations[0].cross_series_reducer == "REDUCE_SUM" &&
+      tolist(p.conditions[1].condition_absent[0].aggregations[0].group_by_fields) == tolist(["resource.label.cluster_name"])
     ])
     error_message = "the series of all Pods are summed per cluster"
   }
   assert {
     condition     = google_monitoring_alert_policy.silence["openbao_probe_answered"].severity == "CRITICAL"
     error_message = "no answer is critical"
+  }
+}
+
+run "zeros_fire_as_well_as_missing_data" {
+  command = plan
+
+  assert {
+    condition = { for k, p in google_monitoring_alert_policy.silence : k => p.conditions[0].condition_threshold[0].aggregations[0].alignment_period } == {
+      openbao_probe_answered = "1800s", openbao_snapshot_uploaded = "46800s", openbao_audit_lines = "1800s"
+    }
+    error_message = "the windows: 30 minutes, 13 hours, 30 minutes"
+  }
+  assert {
+    condition = alltrue([
+      for k, p in google_monitoring_alert_policy.silence :
+      p.combiner == "OR" && length(p.conditions) == 2 &&
+      p.conditions[0].condition_threshold[0].filter == "metric.type=\"logging.googleapis.com/user/${k}\" AND resource.type=\"k8s_container\"" &&
+      p.conditions[0].condition_threshold[0].comparison == "COMPARISON_LT" &&
+      p.conditions[0].condition_threshold[0].threshold_value == 1 &&
+      p.conditions[0].condition_threshold[0].evaluation_missing_data == "EVALUATION_MISSING_DATA_ACTIVE"
+    ])
+    error_message = "fewer than one line fires, and missing data counts as none"
+  }
+  assert {
+    # evaluation_missing_data is ignored without a duration.
+    condition     = alltrue([for p in google_monitoring_alert_policy.silence : p.conditions[0].condition_threshold[0].duration == "300s"])
+    error_message = "a duration above zero"
+  }
+  assert {
+    condition = alltrue([
+      for p in google_monitoring_alert_policy.silence :
+      p.conditions[0].condition_threshold[0].aggregations[0].per_series_aligner == "ALIGN_DELTA" &&
+      p.conditions[0].condition_threshold[0].aggregations[0].cross_series_reducer == "REDUCE_SUM" &&
+      tolist(p.conditions[0].condition_threshold[0].aggregations[0].group_by_fields) == tolist(["resource.label.cluster_name"])
+    ])
+    error_message = "the series of all Pods are summed per cluster"
   }
 }
 
@@ -98,7 +134,7 @@ run "a_failed_unseal_a_login_and_a_root_token_fire_on_their_line" {
     error_message = "a granted login as bao-admin"
   }
   assert {
-    condition     = endswith(google_monitoring_alert_policy.match["root_token_used"].conditions[0].condition_matched_log[0].filter, "\njsonPayload.auth.policies=\"root\" OR jsonPayload.auth.token_policies=\"root\" OR jsonPayload.response.auth.policies=\"root\" OR jsonPayload.response.auth.token_policies=\"root\"\n")
+    condition     = endswith(google_monitoring_alert_policy.match["root_token_used"].conditions[0].condition_matched_log[0].filter, "\n(jsonPayload.auth.policies=\"root\" OR jsonPayload.auth.token_policies=\"root\" OR jsonPayload.response.auth.policies=\"root\" OR jsonPayload.response.auth.token_policies=\"root\")\n")
     error_message = "the policy root, used or made"
   }
   assert {
