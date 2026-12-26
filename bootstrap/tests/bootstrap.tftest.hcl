@@ -247,3 +247,25 @@ run "an_owner_id_is_required" {
 
   expect_failures = [var.github_owner_id]
 }
+
+run "openbao_alerts_are_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.openbao_alerts) == 0
+    error_message = "without the switch the root plans no OpenBao alerts"
+  }
+}
+
+run "openbao_alerts_can_be_switched_on" {
+  command = plan
+
+  variables {
+    openbao_alerts_enabled = true
+  }
+
+  assert {
+    condition     = length(module.openbao_alerts) == 1 && length(module.openbao_alerts[0].alert_policies) == 6
+    error_message = "the switch adds the alerts"
+  }
+}

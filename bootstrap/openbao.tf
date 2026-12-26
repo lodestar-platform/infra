@@ -10,3 +10,15 @@ module "openbao_unseal" {
 
   depends_on = [google_project_service.this]
 }
+
+# Alerts from OpenBao's log lines, mailed to the same channel. Off until OpenBao runs on the cluster.
+module "openbao_alerts" {
+  source = "../modules/gcp-openbao-alerts"
+  count  = var.openbao_alerts_enabled ? 1 : 0
+
+  project_id              = var.project_id
+  cluster_name            = var.openbao_alerts_cluster_name
+  notification_channel_id = module.openbao_unseal.notification_channel_id
+
+  depends_on = [google_project_service.this]
+}
