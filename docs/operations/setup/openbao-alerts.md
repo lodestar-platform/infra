@@ -154,8 +154,11 @@ kc patch cronjob openbao-snapshot -p '{"spec":{"suspend":false}}'
 make openbao-snapshot-now
 ```
 
-**Administrator login.** In the deploy repository, log in as the administrator (its runbook, "Log in as the
-administrator"). One mail per five minutes.
+**Administrator login.** Every command of the deploy repository that logs in as `bao-admin` sends it, for example
+`make openbao-copy-secrets`, or "Log in as the administrator" in its runbook. One mail per five minutes at most.
+
+Seen on 2026-12-26: `[ALERT - No severity] OpenBao administrator login (information) for Kubernetes Container ...`, in the same
+minute as the command. Such a mail that nobody on your side caused is serious: [section 5](#5-when-a-mail-comes).
 
 **Unseal failed and root token.** Both are tested with a test Pod that only writes the two lines. OpenBao is not touched.
 The Pod is named `openbao` so that its container has that name, and it removes itself after a minute.
