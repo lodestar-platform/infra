@@ -22,7 +22,8 @@ The mail comes about 5 to 15 minutes after the window: a log line may need up to
 **Do not count on these alerts for a counter that never had a point.** If the line never came after the apply, its
 alert may stay quiet. So after the apply, check that each of the three counters has a point
 ([the runbook, section 3](../../docs/operations/setup/openbao-alerts.md#3-check-that-each-counter-has-a-point)). A new
-counter counts only lines written after it was made.
+counter counts only lines written after it was made. The other way round, an alert may fire once within minutes of the apply,
+because missing data counts as none; it closes when the first lines are counted.
 
 The unseal words come from OpenBao's server log. They were seen on the lab with its static key, not with Google KMS.
 If OpenBao cannot reach the key at all, it may stop before that line: then the first alert is the one that fires.
