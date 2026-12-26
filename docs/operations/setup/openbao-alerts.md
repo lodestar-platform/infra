@@ -139,6 +139,15 @@ kc get cronjob openbao-audit-probe
 
 *Expected:* `patched`, and `False` under `SUSPEND`.
 
+Seen on 2026-12-26, with the probe stopped at 07:07 and started again at 08:00: two mails, because the alert has two conditions, and one
+when it closed by itself. Each may come alone; one is enough.
+
+| Time | Mail |
+|---|---|
+| 07:44 | `[ALERT - Critical] OpenBao does not answer: no line in the window ...` |
+| 07:50 | `[ALERT - Critical] OpenBao does not answer: no data ...` |
+| 08:04 | `Alert recovered`, four minutes after the probe's first new line |
+
 The audit log's alert may fire too, if nothing else asks OpenBao anything in that time. If apps read secrets, it stays
 quiet: it can't be forced without stopping them.
 
