@@ -104,7 +104,8 @@ locals {
           include = ["~DEFAULT_BRANCH"]
           rules = {
             pull_request_merge_methods = ["merge", "squash", "rebase"]
-            required_checks            = local.checks
+            # The shared CI checks the title inside `CI OK`; a separate title check would stay pending for ever.
+            required_checks = ["CI OK"]
           }
         }
         release-tags = {
