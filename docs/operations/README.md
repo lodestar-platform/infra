@@ -4,6 +4,8 @@ This is the owner's complete list of the manual commands used to build the platf
 it under OpenTofu. Each entry says what the command is for, whether it changes anything, what to expect, and
 the idea behind it. The stages follow the order the platform was built in.
 
+Why things are built this way is in the [decision records](../adr/README.md).
+
 It does not replace the step-by-step guides (the template's `wiki/gke-cluster-setup.md`,
 `wiki/platform-setup.md`, `wiki/github-repository-settings.md`) or this repository's
 [`first-import.md`](deploy/first-import.md), [`gke-hardening.md`](deploy/gke-hardening.md) and
