@@ -24,6 +24,12 @@ block() { awk -v n="    $1 = {" '$0 == n { p = 1 } p { print } p && /^    }$/ { 
 # ruleset NAME: the ruleset's lines in the repository block on stdin.
 ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^        }$/ { exit }'; }
 
+@test "fullstack_template requires CI OK alone: the shared CI checks the title inside it" {
+  b="$(block fullstack_template | ruleset main)"
+  grep -q 'required_checks = \["CI OK"\]' <<<"${b}"
+  run ! grep -q 'local\.checks' <<<"${b}"
+}
+
 @test "pipelines requires its checks on an up-to-date branch" {
   b="$(block pipelines | ruleset main)"
   grep -q 'include = \["~DEFAULT_BRANCH"\]' <<<"${b}"
