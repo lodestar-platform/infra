@@ -11,3 +11,5 @@ openbao_alert_email  = "your-alert-address"
 # state_admins        = ["serviceAccount:ci@your-project-id.iam.gserviceaccount.com"]
 # applier_enabled      = false
 # planner_admits_apply = false
+# openbao_alerts_enabled      = false
+# openbao_alerts_cluster_name = "apps"

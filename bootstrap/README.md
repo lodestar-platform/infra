@@ -105,6 +105,9 @@ no `retention_policy`. An object under `bootstrap/` in the bucket should not be 
 `openbao.tf` calls `modules/gcp-openbao-unseal`: the key that unseals OpenBao and the alert on it. Apply and alert:
 [`docs/operations/setup/openbao-unseal-key.md`](../docs/operations/setup/openbao-unseal-key.md).
 
+With `openbao_alerts_enabled = true` (default `false`) it also calls `modules/gcp-openbao-alerts`:
+[`docs/operations/setup/openbao-alerts.md`](../docs/operations/setup/openbao-alerts.md).
+
 ## The GitHub App secrets
 
 `github-app.tf` creates two empty Secret Manager containers, each readable only by the read-only planner (the

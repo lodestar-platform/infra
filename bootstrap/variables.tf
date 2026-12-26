@@ -147,3 +147,15 @@ variable "openbao_alert_email" {
   description = "E-mail address that the alert on the OpenBao unseal key notifies."
   sensitive   = true
 }
+
+variable "openbao_alerts_enabled" {
+  type        = bool
+  description = "Create the alerts on OpenBao's log lines. Turn on once OpenBao runs on the cluster."
+  default     = false
+}
+
+variable "openbao_alerts_cluster_name" {
+  type        = string
+  description = "Name of the GKE cluster whose OpenBao the alerts watch."
+  default     = "apps"
+}
