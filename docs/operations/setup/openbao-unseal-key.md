@@ -82,6 +82,9 @@ Seen on 2026-12-25: the mail came in the same minute as the start time that it n
 for the change with the `gcloud logging read` command of section 5. If it is there, check the policy and the address of
 its notification channel (Monitoring, Alerting).
 
+The alert stays open afterwards (14 hours later it still was). Close it in the console: Monitoring, Alerting, click the alert,
+close it. Then an open one always means a new change.
+
 ## 5. When the alert fires
 
 It fires when a version of the key is scheduled for destruction or changed (disabled, for example), or the IAM
