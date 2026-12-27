@@ -1,6 +1,7 @@
 name: CI
 
-# The same gates as `make check`, with the same pinned tools (`make tools` installs them from
+# The secret scan and the workflow lint are the shared ones (`baseline`); `make check` runs its own copies of them before
+# a push. The other gates are the same as `make check`, with the same pinned tools (`make tools` installs them from
 # tools/pins.tsv). No cloud credentials: init is always -backend=false, tests use mock providers.
 # `CI OK` is the one required check (the `main` ruleset in github/).
 on:
@@ -42,24 +43,7 @@ jobs:
         run: make test
 
   repo:
-    name: Repository (shellcheck, gitleaks)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # gitleaks scans the history
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-      - run: make tools
-      - run: make scripts-lint secrets-check names-check
-
-  workflows:
-    name: Workflows (actionlint, zizmor)
+    name: Repository (shellcheck, names)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -71,10 +55,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      # Installs the full toolset (not just actionlint and zizmor) on purpose: the same `make tools` as the
-      # other jobs keeps this job on the same pinned, checksum-verified install path (parity with local runs).
       - run: make tools
-      - run: make actions-check
+      - run: make scripts-lint names-check
 
   # The basic checks that every repository of the organization has: secrets, workflows, new dependencies
   # (lodestar-platform/pipelines, docs/README.md, "The baseline"). A pull request cannot weaken them.
@@ -88,7 +70,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [tofu, repo, workflows, baseline]
+    needs: [tofu, repo, baseline]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
