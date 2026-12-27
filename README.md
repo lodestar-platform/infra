@@ -60,6 +60,9 @@ applies anything. Its last job, **`CI OK`**, fails unless every other job passed
 together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `scorecard.yml` publishes an OpenSSF
 Scorecard weekly.
 
+The job `Baseline` adds the checks that every repository of the organization shares: secrets, workflows and new
+dependencies. They come from [`pipelines`](https://github.com/lodestar-platform/pipelines) at a released version.
+
 The IaC security scan is its own step (`IaC security scan (checkov)`, `make policy-check`): test files are excluded, and a failed check or a file checkov cannot parse fails the build.
 
 zizmor runs offline, so its online audits (impostor-commit, known-vulnerable-actions) are skipped: the

@@ -2,7 +2,15 @@
 # ref-version-mismatch) do not run: the SHA pins are NOT network-verified in CI. They were checked by hand when pinned.
 # An exception stands here with its reason, not on the line of a pin: an update of that pin would change the comment's
 # line, and the shared checks refuse a new ignore comment.
+# Every action is pinned to a full commit. The one shared workflow of our own `pipelines` repository is named by its
+# release tag instead: those tags cannot be moved or deleted. zizmor's ref-pin would take a branch as well, so
+# tests/workflows.bats asks for a final tag.
 rules:
+  unpinned-uses:
+    config:
+      policies:
+        lodestar-platform/pipelines/.github/workflows/reusable-baseline.yml: ref-pin
+        "*": hash-pin
   github-app:
     ignore: # the token must reach every repository of the organization; the App itself only reads
       - drift.yml

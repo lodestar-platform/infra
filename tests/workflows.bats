@@ -707,3 +707,11 @@ STUB
   [ "${used}" = " redaction::mask_json redaction::error_clauses" ]
   run ! grep -E 'REDACTION_SAFE_ADDR_JQ|safe_addr|REDACT_LEAF_' "${f}"
 }
+
+@test "every workflow names an action by commit, and the shared baseline by a final tag" {
+  local shared='lodestar-platform/pipelines/\.github/workflows/reusable-baseline\.yml' bad
+  bad="$(grep -hE '^[[:space:]]*(- )?uses: ' "${ROOT}"/.github/workflows/*.yml |
+    grep -vE "uses: ([A-Za-z0-9_./-]+@[0-9a-f]{40} # v[0-9]+(\.[0-9]+)*|${shared}@v[0-9]+\.[0-9]+\.[0-9]+)$" || true)"
+  [ -z "${bad}" ] || { echo "${bad}"; false; }
+  grep -qE "uses: ${shared}@v" "${ROOT}/.github/workflows/ci.yml"
+}
