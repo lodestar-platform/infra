@@ -135,12 +135,15 @@ locals {
       has_wiki                = true
       security                = local.secure
       allowed_action_patterns = local.action_patterns
-      # No required checks yet, since the repository has no CI to produce them; add required_checks = local.checks with its first CI workflow.
       rulesets = {
         main = {
           target  = "branch"
           include = ["~DEFAULT_BRANCH"]
-          rules   = { pull_request_merge_methods = ["squash"] }
+          rules = {
+            pull_request_merge_methods = ["squash"]
+            required_checks            = local.checks
+            strict_checks              = true
+          }
         }
       }
     }
