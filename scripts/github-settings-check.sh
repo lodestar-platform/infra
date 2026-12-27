@@ -5,7 +5,8 @@
 #        scripts/github-settings-check.sh -h | --help              (this text on stdout, exit 0)
 #   -v, --verbose  print each read command as a masked ▷ line on stderr (INFRA_VERBOSE=1, V=1 make)
 # Env: GH_TOKEN (CI: the App token, read by gh), INFRA_MERGE_SETTINGS (the merge-settings JSON to compare with; default
-# github/merge-settings.json), INFRA_PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
+# github/merge-settings.json), INFRA_SHARED_CHECKS (the list of repositories and their shared checks; default
+# github/shared-checks.json), INFRA_PUBLIC_IMAGES (the images that must pull anonymously, space-separated; default the
 # template's four), GH_REPO (unset for every gh call, so it cannot redirect the reads), INFRA_VERBOSE, INFRA_ASCII,
 # INFRA_SCRIPT, NO_COLOR, TERM, GITHUB_ACTIONS (the library's).
 # Exit codes: 0 every check OK, SKIP or INFO; 1 any check FAILed; 2 misuse; 127 gh, curl or jq missing;
@@ -44,6 +45,7 @@ org="${1:-$(org_default)}"
 
 # --- What must exist (names only; values are never read) -------------------------------------------------------
 TEMPLATE=fullstack_template
+PIPELINES=pipelines # the repository of the shared workflows
 BASELINE="lodestar baseline"
 REPO_VARS=(DEPLOY_ENABLED DEPLOY_ENVS GCP_PROJECT_ID GKE_CLUSTER GKE_LOCATION RELEASE_APP_ID SERVICE_NAME)
 ENV_VARS=(EDGE_API_HOST EDGE_MODE SECRET_STORE_NAME TRUST_CF_CONNECTING_IP)
@@ -350,6 +352,123 @@ check_merge_settings() {
   report merge-settings "${p[@]}"
 }
 
+# shared-checks: github/shared-checks.json against the workflow files. No line of any file is printed.
+
+# calls: the jobs of the workflow on stdin, as "needs ,a,b," (the job named CI OK) and "call <job> <uses value>".
+# Comment lines do not count.
+calls() {
+  awk '
+    function flush() {
+      if (job != "" && uses != "") print "call " job " " uses
+      if (job != "" && name == "CI OK") { gsub(/#.*|[][ "\047]/, "", needs); print "needs ," needs "," }
+      job = name = needs = uses = ""
+    }
+    { sub(/\r$/, "") }
+    /^[[:space:]]*#/ { next }
+    /^[^[:space:]]/ { flush(); injobs = /^jobs:[[:space:]]*(#.*)?$/; next }
+    injobs && /^  [A-Za-z0-9_-]+:[[:space:]]*(#.*)?$/ { flush(); job = $1; sub(/:$/, "", job); next }
+    injobs && /^    name:/ { name = $0; sub(/^    name:[[:space:]]*/, "", name); gsub(/^["\047]|["\047]?[[:space:]]*$/, "", name) }
+    injobs && /^    needs:/ { needs = $0; sub(/^    needs:/, "", needs) }
+    injobs && /^    uses:/ { uses = $0; sub(/^    uses:[[:space:]]*/, "", uses); sub(/[[:space:]]+$/, "", uses) }
+    END { flush() }'
+}
+
+# tag_commit TAG: the commit that the tag of pipelines points to; an annotated tag is followed.
+tag_commit() {
+  local type sha _
+  get "repos/${org}/${PIPELINES}/git/ref/tags/$1" || return 1
+  for _ in 1 2 3 4 5; do
+    type="$(jq -r '.object.type' <<<"${resp}")" && sha="$(jq -r '.object.sha' <<<"${resp}")" || return 1
+    case "${type}" in
+      commit) printf '%s\n' "${sha}" && return ;;
+      tag) get "repos/${org}/${PIPELINES}/git/tags/${sha}" || return 1 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+check_shared_checks() {
+  local p=() list repos r name wf shared how text parsed needs prefix rest job value found version commit want old=""
+  local file="${INFRA_SHARED_CHECKS:-$(dirname "$0")/../github/shared-checks.json}"
+  # shellcheck disable=SC2016  # a jq program, not shell
+  list="$(jq -ce --arg o "${org}" '
+    select(type == "object" and length > 0 and all(to_entries[];
+      (.value | type == "object") and ((.value | has("workflows")) != (.value | has("reason")))
+      and (if .value | has("reason") then .value.reason | type == "string" and length > 0
+           else (.key | startswith("<org>/")) and (.value.workflows | type == "array" and length > 0 and all(.[];
+             type == "object" and (.workflow | type == "string" and test("^[A-Za-z0-9._-]+\\.ya?ml$"))
+             and (.shared | type == "string" and test("^reusable-[a-z0-9-]+\\.yml$")) and (.how | IN("tag", "commit", "local")))) end)))
+    | with_entries(.key |= gsub("<org>"; $o))' "${file}" 2>/dev/null)" || {
+    report shared-checks "shared-checks.json is missing or wrongly formed"
+    return
+  }
+  if ! get "orgs/${org}/repos?per_page=100" --paginate ||
+    ! repos="$(jq -ers 'select(all(.[]; type == "array")) | add | select(length > 0) | .[] | select(.archived != true) | .name | strings' <<<"${resp}" 2>/dev/null)"; then
+    report shared-checks "cannot read the repository list"
+    return
+  fi
+  while read -r r; do
+    jq -e --arg k "${org}/${r}" 'has($k)' <<<"${list}" >/dev/null || p+=("${r} is not in shared-checks.json")
+  done <<<"${repos}"
+  # The newest final release that is older than 30 days: a version below it is out of date.
+  if get "repos/${org}/${PIPELINES}/releases?per_page=100" --paginate &&
+    old="$(jq -ers 'select(all(.[]; type == "array")) | add | select(length > 0)
+      | [.[] | select(.draft == false and .prerelease == false and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+          and now - (.published_at | fromdateiso8601) > 30 * 86400) | .tag_name]
+      | max_by(ltrimstr("v") | split(".") | map(tonumber)) // ""' <<<"${resp}" 2>/dev/null)"; then
+    :
+  else
+    old=""
+    p+=("cannot read the releases of ${PIPELINES}")
+  fi
+  while IFS=$'\t' read -r name wf shared how; do
+    r="${name#"${org}"/}"
+    if ! get "repos/${org}/${r}/contents/.github/workflows/${wf}" ||
+      ! text="$(jq -er 'select(.type == "file" and .encoding == "base64") | .content | strings | select(length > 0)
+        | gsub("\\s"; "") | @base64d' <<<"${resp}" 2>/dev/null)"; then
+      p+=("${r} ${wf} cannot be read")
+      continue
+    fi
+    parsed="$(calls <<<"${text}")"
+    needs="$(sed -n 's/^needs //p' <<<"${parsed}")"
+    if [[ "${how}" == local ]]; then
+      prefix="./.github/workflows/${shared}"
+    else
+      prefix="${org}/${PIPELINES}/.github/workflows/${shared}"
+    fi
+    found=0
+    while read -r _ job value; do
+      [[ "${value}" == "${prefix}" || "${value}" == "${prefix}"[@\ ]* ]] || continue
+      rest="${value#"${prefix}"}"
+      version="" commit=""
+      case "${how}" in
+        tag) [[ "${rest}" =~ ^@(v[0-9]+\.[0-9]+\.[0-9]+)([[:space:]]+#.*)?$ ]] || continue && version="${BASH_REMATCH[1]}" ;;
+        commit)
+          [[ "${rest}" =~ ^@([0-9a-f]{40})[[:space:]]+#[[:space:]]+(v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || continue
+          commit="${BASH_REMATCH[1]}" version="${BASH_REMATCH[2]}"
+          ;;
+        local) [[ "${rest}" =~ ^([[:space:]]+#.*)?$ ]] || continue ;;
+      esac
+      found=1
+      [[ "${wf}" != ci.yml || "${needs}" == *",${job},"* ]] || p+=("${r} ${wf}: CI OK does not need the job that calls ${shared}")
+      if [[ -n "${commit}" ]]; then
+        if ! want="$(tag_commit "${version}")"; then
+          p+=("${r} ${wf}: cannot read the release tag of ${shared}")
+        elif [[ "${want}" != "${commit}" ]]; then
+          p+=("${r} ${wf}: the commit of ${shared} is not the commit of its release tag")
+        fi
+      fi
+      if [[ -n "${version}" && -n "${old}" && "${version}" != "${old}" &&
+        "$(printf '%s\n' "${version}" "${old}" | sort -V | head -n 1)" == "${version}" ]]; then
+        p+=("${r} ${wf}: ${shared} is out of date (a newer release of ${PIPELINES} is more than 30 days old)")
+      fi
+    done < <(grep '^call ' <<<"${parsed}")
+    ((found)) || p+=("${r} ${wf} does not call ${shared} the way the list says (${how})")
+  done < <(jq -r 'to_entries[] | .key as $k | .value.workflows // [] | .[] | [$k, .workflow, .shared, .how] | @tsv' <<<"${list}")
+  report shared-checks "${p[@]}"
+}
+
 check_org
 check_actions_policy
 check_code_security
@@ -360,6 +479,7 @@ check_environment_reviewers
 check_variables
 check_public_images
 check_merge_settings
+check_shared_checks
 # Informational only (never changes the exit code): does the token's REST view of a repository include merge settings?
 if get "repos/${org}/infra" && [[ "$(jq -r '.allow_squash_merge' <<<"${resp}")" != null ]]; then
   echo "INFO merge-settings-rest: visible"
