@@ -348,6 +348,30 @@ in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that enviro
 
 ---
 
+### 9.7 The security switches that code does not set
+
+`github/` and the "lodestar baseline" do not set these. The owner switches them on once for each new **public** repository, on GitHub under **Settings**, **Advanced Security**:
+
+1. **CodeQL analysis:** **Set up**, **Default**, keep the suggested languages, **Enable CodeQL**. *Expected:* `Repository settings saved`, then a run `CodeQL Setup` under **Actions**. It scans every
+   pull request, every push to `main`, and weekly. It reports; it does not block a merge. The template is the exception: it runs CodeQL in its own CI, so leave the default setup off there.
+2. **Malware alerts:** **On**. The switch shows only after **Dependabot alerts** is on, and GitHub's API does not list it, so look at it here.
+
+A repository outside the organization does not get the "lodestar baseline". There, also switch on **Private vulnerability reporting**, **Dependency graph** (without it the shared dependency review
+fails), **Dependabot alerts** and **Dependabot security updates**.
+
+Leave off: **Automatic dependency submission** (for Java and .NET builds), the **AI scans** and **Agentic autofix** (they use paid credits).
+
+A private repository has no CodeQL and no dependency review on the free plan.
+
+Check it (owner or anyone with `gh`; it only reads):
+
+```bash
+gh api repos/lodestar-platform/infra/code-scanning/default-setup --jq .state
+gh api "repos/lodestar-platform/infra/code-scanning/alerts?state=open" --jq '.[] | "\(.rule.id) \(.most_recent_instance.location.path)"'
+```
+
+*Expected:* `configured`, then one line for each open finding, or nothing. Read each finding in the code. Fix a real one; close a false one on GitHub with **Dismiss alert**, a reason and a sentence.
+
 ## 10. Read-only live-config export
 
 Run from: anywhere, env file sourced. Goal: a private snapshot of the hand-built setup, the input for writing
