@@ -105,12 +105,14 @@ jobs:
         id: remind
         shell: bash
         run: |
-          if git diff --no-renames --name-only HEAD^1 HEAD | grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-alerts|gcp-openbao-unseal))/'; then
+          # The whole list first: grep -q stops at its first match, and git would then fail on the closed pipe.
+          changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+          if grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-alerts|gcp-openbao-unseal))/' <<< "${changed}"; then
             echo "::notice::bootstrap changed: apply by hand (docs/operations/ci-applies.md)"
             echo "bootstrap changed: apply by hand (docs/operations/ci-applies.md)" >> "${GITHUB_STEP_SUMMARY}"
             echo "changed=true" >> "${GITHUB_OUTPUT}"
           fi
-          if git diff --no-renames --name-only HEAD^1 HEAD | grep -qE '^(github|modules/github-repository)/'; then
+          if grep -qE '^(github|modules/github-repository)/' <<< "${changed}"; then
             echo "::notice::github changed: apply by hand (github/README.md)"
             echo "github changed: apply by hand (github/README.md)" >> "${GITHUB_STEP_SUMMARY}"
           fi
