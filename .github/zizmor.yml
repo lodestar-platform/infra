@@ -1,4 +1,9 @@
 # zizmor runs with --offline (make actions-check), so the online audits (impostor-commit, known-vulnerable-actions,
 # ref-version-mismatch) do not run: the SHA pins are NOT network-verified in CI. They were checked by hand when pinned.
-# Nothing to disable: every offline audit passes. Add a documented ignore here only for a false positive.
-rules: {}
+# An exception stands here with its reason, not on the line of a pin: an update of that pin would change the comment's
+# line, and the shared checks refuse a new ignore comment.
+rules:
+  github-app:
+    ignore: # the token must reach every repository of the organization; the App itself only reads
+      - drift.yml
+      - plan.yml
