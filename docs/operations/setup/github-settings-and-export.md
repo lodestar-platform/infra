@@ -32,15 +32,21 @@ owner's (owner); CI never applies `github/`.
 The state inputs are two variables, the bucket and the key of the state backend. Both are private: keep them in your
 shell or an untracked `github/*.local.tfvars`, never in a tracked file.
 
+Set them in **every new terminal**, before `make github-init` and before each `make github-apply`. Both are already in
+your untracked `envs/apps/terraform.tfvars`; these lines read them from there and print only how long they are:
+
 ```bash
 cd ~/Documents/projects/k8s/repo/lodestar-infra
-export TF_VAR_state_bucket="<state-bucket>"
-export TF_VAR_state_kms_key_id="<kms-key-id>"
-gcloud auth application-default login
+export TF_VAR_state_bucket="$(sed -n 's/^state_bucket *= *"\(.*\)"$/\1/p' envs/apps/terraform.tfvars)"
+export TF_VAR_state_kms_key_id="$(sed -n 's/^state_kms_key_id *= *"\(.*\)"$/\1/p' envs/apps/terraform.tfvars)"
+printf 'bucket %s, key %s characters\n' "${#TF_VAR_state_bucket}" "${#TF_VAR_state_kms_key_id}"
 export PATH="${PWD}/.tools/bin:${PATH}"
 ```
 
-Expected: a browser login. The values are the ones the bootstrap printed (`tofu -chdir=bootstrap output`).
+Expected: two numbers above 0. A 0 means that the file or the line is missing: take the value from the bootstrap
+(`tofu -chdir=bootstrap output`) and export it by hand.
+
+Only when a command reports a Google login error: `gcloud auth application-default login`. Expected: a browser login.
 
 **Once: `make github-init`** (owner). It creates the root's empty encrypted state (`tofu init`). The CI identity is
 read-only and cannot, so this is yours. It is safe to repeat.
@@ -63,8 +69,11 @@ cd ~/Documents/projects/k8s/repo/lodestar-infra
 read -rs GITHUB_TOKEN
 export GITHUB_TOKEN
 make github-apply
-unset GITHUB_TOKEN
+unset GITHUB_TOKEN TF_VAR_state_bucket TF_VAR_state_kms_key_id
 ```
+
+The two state inputs above must be set in the same terminal; without them the run stops at `init`
+([troubleshooting](../troubleshooting.md#14-troubleshooting-index)).
 
 Expected: `read -rs` waits silently: paste the token, press Enter. `make github-apply` derives the private inputs (never
 printed), generates the import blocks (an environment that is new in `repositories.tf` sets `import_enabled = false`, so it is created, not imported; see [`github/README.md`](../../../github/README.md#imports)), plans, prints `Plan: N to import, N to add, ...` (with `, N to move` only when `moved` blocks apply), one `move <from> -> <to>` line per move, one line per change and the policy
