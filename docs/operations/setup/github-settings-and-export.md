@@ -374,13 +374,18 @@ gh api "repos/lodestar-platform/infra/code-scanning/alerts?state=open" --jq '.[]
 
 **Let CodeQL block a merge:** `code_scanning = true` in the rules of the repository's `main` ruleset (`github/repositories.tf`), then `make github-apply`. A **new** finding of high severity or worse, or
 a new quality finding of the level `error`, then blocks the merge. Findings that are on `main` already do not. Set it only where CodeQL is `configured`: without a result the merge waits for ever.
-After the apply, prove it with two pull requests that are closed unmerged: one that changes only text must become mergeable, one with a planted fault must be blocked. Then read the rule:
+After the apply, prove it with two pull requests that are closed unmerged: one that changes only text must become mergeable, one with a planted fault must be blocked.
+*Seen on `.github`, 2026-12-28:* the text change had `CodeQL` green and was free to merge; the planted fault (a Flask server in debug mode) had every check green except `CodeQL`, and GitHub showed the merge as blocked.
+The rule is on for `pipelines`, `infra`, `.github` and the Pages site. The template needs none: `CI OK` holds its findings. Read the rule (any of the four names fits in the address):
 
 ```bash
 gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] | "\(.tool) \(.security_alerts_threshold) \(.alerts_threshold)"'
 ```
 
 *Expected:* `CodeQL high_or_higher errors`. *Way back:* remove the line and apply again.
+
+**A repository outside this configuration** (in your own account) gets the same rule by hand: **Settings**, **Rules**, **Rulesets**, the ruleset for `main`, tick **Require code scanning results**, **Add tool**, `CodeQL`,
+**Security alerts**: *High or higher*, **Alerts**: *Errors*, **Save changes**. Read it back with the command above and the repository's own address. *Way back:* clear the tick and save.
 
 ## 10. Read-only live-config export
 
