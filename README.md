@@ -54,14 +54,15 @@ With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succe
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests, on pushes to `main` and on demand. It installs the same
-pinned tools with `make tools`, then runs the `make check` gates: fmt, validate, tflint, checkov,
-`tofu test`, bats, shellcheck, gitleaks, actionlint and zizmor. It has no cloud credentials and never
+pinned tools with `make tools`, then runs these `make check` gates: fmt, validate, tflint, checkov,
+`tofu test`, bats, shellcheck and the names check. It has no cloud credentials and never
 applies anything. Its last job, **`CI OK`**, fails unless every other job passed: it is the required check,
 together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `scorecard.yml` publishes an OpenSSF
 Scorecard weekly.
 
-The job `Baseline` adds the checks that every repository of the organization shares: secrets, workflows and new
-dependencies. They come from [`pipelines`](https://github.com/lodestar-platform/pipelines) at a released version.
+Secrets, workflows and new dependencies are checked by the job `Baseline`, which every repository of the organization
+shares. It comes from [`pipelines`](https://github.com/lodestar-platform/pipelines) at a released version. `secrets-check`
+and `actions-check` find the same faults before a push.
 
 The IaC security scan is its own step (`IaC security scan (checkov)`, `make policy-check`): test files are excluded, and a failed check or a file checkov cannot parse fails the build.
 
