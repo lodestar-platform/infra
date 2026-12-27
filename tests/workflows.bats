@@ -494,7 +494,10 @@ run_block() { step "$1" "$2" | awk '/^        run: \|$/ {on=1; next} on' | sed '
 @test "apply.yml: the bootstrap reminder covers every module the bootstrap roots call, and each starts a run" {
   mapfile -t mods < <(cd "${ROOT}" && sed -nE 's#^ *source *= *"(\.\./)+modules/([^/"]+)/?"$#\2#p' bootstrap/*.tf bootstrap/prod/*.tf | sort -u)
   [ "${#mods[@]}" -ge 4 ]
-  l="$(grep -F 'git diff --no-renames --name-only HEAD^1 HEAD | grep -qE' <<<"$(job "${A}" bootstrap-reminder)")"
+  # the whole list is read first: a pipe into grep -q loses the reminder when the list is long
+  grep -qF 'changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"' <<<"$(job "${A}" bootstrap-reminder)"
+  run ! grep -qE 'git diff.*\| *grep -q' <<<"$(job "${A}" bootstrap-reminder)"
+  l="$(grep -E 'if grep -qE .* <<< "\$\{changed\}"; then' <<<"$(job "${A}" bootstrap-reminder)")"
   re="$(sed -nE "s/.*grep -qE '([^']+)'.*/\1/p" <<<"${l}")"
   [ -n "${re}" ]
   on="$(awk '/^on:/ {on=1; next} /^[a-z]/ {on=0} on' "${ROOT}/.github/workflows/${A}")"
