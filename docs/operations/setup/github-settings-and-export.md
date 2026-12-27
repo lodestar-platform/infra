@@ -353,7 +353,7 @@ in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that enviro
 `github/` and the "lodestar baseline" do not set these. The owner switches them on once for each new **public** repository, on GitHub under **Settings**, **Advanced Security**:
 
 1. **CodeQL analysis:** **Set up**, **Default**, keep the suggested languages, **Enable CodeQL**. *Expected:* `Repository settings saved`, then a run `CodeQL Setup` under **Actions**. It scans every
-   pull request, every push to `main`, and weekly. It reports; it does not block a merge. The template is the exception: it runs CodeQL in its own CI, so leave the default setup off there.
+   pull request, every push to `main`, and weekly. It blocks a merge only where `github/repositories.tf` says `code_scanning = true` (below). The template is the exception: it runs CodeQL in its own CI, so leave the default setup off there.
 2. **Malware alerts:** **On**. The switch shows only after **Dependabot alerts** is on, and GitHub's API does not list it, so look at it here.
 
 A repository outside the organization does not get the "lodestar baseline". There, also switch on **Private vulnerability reporting**, **Dependency graph** (without it the shared dependency review
@@ -371,6 +371,16 @@ gh api "repos/lodestar-platform/infra/code-scanning/alerts?state=open" --jq '.[]
 ```
 
 *Expected:* `configured`, then one line for each open finding, or nothing. Read each finding in the code. Fix a real one; close a false one on GitHub with **Dismiss alert**, a reason and a sentence.
+
+**Let CodeQL block a merge:** `code_scanning = true` in the rules of the repository's `main` ruleset (`github/repositories.tf`), then `make github-apply`. A **new** finding of high severity or worse, or
+a new quality finding of the level `error`, then blocks the merge. Findings that are on `main` already do not. Set it only where CodeQL is `configured`: without a result the merge waits for ever.
+After the apply, prove it with two pull requests that are closed unmerged: one that changes only text must become mergeable, one with a planted fault must be blocked. Then read the rule:
+
+```bash
+gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] | "\(.tool) \(.security_alerts_threshold) \(.alerts_threshold)"'
+```
+
+*Expected:* `CodeQL high_or_higher errors`. *Way back:* remove the line and apply again.
 
 ## 10. Read-only live-config export
 

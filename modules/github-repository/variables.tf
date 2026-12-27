@@ -63,6 +63,9 @@ variable "repository" {
         # null: no required_status_checks rule.
         required_checks = optional(list(string))
         strict_checks   = optional(bool, false)
+        # true: a new CodeQL finding of high severity or worse blocks a merge. CodeQL must run on every pull request of the
+        # repository: without a result the merge waits.
+        code_scanning = optional(bool, false)
       })
     })), {})
 
