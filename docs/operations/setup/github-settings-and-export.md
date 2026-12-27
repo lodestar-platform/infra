@@ -16,6 +16,8 @@ check and verifies what OpenTofu does not manage:
 - Pages build type, the required check names of every ruleset against the workflow job names, the release-tags
   bypass, the required reviewers of the environments, the template's variables, the public images, and the merge
   settings against `github/merge-settings.json`
+- the shared checks of every repository against [`github/shared-checks.json`](../../../github/shared-checks.json)
+  (`shared-checks`: [`github/README.md`](../../../github/README.md#the-shared-checks-of-each-repository))
 
 Sections 9.1 to 9.5 set what `github/` does not manage: the template repository's variables, whose values are
 identifiers kept out of git, and the release GitHub App with its key. `scripts/github-settings-check.sh` verifies
