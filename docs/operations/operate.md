@@ -314,7 +314,7 @@ reverse on a branch, for example with `git revert --no-commit <hash>`), merge th
 the transition again afterwards. The steps below describe the procedure with the transition restored. The reasons are in the maintainers' implementation plan, phase 6,
 which is kept outside this repository.
 
-The repositories now live in the organization `lodestar-platform`:
+The repositories of the move live in the organization `lodestar-platform` (`charts` came later, [setup 9.9](setup/github-settings-and-export.md#99-a-new-public-repository-charts)):
 
 | Repository | Visibility | Note |
 | --- | --- | --- |

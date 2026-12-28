@@ -78,6 +78,43 @@ locals {
       }
     }
 
+    charts = {
+      visibility              = "public"
+      has_wiki                = true
+      security                = local.secure
+      allowed_action_patterns = local.action_patterns
+      labels                  = local.labels
+      rulesets = {
+        main = {
+          target  = "branch"
+          include = ["~DEFAULT_BRANCH"]
+          rules = {
+            pull_request_merge_methods = ["squash"]
+            required_checks            = local.checks
+            strict_checks              = true
+            code_scanning              = true
+          }
+        }
+        # One tag stream per chart, as in app-lib-v1.2.3. Only the release App makes a version tag.
+        release-tags = {
+          target      = "tag"
+          include     = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*"]
+          bypass_apps = [var.release_app_id]
+          rules       = { creation = true, deletion = false, non_fast_forward = false }
+        }
+        # Nobody moves or deletes one, the App included: a release is published from its tag.
+        release-tags-final = {
+          target  = "tag"
+          include = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*"]
+          rules   = { update = true, deletion = true, non_fast_forward = true }
+        }
+      }
+      environments = {
+        # Holds the release App's key.
+        release = { can_admins_bypass = true, branch_patterns = ["main"], import_enabled = false }
+      }
+    }
+
     deploy = {
       visibility              = "private"
       allow_forking           = false
