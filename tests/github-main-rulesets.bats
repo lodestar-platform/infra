@@ -53,7 +53,7 @@ ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^    
   run ! grep -q 'bypass' <<<"${b}"
 }
 
-# one_line: the block on stdin without its first line, runs of spaces collapsed, the given tag include replaced.
+# same: the block on stdin without its first line, runs of spaces collapsed, the given tag include replaced.
 same() { sed 1d | tr -s ' ' | sed "s#include = $1#include = TAGS#"; }
 
 @test "charts has the settings of pipelines; only its release tag patterns differ" {
