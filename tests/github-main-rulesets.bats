@@ -53,6 +53,15 @@ ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^    
   run ! grep -q 'bypass' <<<"${b}"
 }
 
+# same: the block on stdin without its first line, runs of spaces collapsed, the given tag include replaced.
+same() { sed 1d | tr -s ' ' | sed "s#include = $1#include = TAGS#"; }
+
+@test "charts has the settings of pipelines; only its release tag patterns differ" {
+  diff <(block pipelines | same '\["refs/tags/v\*"\]') <(block charts | same '\["refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*"\]')
+  [ "$(block charts | grep -c 'refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*"')" -eq 2 ]
+  jq -e '.charts == .pipelines' "${ROOT}/github/merge-settings.json"
+}
+
 @test "the labels to create by hand in the runbook are the labels of the code" {
   local code doc
   code="$(sed -nE 's/^    "([^"]+)" += \{ color = "([0-9a-f]{6})", description = "([^"]+)" \}$/\1|\2|\3/p' "${ROOT}/github/repositories.tf")"

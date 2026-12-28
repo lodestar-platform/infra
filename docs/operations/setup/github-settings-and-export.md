@@ -377,7 +377,7 @@ gh api "repos/lodestar-platform/infra/code-scanning/alerts?state=open" --jq '.[]
 a new quality finding of the level `error`, then blocks the merge. Findings that are on `main` already do not. Set it only where CodeQL is `configured`: without a result the merge waits for ever.
 After the apply, prove it with two pull requests that are closed unmerged: one that changes only text must become mergeable, one with a planted fault must be blocked.
 *Seen on `.github`, 2026-12-28:* the text change had `CodeQL` green and was free to merge; the planted fault (a Flask server in debug mode) had every check green except `CodeQL`, and GitHub showed the merge as blocked.
-The rule is on for `pipelines`, `infra`, `.github` and the Pages site. The template needs none: `CI OK` holds its findings. Read the rule (any of the four names fits in the address):
+The rule is on for `pipelines`, `charts` (from its apply, 9.9), `infra`, `.github` and the Pages site. The template needs none: `CI OK` holds its findings. Read the rule (any of these names fits in the address):
 
 ```bash
 gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] | "\(.tool) \(.security_alerts_threshold) \(.alerts_threshold)"'
@@ -391,7 +391,7 @@ gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.t
 ### 9.8 Labels of pull requests
 
 Eleven labels say where a pull request comes from (`from: ...`), what kind of change it is (`kind: ...`) and whether it breaks something (`breaking`). They are `local.labels` in `github/repositories.tf`, set on every public
-repository there (`pipelines`, `infra`, `fullstack_template`, `.github`, the Pages site), not on `deploy`. The shared workflow `reusable-labels.yml` of `pipelines` puts them on pull requests and never creates one
+repository there (`pipelines`, `charts`, `infra`, `fullstack_template`, `.github`, the Pages site), not on `deploy`. The shared workflow `reusable-labels.yml` of `pipelines` puts them on pull requests and never creates one
 (`pipelines`, `docs/README.md`, "Labels of a pull request"). Other labels are left alone.
 
 **Apply** (owner): the token needs **Issues: Read and write** ([`github/README.md`](../../../github/README.md#applying-owner)). Test the exported token first. The request is empty on purpose, so it creates nothing, and it prints only a number:
@@ -445,6 +445,57 @@ LABELS
 ```
 
 *Way back:* `gh label delete 'breaking' --repo '<owner>/<repo>'`, per label.
+
+### 9.9 A new public repository: `charts`
+
+OpenTofu does not create it here: you create it on GitHub, and the apply adopts it (`github/imports.tf` imports every repository of `github/repositories.tf`, so a plan fails for one that does not exist). Its settings are those of `pipelines`, except the release tags: `app-lib-v*`, `tenant-v*` and `secret-store-v*`. All commands are the owner's. Keep the order: a ruleset on a repository without checks would leave every pull request waiting.
+
+**1. Create it**, before the pull request that adds it to `github/` is opened (its CI plan needs the repository). Leave the description empty, as in the code. A new repository keeps a branch after its merge, so switch that here: OpenTofu ignores merge settings on an existing repository.
+
+```bash
+gh repo create lodestar-platform/charts --public --add-readme
+gh repo edit lodestar-platform/charts --delete-branch-on-merge
+```
+
+*Expected:* the repository's address, then a `Edited repository` line.
+
+**2. The release App:** on the App's page, **Install App**, the organization, **Configure**: add `charts` to the selected repositories. Without it GitHub refuses the tag rules with `422` (9.3).
+
+**3. First content on `main`**, while no rule exists yet (13.3 for a push of a local commit, or a pull request that you merge). It has workflows with jobs named `CI OK` and `PR title (Conventional Commits)`, both run on a pull request and green once: the apply requires exactly these names.
+
+**4. CodeQL:** **Settings**, **Advanced Security**, **CodeQL analysis**, **Set up**, **Default**, **Enable CodeQL** (9.7). The `main` ruleset blocks a merge without a CodeQL result. *Expected:* this command prints `configured`.
+
+```bash
+gh api repos/lodestar-platform/charts/code-scanning/default-setup --jq .state
+```
+
+**5. Apply**, after the pull request here is merged, from an up-to-date `main`, with the token and the two state inputs as in [Apply and check the settings as code](#apply-and-check-the-settings-as-code):
+
+```bash
+make github-apply
+```
+
+*Expected*, with nothing else waiting: `Plan: 2 to import, 17 to add, 2 to change, 0 to destroy, 0 to replace`. The two imports are the repository and its Actions permissions (they are also the two changes: an allow-list and provider-only attributes; a change that GitHub does not need is not listed, so the number can be lower). The 17 to add are the three rulesets (`main`, `release-tags`, `release-tags-final`), the `release` environment and its `main` rule, the variable `SETTINGS_AS_CODE` and 11 labels, all in `charts`. A label that exists already: 9.8.
+
+**6. By hand, after the apply.** In `charts`:
+
+- **Settings, Environments, release, Add environment secret:** `RELEASE_APP_PRIVATE_KEY`, a private key of the release App (as for `pipelines`, 9.3). Not a repository secret.
+- **Settings, Secrets and variables, Actions, Variables:** the repository variable `RELEASE_APP_ID`, the App ID.
+- **Settings, General, Releases:** turn on **release immutability**.
+- **Settings, Advanced Security:** **Malware alerts** on (9.7).
+- Give the Renovate App access to `charts`, where it has selected repositories only.
+
+**7. Read the tag rules back** (it only reads):
+
+```bash
+for id in $(gh api repos/lodestar-platform/charts/rulesets --jq '.[] | select(.target == "tag") | .id'); do
+  gh api "repos/lodestar-platform/charts/rulesets/${id}" --jq '"\(.name): \(.conditions.ref_name.include | join(" "))"'
+done
+```
+
+*Expected:* two lines, `release-tags` and `release-tags-final`, each with `refs/tags/app-lib-v*`, `refs/tags/tenant-v*` and `refs/tags/secret-store-v*`. Then `scripts/github-settings-check.sh` (above): no `FAIL` that names `charts`.
+
+A tag outside these three patterns is not protected: the release of `charts` must refuse it.
 
 ## 10. Read-only live-config export
 

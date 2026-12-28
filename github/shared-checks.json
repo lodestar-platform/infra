@@ -8,6 +8,9 @@
   "<org>/pipelines": {
     "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "local" }]
   },
+  "<org>/charts": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-ci.yml", "how": "tag" }]
+  },
   "<org>/infra": {
     "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
   },
