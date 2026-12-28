@@ -27,7 +27,7 @@ see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 | `tools/` | `pins.tsv` (pinned, checksum-verified toolchain) and hash-pinned Python requirements |
 | `scripts/` | `tools.sh` installer and its safe archive extractor; `github-settings-check.sh` (verifies the GitHub settings OpenTofu does not manage; the rest live in `github/`); `ci-plan.sh` (the CI plan summary); `ci-changed.sh` (which roots a change touches); `ci-plan-encrypted.sh`, `ci-plan-policy.sh`, `ci-apply.sh` and `ci-superseded.sh` (the apply flow's checks); `scripts-skeleton.sh` (the template of a new script) |
 | `tests/` | Bats tests for the installer, the settings script, the CI scripts, the redaction library and the data-stream contracts (stdout and summary text) |
-| `.github/` | Workflows (CI, PR title, Scorecard, Plan, Drift, Apply), Dependabot and the pull request template |
+| `.github/` | Workflows (CI, PR title, PR labels, Scorecard, Plan, Drift, Apply), Dependabot and the pull request template |
 
 ## Prerequisite
 
@@ -57,7 +57,8 @@ With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succe
 pinned tools with `make tools`, then runs these `make check` gates: fmt, validate, tflint, checkov,
 `tofu test`, bats, shellcheck and the names check. It has no cloud credentials and never
 applies anything. Its last job, **`CI OK`**, fails unless every other job passed: it is the required check,
-together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `scorecard.yml` publishes an OpenSSF
+together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `pr-labels.yml` labels a pull request with its
+origin and kind; the labels only inform and are not a required check. `scorecard.yml` publishes an OpenSSF
 Scorecard weekly.
 
 Secrets, workflows and new dependencies are checked by the job `Baseline`, which every repository of the organization

@@ -134,7 +134,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
   f="${ROOT}/.github/workflows/${A}"
   on="$(awk '/^on:/ {on=1; next} /^[a-z]/ {on=0} on' "${f}")"
   [ "$(grep -E '^  [a-z_]+:' <<<"${on}" | tr -d ' \n')" = "push:workflow_dispatch:" ]
-  run ! grep -qE 'pull_request|github\.event\.pull_request|github\.head_ref' <<<"$(grep -v '^#' "${f}")"
+  run ! grep -qE 'pull_request|github\.event\.pull_request|github\.head_ref' <<<"$(grep -vE '^(#|run-name: )' "${f}")" # the run-name line names every event
   grep -qx '  push:' <<<"${on}"
   grep -qx '    branches: \[main\]' <<<"${on}"
   for p in 'envs/apps/\*\*' 'envs/prod/\*\*' 'bootstrap/\*\*' 'modules/\*\*' 'scripts/ci-\*\.sh' 'scripts/lib/redaction\.sh'; do
