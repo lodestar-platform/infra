@@ -39,6 +39,7 @@ locals {
             pull_request_merge_methods = ["squash"]
             required_checks            = local.checks
             strict_checks              = true
+            code_scanning              = true
           }
         }
         # Only the release App makes a version tag.
@@ -80,6 +81,7 @@ locals {
             pull_request_merge_methods = ["squash"]
             required_checks            = local.checks
             strict_checks              = true
+            code_scanning              = true
           }
         }
       }
@@ -143,8 +145,7 @@ locals {
             pull_request_merge_methods = ["squash"]
             required_checks            = local.checks
             strict_checks              = true
-            # Tried here first; the other repositories follow once a change without code still merges.
-            code_scanning = true
+            code_scanning              = true
           }
         }
       }
@@ -165,6 +166,7 @@ locals {
             pull_request_merge_methods = ["squash"]
             required_checks            = local.checks
             strict_checks              = true
+            code_scanning              = true
           }
         }
       }
