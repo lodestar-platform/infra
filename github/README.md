@@ -93,7 +93,7 @@ stops before anything is applied.
    `gh auth token`.
 2. Run `make github-apply`. It derives the private inputs (never printed), generates the import blocks, plans, prints
    the counts (with imports), one line per change (`create`, `update`, `delete`, `replace`, `import` or
-   `import+update`, with the names of the changed attributes, never a value) and the policy result, and asks `Type apply to apply this plan:`. Only `apply` applies the saved plan;
+   `import+update`, with the names of the changed attributes, never a value) and the policy result, and asks `Type apply to continue:`. Only `apply` applies the saved plan;
    anything else exits without applying. With `GITHUB_APPLY_SHOW_FULL=1` it also prints the full plan before the
    prompt; that view holds IDs, so keep it on your screen.
    The first apply lists `import+update ... (sensitivity only: same values)` for the environments and the
