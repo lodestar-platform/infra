@@ -9,7 +9,7 @@
     "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "local" }]
   },
   "<org>/charts": {
-    "reason": "new: it has no workflows of its own yet"
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-ci.yml", "how": "tag" }]
   },
   "<org>/infra": {
     "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
