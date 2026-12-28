@@ -112,3 +112,37 @@ run "an_unknown_environment_attribute_is_dropped" {
     error_message = "the environment and its policy are planned with the extra attribute present"
   }
 }
+
+run "no_code_scanning_rule_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(github_repository_ruleset.this["main"].rules[0].required_code_scanning) == 0
+    error_message = "a ruleset has no code scanning rule unless it is asked for"
+  }
+}
+
+run "code_scanning_blocks_new_serious_findings" {
+  command = plan
+
+  variables {
+    repository = {
+      visibility = "public"
+      rulesets = {
+        main = {
+          target  = "branch"
+          include = ["~DEFAULT_BRANCH"]
+          rules   = { code_scanning = true }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = [
+      for t in github_repository_ruleset.this["main"].rules[0].required_code_scanning[0].required_code_scanning_tool :
+      "${t.tool} ${t.security_alerts_threshold} ${t.alerts_threshold}"
+    ] == ["CodeQL high_or_higher errors"]
+    error_message = "CodeQL alone, security findings from high, other findings from error"
+  }
+}

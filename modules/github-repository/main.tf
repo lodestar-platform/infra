@@ -133,6 +133,17 @@ resource "github_repository_ruleset" "this" {
         }
       }
     }
+
+    dynamic "required_code_scanning" {
+      for_each = each.value.rules.code_scanning ? [true] : []
+      content {
+        required_code_scanning_tool {
+          tool                      = "CodeQL"
+          security_alerts_threshold = "high_or_higher"
+          alerts_threshold          = "errors"
+        }
+      }
+    }
   }
 }
 

@@ -16,6 +16,8 @@ check and verifies what OpenTofu does not manage:
 - Pages build type, the required check names of every ruleset against the workflow job names, the release-tags
   bypass, the required reviewers of the environments, the template's variables, the public images, and the merge
   settings against `github/merge-settings.json`
+- the shared checks of every repository against [`github/shared-checks.json`](../../../github/shared-checks.json)
+  (`shared-checks`: [`github/README.md`](../../../github/README.md#the-shared-checks-of-each-repository))
 
 Sections 9.1 to 9.5 set what `github/` does not manage: the template repository's variables, whose values are
 identifiers kept out of git, and the release GitHub App with its key. `scripts/github-settings-check.sh` verifies
@@ -345,6 +347,45 @@ in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that enviro
 
 
 ---
+
+### 9.7 The security switches that code does not set
+
+`github/` and the "lodestar baseline" do not set these. The owner switches them on once for each new **public** repository, on GitHub under **Settings**, **Advanced Security**:
+
+1. **CodeQL analysis:** **Set up**, **Default**, keep the suggested languages, **Enable CodeQL**. *Expected:* `Repository settings saved`, then a run `CodeQL Setup` under **Actions**. It scans every
+   pull request, every push to `main`, and weekly. It blocks a merge only where `github/repositories.tf` says `code_scanning = true` (below). The template is the exception: it runs CodeQL in its own CI, so leave the default setup off there.
+2. **Malware alerts:** **On**. The switch shows only after **Dependabot alerts** is on, and GitHub's API does not list it, so look at it here.
+
+A repository outside the organization does not get the "lodestar baseline". There, also switch on **Private vulnerability reporting**, **Dependency graph** (without it the shared dependency review
+fails), **Dependabot alerts** and **Dependabot security updates**.
+
+Leave off: **Automatic dependency submission** (for Java and .NET builds), the **AI scans** and **Agentic autofix** (they use paid credits).
+
+A private repository has no CodeQL and no dependency review on the free plan.
+
+Check it (owner or anyone with `gh`; it only reads):
+
+```bash
+gh api repos/lodestar-platform/infra/code-scanning/default-setup --jq .state
+gh api "repos/lodestar-platform/infra/code-scanning/alerts?state=open" --jq '.[] | "\(.rule.id) \(.most_recent_instance.location.path)"'
+```
+
+*Expected:* `configured`, then one line for each open finding, or nothing. Read each finding in the code. Fix a real one; close a false one on GitHub with **Dismiss alert**, a reason and a sentence.
+
+**Let CodeQL block a merge:** `code_scanning = true` in the rules of the repository's `main` ruleset (`github/repositories.tf`), then `make github-apply`. A **new** finding of high severity or worse, or
+a new quality finding of the level `error`, then blocks the merge. Findings that are on `main` already do not. Set it only where CodeQL is `configured`: without a result the merge waits for ever.
+After the apply, prove it with two pull requests that are closed unmerged: one that changes only text must become mergeable, one with a planted fault must be blocked.
+*Seen on `.github`, 2026-12-28:* the text change had `CodeQL` green and was free to merge; the planted fault (a Flask server in debug mode) had every check green except `CodeQL`, and GitHub showed the merge as blocked.
+The rule is on for `pipelines`, `infra`, `.github` and the Pages site. The template needs none: `CI OK` holds its findings. Read the rule (any of the four names fits in the address):
+
+```bash
+gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] | "\(.tool) \(.security_alerts_threshold) \(.alerts_threshold)"'
+```
+
+*Expected:* `CodeQL high_or_higher errors`. *Way back:* remove the line and apply again.
+
+**A repository outside this configuration** (in your own account) gets the same rule by hand: **Settings**, **Rules**, **Rulesets**, the ruleset for `main`, tick **Require code scanning results**, **Add tool**, `CodeQL`,
+**Security alerts**: *High or higher*, **Alerts**: *Errors*, **Save changes**. Read it back with the command above and the repository's own address. *Way back:* clear the tick and save.
 
 ## 10. Read-only live-config export
 

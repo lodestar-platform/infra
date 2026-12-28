@@ -43,7 +43,7 @@ environment has none. Once the environment exists, the flag may be removed.
 - `plan.yml` plans this root on pull requests that touch it (job `plan-github`), and `drift.yml` plans it weekly on
   `main` and opens an issue "Drift detected in github" when something differs (job `drift-github`). Both also run
   `scripts/github-settings-check.sh` and put its OK, FAIL and SKIP lines in the job summary; in the weekly run a FAIL
-  fails the job. One of the checks is that the template's four public images (backend, frontend, waf and the Helm chart) give out an anonymous pull token (public packages).
+  fails the job. One of the checks is that the template's four public images (backend, frontend, waf and the Helm chart) give out an anonymous pull token (public packages). Another is `shared-checks` (below).
 - The read-only App cannot see some settings. The REST view returns null for the merge settings (verified through
   GraphQL by the `merge-settings` check), and GitHub returns a ruleset's bypass actors only to callers with write
   access, so the plan lists such a ruleset as `bypass actors not visible to the read-only App` instead of a change and
@@ -53,6 +53,28 @@ environment has none. Once the environment exists, the flag may be removed.
 - The owner's user ID, the release App's ID and every numeric ID are read at run time, masked before they are exported,
   and never printed. The plan is never printed or uploaded: the summary holds counts and addresses.
 - CI never applies this root. `apply.yml` ignores these paths and only reminds that the owner applies by hand.
+
+## The shared checks of each repository
+
+`shared-checks.json` lists the repositories of the organization. `<org>` stands for the organization name. An entry
+has either `workflows` or a `reason`, never both.
+
+- `workflows`: each names the `workflow` file, the `shared` workflow of `pipelines` it must call, and `how`:
+  `tag` (`@vX.Y.Z`), `commit` (`@<40 hex> # vX.Y.Z`) or `local` (`./.github/workflows/...`).
+- `reason`: why the repository is not checked. Such a repository may also be missing. `orrery` is listed this way: it
+  is outside the organization and is checked in its own repository.
+
+The `shared-checks` check fails when a repository that is not archived is missing from the list; when a listed
+workflow file cannot be read; when no job calls the shared workflow as `how` says; when `CI OK` in `ci.yml` does not
+need that job; when the commit is not the commit of its tag; and when a newer release of `pipelines` is more than
+30 days old. It reads the files and prints names and verdicts only.
+
+For a new repository:
+
+1. Add the shared workflow to it (`pipelines`, `docs/README.md`, "The baseline"). Put the calling job in the `needs`
+   of `CI OK`.
+2. In the same week, add it to `shared-checks.json` in a PR here. A repository with no workflows gets a `reason`.
+3. Check that the read-only App can read its contents.
 
 ## First time
 

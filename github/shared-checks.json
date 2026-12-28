@@ -1,0 +1,32 @@
+{
+  "<org>/fullstack_template": {
+    "workflows": [
+      { "workflow": "ci.yml", "shared": "reusable-ci.yml", "how": "tag" },
+      { "workflow": "security.yml", "shared": "reusable-security.yml", "how": "commit" }
+    ]
+  },
+  "<org>/pipelines": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "local" }]
+  },
+  "<org>/infra": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
+  },
+  "<org>/deploy": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
+  },
+  "<org>/.github": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
+  },
+  "<org>/<org>.github.io": {
+    "workflows": [{ "workflow": "ci.yml", "shared": "reusable-baseline.yml", "how": "tag" }]
+  },
+  "<org>/copy-trial": {
+    "reason": "a throwaway trial, to be deleted"
+  },
+  "<org>/release-trial": {
+    "reason": "a throwaway trial, to be deleted"
+  },
+  "orrery": {
+    "reason": "outside the organization; checked in its own repository"
+  }
+}

@@ -12,13 +12,14 @@ setup() {
 # block NAME: the repository's entry in github/repositories.tf (NAME as written there, quotes included).
 block() { awk -v n="    $1 = {" '$0 == n { p = 1 } p { print } p && /^    }$/ { exit }' "${ROOT}/github/repositories.tf" | grep -v "^ *#"; }
 
-@test ".github gets a main ruleset on the default branch: squash only, no required checks" {
+@test ".github gets a main ruleset on the default branch: squash only, its checks on an up-to-date branch" {
   b="$(block '".github"')"
   grep -q 'main = {' <<<"${b}"
   grep -q 'target  = "branch"' <<<"${b}"
   grep -q 'include = \["~DEFAULT_BRANCH"\]' <<<"${b}"
   grep -q 'pull_request_merge_methods = \["squash"\]' <<<"${b}"
-  run ! grep -qE 'required_checks[[:space:]]+=[[:space:]]+local|strict_checks[[:space:]]+=' <<<"${b}"
+  grep -qE 'required_checks +=[ ]local\.checks' <<<"${b}"
+  grep -qE 'strict_checks +=[ ]true' <<<"${b}"
 }
 
 # ruleset NAME: the ruleset's lines in the repository block on stdin.
