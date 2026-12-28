@@ -69,6 +69,12 @@ variable "repository" {
       })
     })), {})
 
+    # Labels of issues and pull requests, keyed by name; a label that is not listed is left alone.
+    labels = optional(map(object({
+      color       = string
+      description = string
+    })), {})
+
     environments = optional(map(object({
       reviewers_owner   = optional(bool, false)
       wait_timer        = optional(number, 0)

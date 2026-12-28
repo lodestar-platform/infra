@@ -387,6 +387,56 @@ gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.t
 **A repository outside this configuration** (in your own account) gets the same rule by hand: **Settings**, **Rules**, **Rulesets**, the ruleset for `main`, tick **Require code scanning results**, **Add tool**, `CodeQL`,
 **Security alerts**: *High or higher*, **Alerts**: *Errors*, **Save changes**. Read it back with the command above and the repository's own address. *Way back:* clear the tick and save.
 
+### 9.8 Labels of pull requests
+
+Eleven labels say where a pull request comes from (`from: ...`), what kind of change it is (`kind: ...`) and whether it breaks something (`breaking`). They are `local.labels` in `github/repositories.tf`, set on every public
+repository there (`pipelines`, `infra`, `fullstack_template`, `.github`, the Pages site), not on `deploy`. The shared workflow `reusable-labels.yml` of `pipelines` puts them on pull requests and never creates one
+(`pipelines`, `docs/README.md`, "Labels of a pull request"). Other labels are left alone.
+
+**Apply** (owner): the token needs **Issues: Read and write** ([`github/README.md`](../../../github/README.md#applying-owner)), then `make github-apply` as above. *Expected*, for the first apply with nothing else waiting:
+`Plan: 0 to import, 55 to add, 0 to change, 0 to destroy, 0 to replace`, and `55 to add` is one `create` line per label and repository. Read them back, per repository:
+
+```bash
+gh label list --repo lodestar-platform/<repo> --search from:
+```
+
+*Expected:* four lines, `from: person`, `from: renovate`, `from: dependabot` and `from: release`.
+
+**A label that exists already** under the same name stops the apply with `422 Validation Failed ... already_exists` (the labels that were created stay, and a rerun plans only the rest). Import it: write an untracked
+`github/labels-import.tf` with one block per such label, run `make github-apply` (the plan now imports it and updates its colour and description), then delete the file.
+
+```hcl
+import {
+  to = module.repository["<repo>"].github_issue_label.this["from: person"]
+  id = "<repo>:from: person"
+}
+```
+
+**Way back:** take `labels = local.labels` out of a repository (or a line out of `local.labels`), then `scripts/github-apply.sh --allow-destroy` (see "A planned destroy" above). A deleted label disappears from every issue and pull request that had it.
+
+**A repository outside this configuration** (in your own account): the same labels by hand, in bash or zsh. `--force` updates a label that exists.
+
+```bash
+repo='<owner>/<repo>'
+while IFS='|' read -r name color description; do
+  gh label create "${name}" --color "${color}" --description "${description}" --force --repo "${repo}"
+done <<'LABELS'
+from: person|1d76db|Opened by a person
+from: renovate|0e8a16|Opened by Renovate
+from: dependabot|006b75|Opened by Dependabot
+from: release|5319e7|A release pull request opened by a bot
+kind: feature|a2eeef|A new feature (feat)
+kind: fix|d73a4a|A bug fix (fix)
+kind: docs|0075ca|Documentation only (docs)
+kind: ci|fbca04|CI or build changes (ci, build)
+kind: deps|c5def5|A dependency update (deps, deps-dev)
+kind: other|ededed|Any other type of change
+breaking|b60205|Breaks something for users (!)
+LABELS
+```
+
+*Way back:* `gh label delete 'breaking' --repo '<owner>/<repo>'`, per label.
+
 ## 10. Read-only live-config export
 
 Run from: anywhere, env file sourced. Goal: a private snapshot of the hand-built setup, the input for writing

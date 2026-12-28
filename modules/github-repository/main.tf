@@ -197,6 +197,16 @@ resource "github_actions_repository_permissions" "this" {
   }
 }
 
+# One resource per label: github_issue_labels (plural) would delete every label it does not list.
+resource "github_issue_label" "this" {
+  for_each = local.r.labels
+
+  repository  = github_repository.this.name
+  name        = each.key
+  color       = each.value.color
+  description = each.value.description
+}
+
 # The template's settings script refuses --apply where this variable is set: these settings are code here.
 resource "github_actions_variable" "this" {
   repository    = github_repository.this.name

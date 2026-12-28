@@ -52,3 +52,11 @@ ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^    
   grep -q 'update = true, deletion = true, non_fast_forward = true' <<<"${b}"
   run ! grep -q 'bypass' <<<"${b}"
 }
+
+@test "the labels to create by hand in the runbook are the labels of the code" {
+  local code doc
+  code="$(sed -nE 's/^    "([^"]+)" += \{ color = "([0-9a-f]{6})", description = "([^"]+)" \}$/\1|\2|\3/p' "${ROOT}/github/repositories.tf")"
+  doc="$(sed -n "/^done <<'LABELS'$/,/^LABELS$/p" "${ROOT}/docs/operations/setup/github-settings-and-export.md" | sed '1d;$d')"
+  [ "$(grep -c . <<<"${code}")" -eq 11 ]
+  [ "${code}" = "${doc}" ]
+}

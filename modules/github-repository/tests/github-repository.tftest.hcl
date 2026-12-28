@@ -146,3 +146,30 @@ run "code_scanning_blocks_new_serious_findings" {
     error_message = "CodeQL alone, security findings from high, other findings from error"
   }
 }
+
+run "no_labels_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(github_issue_label.this) == 0
+    error_message = "no label is managed unless it is asked for"
+  }
+}
+
+run "one_resource_per_label" {
+  command = plan
+
+  variables {
+    repository = {
+      visibility = "public"
+      labels     = { "from: person" = { color = "1d76db", description = "Opened by a person" } }
+    }
+  }
+
+  assert {
+    condition = [for n, l in github_issue_label.this : "${n}|${l.name}|${l.color}|${l.description}|${l.repository}"] == [
+      "from: person|from: person|1d76db|Opened by a person|r"
+    ]
+    error_message = "one label resource, keyed and named by the label"
+  }
+}

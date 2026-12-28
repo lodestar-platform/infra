@@ -80,7 +80,7 @@ plan() {
 }
 
 @test "github-destroy: every guarded type, and INFRA_ALLOW_DESTROY does not pass it" {
-  for t in github_repository github_repository_ruleset github_repository_environment github_actions_repository_permissions github_actions_variable github_repository_pages; do
+  for t in github_repository github_repository_ruleset github_repository_environment github_actions_repository_permissions github_actions_variable github_repository_pages github_issue_label; do
     one_change "${t}" delete
     : > "${S}"
     INFRA_ALLOW_DESTROY=true run "${SCRIPT}" "${BATS_TEST_TMPDIR}/t.json" "${S}"
