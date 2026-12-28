@@ -61,11 +61,8 @@ make github-init
 Expected: `OpenTofu has been successfully initialized!`.
 
 **Each apply: `make github-apply`** (owner). The token is a fine-grained personal access token limited to the
-organization, with a 1-day expiry. Create it once as in [`github/README.md`](../../../github/README.md#applying-owner); for each
-later apply open it under Settings, Developer settings, Fine-grained tokens and click **Regenerate token** with a one-day
-expiry. **Regenerating gives a new value and keeps the old permissions.** To add one, click **Edit**, then **Add permissions**: GitHub adds it as **Read-only**, so set it to **Read and write**, then click **Update**. An edit keeps the
-token's value and counts at once. Never use `gh auth token` for this, and never widen `gh`'s scopes: its default scopes cannot read the
-organization's Actions policies, and `admin:org` would apply in every organization the login reaches.
+organization, with a 1-day expiry. How to make it, renew it and change its permissions:
+[Make the token for a GitHub apply](github-apply-token.md).
 
 ```bash
 cd ~/Documents/projects/k8s/repo/lodestar-infra
@@ -394,7 +391,7 @@ Eleven labels say where a pull request comes from (`from: ...`), what kind of ch
 repository there (`pipelines`, `charts`, `infra`, `fullstack_template`, `.github`, the Pages site), not on `deploy`. The shared workflow `reusable-labels.yml` of `pipelines` puts them on pull requests and never creates one
 (`pipelines`, `docs/README.md`, "Labels of a pull request"). Other labels are left alone.
 
-**Apply** (owner): the token needs **Issues: Read and write** ([`github/README.md`](../../../github/README.md#applying-owner)). Test the exported token first. The request is empty on purpose, so it creates nothing, and it prints only a number:
+**Apply** (owner): the token needs **Issues: Read and write** ([the token page](github-apply-token.md#permissions)). Test the exported token first. The request is empty on purpose, so it creates nothing, and it prints only a number:
 
 ```bash
 printf 'header = "Authorization: Bearer %s"\n' "${GITHUB_TOKEN}" | curl -sS -K - -o /dev/null -w '%{http_code}\n' -X POST -d '{}' https://api.github.com/repos/lodestar-platform/pipelines/labels

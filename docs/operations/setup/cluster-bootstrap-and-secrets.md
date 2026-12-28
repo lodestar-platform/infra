@@ -406,7 +406,7 @@ version (`gcloud secrets versions enable <old-version> --secret=lodestar-github-
 
 The owner's fine-grained token for `make github-apply` is not rotated on a schedule: it is regenerated for each apply
 (**Regenerate token**, with a 1-day expiry) and unset afterwards. The steps are in
-[github-settings.md](github-settings-and-export.md#apply-and-check-the-settings-as-code). An expired token cannot be used; never keep it in a file.
+[github-apply-token.md](github-apply-token.md). An expired token cannot be used; never keep it in a file.
 
 #### The KMS keys
 

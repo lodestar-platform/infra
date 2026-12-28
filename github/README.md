@@ -88,29 +88,12 @@ For a new repository:
 Applies are local and guarded: the same policy check CI runs on plans runs here, with every allowance off, and a hit
 stops before anything is applied.
 
-1. Create one fine-grained personal access token, once: resource owner the organization only, expiring the next day,
-   repository access "All repositories".
-   - Repository permissions: Administration, Contents, Environments, Issues, Pages and Variables.
-   - Organization permissions: Administration and Members.
-   - Give Read on all of them, plus Read and write on the kinds the plan changes: repository Administration
-     (repository settings and rulesets), Environments, Issues, Pages and Variables, and organization Administration
-     (the organization's Actions policies). Issues: Read and write creates and changes the labels.
-
-   For each later apply, open the token under Settings, Developer settings, Fine-grained tokens, check its
-   repository access and permissions, and click "Regenerate token" with a one-day expiry.
-
-   Do not use `gh auth token`: its default scopes cannot read the organization's Actions policies, and `admin:org`
-   would apply in every organization the login can reach. Export the token without echoing it (paste it, then Enter):
-
-   ```sh
-   read -rs GITHUB_TOKEN
-   export GITHUB_TOKEN
-   ```
-
-   Also set the state inputs (`TF_VAR_state_bucket`, `TF_VAR_state_kms_key_id`) and log in to the cloud.
+1. Make the token, set the state inputs and log in to the cloud: [Make the token for a GitHub apply](../docs/operations/setup/github-apply-token.md).
+   It is a one-day fine-grained token for the organization only, read with `read -rs GITHUB_TOKEN` and exported; never
+   `gh auth token`.
 2. Run `make github-apply`. It derives the private inputs (never printed), generates the import blocks, plans, prints
    the counts (with imports), one line per change (`create`, `update`, `delete`, `replace`, `import` or
-   `import+update`, with the names of the changed attributes, never a value) and the policy result, and asks `Type apply to apply this plan:`. Only `apply` applies the saved plan;
+   `import+update`, with the names of the changed attributes, never a value) and the policy result, and asks `Type apply to continue:`. Only `apply` applies the saved plan;
    anything else exits without applying. With `GITHUB_APPLY_SHOW_FULL=1` it also prints the full plan before the
    prompt; that view holds IDs, so keep it on your screen.
    The first apply lists `import+update ... (sensitivity only: same values)` for the environments and the
