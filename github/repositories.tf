@@ -25,12 +25,28 @@ locals {
 
   secure = { secret_scanning = true, push_protection = true }
 
+  # The pull request labels of every public repository; what sets them is "Labels of a pull request" in pipelines' docs.
+  labels = {
+    "from: person"     = { color = "1d76db", description = "Opened by a person" }
+    "from: renovate"   = { color = "0e8a16", description = "Opened by Renovate" }
+    "from: dependabot" = { color = "006b75", description = "Opened by Dependabot" }
+    "from: release"    = { color = "5319e7", description = "A release pull request opened by a bot" }
+    "kind: feature"    = { color = "a2eeef", description = "A new feature (feat)" }
+    "kind: fix"        = { color = "d73a4a", description = "A bug fix (fix)" }
+    "kind: docs"       = { color = "0075ca", description = "Documentation only (docs)" }
+    "kind: ci"         = { color = "fbca04", description = "CI or build changes (ci, build)" }
+    "kind: deps"       = { color = "c5def5", description = "A dependency update (deps, deps-dev)" }
+    "kind: other"      = { color = "ededed", description = "Any other type of change" }
+    "breaking"         = { color = "b60205", description = "Breaks something for users (!)" }
+  }
+
   repositories = {
     pipelines = {
       visibility              = "public"
       has_wiki                = true
       security                = local.secure
       allowed_action_patterns = local.action_patterns
+      labels                  = local.labels
       rulesets = {
         main = {
           target  = "branch"
@@ -73,6 +89,7 @@ locals {
       has_wiki                = true
       security                = local.secure
       allowed_action_patterns = local.action_patterns
+      labels                  = local.labels
       rulesets = {
         main = {
           target  = "branch"
@@ -100,6 +117,7 @@ locals {
       security                = local.secure
       allowed_action_patterns = local.action_patterns
       sha_pinning_required    = true
+      labels                  = local.labels
       rulesets = {
         main = {
           target  = "branch"
@@ -137,6 +155,7 @@ locals {
       has_wiki                = true
       security                = local.secure
       allowed_action_patterns = local.action_patterns
+      labels                  = local.labels
       rulesets = {
         main = {
           target  = "branch"
@@ -158,6 +177,7 @@ locals {
       pages_build_type        = "workflow"
       security                = local.secure
       allowed_action_patterns = local.action_patterns
+      labels                  = local.labels
       rulesets = {
         main = {
           target  = "branch"

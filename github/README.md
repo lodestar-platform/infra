@@ -1,7 +1,7 @@
 # github
 
 The settings of the GitHub organization's repositories, as code: repository settings, rulesets, environments (with
-their branch policies and variables) and the repositories' Actions permissions.
+their branch policies and variables), the repositories' Actions permissions and the pull request labels.
 
 ## How it is used
 
@@ -90,11 +90,11 @@ stops before anything is applied.
 
 1. Create one fine-grained personal access token, once: resource owner the organization only, expiring the next day,
    repository access "All repositories".
-   - Repository permissions: Administration, Contents, Environments, Pages and Variables.
+   - Repository permissions: Administration, Contents, Environments, Issues, Pages and Variables.
    - Organization permissions: Administration and Members.
    - Give Read on all of them, plus Read and write on the kinds the plan changes: repository Administration
-     (repository settings and rulesets), Environments, Pages and Variables, and organization Administration
-     (the organization's Actions policies).
+     (repository settings and rulesets), Environments, Issues, Pages and Variables, and organization Administration
+     (the organization's Actions policies). Issues: Read and write creates and changes the labels.
 
    For each later apply, open the token under Settings, Developer settings, Fine-grained tokens, check its
    repository access and permissions, and click "Regenerate token" with a one-day expiry.
