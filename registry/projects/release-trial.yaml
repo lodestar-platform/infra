@@ -1,0 +1,14 @@
+# The trial project: the tenant on which the image rules enforce first.
+name: release-trial
+mode: managed
+repository: release-trial
+profile: lite
+# The database's image, as the chart writes it. It changes here together with the chart's values.
+allow_images:
+  - postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+environments:
+  dev:
+    cluster: apps
+    namespaces: [release-trial-dev, release-trial-dev-db]
+    image_rules: enforce
+    secret_store: openbao

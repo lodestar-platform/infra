@@ -1,0 +1,11 @@
+name: shop
+mode: managed
+repository: shop
+profile: standard
+environments:
+  dev:
+    cluster: apps
+    namespaces: [shop-dev]
+    image_rules: enforce
+    secret_store: openbao
+# served at shop.example.com

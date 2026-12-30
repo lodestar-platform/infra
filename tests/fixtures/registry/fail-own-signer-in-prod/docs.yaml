@@ -1,0 +1,9 @@
+name: docs
+mode: watch
+repository: docs
+profile: production
+accept_own_signer: true
+environments:
+  prod:
+    cluster: apps
+    namespaces: [docs-prod]

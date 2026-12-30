@@ -1,0 +1,9 @@
+name: docs
+mode: watch
+repository: docs
+profile: production
+environments:
+  dev:
+    cluster: apps
+    namespaces: [docs-dev]
+    image_rules: audit

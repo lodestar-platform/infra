@@ -66,6 +66,8 @@ lives.
 | Moving the repositories into the organization (transfer, rename, the checks) | [operate.md](operate.md) |
 | Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 
+Adding a project to the platform: [registry/README.md](../../registry/README.md#add-a-project).
+
 Cloudflare: to be written from the owner's setup run.
 
 The procedure runbooks: [`first-import.md`](deploy/first-import.md), [`gke-hardening.md`](deploy/gke-hardening.md),

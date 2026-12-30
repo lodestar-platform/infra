@@ -22,12 +22,13 @@ The shared part is copied word for word from lodestar-platform/.github; the name
   - `names`: the names gate
   - `naming`: this convention's file
   - `policy`: the Checkov policy gate (`scripts/policy.sh`)
+  - `registry`: the registry of projects (`registry/`) and its check
   - `scripts`: the scripts as a whole
   - `secrets`: the secrets checks (gitleaks) and the secret modules
   - `tofu`: the OpenTofu code as a whole (validate, lint, test)
   - `tools`: the pinned toolchain
 
-Area words: actions, apps, bootstrap, ci, deps, envs, github, gke, identity, modules, names, naming, policy, scripts, secrets, tofu, tools
+Area words: actions, apps, bootstrap, ci, deps, envs, github, gke, identity, modules, names, naming, policy, registry, scripts, secrets, tofu, tools
 
 - **Exceptions:** `tools/naming-exceptions.txt` (the three kinds of N17).
 - **Standing exceptions:** the service account ids `tofu-planner`, `tofu-applier` and `gh-deployer-preview` stay until a rebuild, because a new id replaces the account and its bindings.

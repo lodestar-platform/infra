@@ -1,0 +1,9 @@
+name: shop
+mode: managed
+repository: shop
+environments:
+  dev:
+    cluster: apps
+    namespaces: [shop-dev]
+    image_rules: enforce
+    secret_store: openbao

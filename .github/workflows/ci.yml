@@ -40,6 +40,8 @@ jobs:
         run: make tofu-lint
       - name: IaC security scan (checkov)
         run: make policy-check
+      - name: Project registry (schema, unique names, no identifiers)
+        run: make registry-check
       - name: Tests (tofu test, bats)
         run: make test
 

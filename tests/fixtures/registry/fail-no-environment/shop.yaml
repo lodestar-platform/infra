@@ -1,0 +1,5 @@
+name: shop
+mode: managed
+repository: shop
+profile: lite
+environments: {}

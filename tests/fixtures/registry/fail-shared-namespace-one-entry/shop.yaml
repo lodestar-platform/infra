@@ -1,0 +1,15 @@
+name: shop
+mode: managed
+repository: shop
+profile: standard
+environments:
+  dev:
+    cluster: apps
+    namespaces: [web]
+    image_rules: enforce
+    secret_store: openbao
+  qa:
+    cluster: apps
+    namespaces: [web]
+    image_rules: enforce
+    secret_store: openbao
