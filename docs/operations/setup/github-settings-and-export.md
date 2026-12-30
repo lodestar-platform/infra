@@ -490,7 +490,7 @@ for id in $(gh api repos/lodestar-platform/charts/rulesets --jq '.[] | select(.t
 done
 ```
 
-*Expected:* two lines, `release-tags` and `release-tags-final`, each with `refs/tags/app-lib-v*`, `refs/tags/tenant-v*` and `refs/tags/secret-store-v*`. Then `scripts/github-settings-check.sh` (above): no `FAIL` that names `charts`.
+*Expected:* two lines, `release-tags` and `release-tags-final`, each with `refs/tags/app-lib-v*`, `refs/tags/tenant-v*`, `refs/tags/secret-store-v*` and `refs/tags/deletion-guard-v*`. Then `scripts/github-settings-check.sh` (above): no `FAIL` that names `charts`.
 
 A tag outside these three patterns is not protected: the release of `charts` must refuse it.
 

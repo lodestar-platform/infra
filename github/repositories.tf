@@ -98,14 +98,14 @@ locals {
         # One tag stream per chart, as in app-lib-v1.2.3. Only the release App makes a version tag.
         release-tags = {
           target      = "tag"
-          include     = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*"]
+          include     = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*", "refs/tags/deletion-guard-v*"]
           bypass_apps = [var.release_app_id]
           rules       = { creation = true, deletion = false, non_fast_forward = false }
         }
         # Nobody moves or deletes one, the App included: a release is published from its tag.
         release-tags-final = {
           target  = "tag"
-          include = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*"]
+          include = ["refs/tags/app-lib-v*", "refs/tags/tenant-v*", "refs/tags/secret-store-v*", "refs/tags/deletion-guard-v*"]
           rules   = { update = true, deletion = true, non_fast_forward = true }
         }
       }
