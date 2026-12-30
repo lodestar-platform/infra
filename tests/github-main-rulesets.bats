@@ -57,8 +57,8 @@ ruleset() { awk -v n="        $1 = {" '$0 == n { p = 1 } p { print } p && /^    
 same() { sed 1d | tr -s ' ' | sed "s#include = $1#include = TAGS#"; }
 
 @test "charts has the settings of pipelines; only its release tag patterns differ" {
-  diff <(block pipelines | same '\["refs/tags/v\*"\]') <(block charts | same '\["refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*"\]')
-  [ "$(block charts | grep -c 'refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*"')" -eq 2 ]
+  diff <(block pipelines | same '\["refs/tags/v\*"\]') <(block charts | same '\["refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*", "refs/tags/deletion-guard-v\*"\]')
+  [ "$(block charts | grep -c 'refs/tags/app-lib-v\*", "refs/tags/tenant-v\*", "refs/tags/secret-store-v\*", "refs/tags/deletion-guard-v\*"')" -eq 2 ]
   jq -e '.charts == .pipelines' "${ROOT}/github/merge-settings.json"
 }
 
