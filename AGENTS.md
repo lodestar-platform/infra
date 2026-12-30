@@ -11,6 +11,7 @@ pull request. A merge plans the cloud roots it touches, and CI applies them only
 | a script | [docs/operations/scripts.md](docs/operations/scripts.md) |
 | how CI plans and applies | [docs/operations/ci-applies.md](docs/operations/ci-applies.md) |
 | the GitHub settings | [github/README.md](github/README.md) |
+| a project's entry | [registry/README.md](registry/README.md) |
 | a name | [NAMING.md](NAMING.md) |
 
 ## Commands

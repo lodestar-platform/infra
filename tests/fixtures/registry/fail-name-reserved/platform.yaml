@@ -1,0 +1,10 @@
+name: platform
+mode: managed
+repository: platform
+profile: standard
+environments:
+  dev:
+    cluster: apps
+    namespaces: [platform-dev]
+    image_rules: enforce
+    secret_store: openbao

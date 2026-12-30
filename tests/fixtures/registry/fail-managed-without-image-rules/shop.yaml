@@ -1,0 +1,9 @@
+name: shop
+mode: managed
+repository: shop
+profile: standard
+environments:
+  dev:
+    cluster: apps
+    namespaces: [shop-dev]
+    secret_store: openbao

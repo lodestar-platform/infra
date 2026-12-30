@@ -2,6 +2,7 @@
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
 # scripts/ci-changed.sh: which root's plan a pull request's changed files trigger.
 
+bats_require_minimum_version 1.5.0
 load clean-env
 
 setup() {
@@ -88,4 +89,14 @@ files() { local r="$1"; shift; printf '%s\n' "$@" | "${SCRIPT}" "${r}"; }
 @test "other modules and env roots do not trigger github" {
   files github modules/gcp-ci-planner/main.tf envs/apps/main.tf bootstrap/main.tf
   grep -qx 'run=false' "${GITHUB_OUTPUT}"
+}
+
+@test "a change of the project registry alone plans no root and starts no apply" {
+  for r in apps prod github; do
+    : > "${GITHUB_OUTPUT}"
+    files "${r}" registry/projects/a.yaml registry/project.schema.json registry/README.md scripts/registry_check.py
+    grep -qx 'run=false' "${GITHUB_OUTPUT}"
+  done
+  # the workflows' own path filters: neither plan.yml nor apply.yml starts for it
+  run ! grep -E '^ +- "(registry|\*\*)|scripts/(\*\*|\*\.py|registry)' "${ROOT}/.github/workflows/plan.yml" "${ROOT}/.github/workflows/apply.yml"
 }

@@ -1,0 +1,13 @@
+# The template's own dev, which still takes push deploys: the image rules only watch it.
+name: fullstack-template
+mode: watch
+repository: fullstack_template
+profile: production
+# Its images are signed by its own build workflow until it releases with the shared one.
+accept_own_signer: true
+allow_images:
+  - postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+environments:
+  dev:
+    cluster: apps
+    namespaces: [your-service-name-dev, your-service-name-dev-db]

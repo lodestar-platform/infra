@@ -15,6 +15,7 @@ see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 | Path | Contents |
 | --- | --- |
 | `bootstrap/` | The remote-state bucket and key and every CI identity (planner and applier) of the non-production project, with `bootstrap/prod/` for the production project; applied by hand only |
+| `registry/` | The [registry of projects](registry/README.md): one file per project, its schema; nothing reads it yet |
 | `modules/` | Reusable modules, each with a `tofu test` file using mock providers |
 | `modules/gcp-platform-secret` | Secret containers for non-app namespaces (the Cloudflare tunnel token) with one conditional access grant each; see [operations runbook 8.6](docs/operations/setup/cluster-bootstrap-and-secrets.md#86-the-cloudflare-tunnel-token-cloudflared-namespace) |
 | `modules/gcp-openbao-unseal` | The Cloud KMS key that unseals OpenBao and the alert on it, used by `bootstrap/` only; see [OpenBao unseal key](docs/operations/setup/openbao-unseal-key.md) |
@@ -47,6 +48,7 @@ see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 | `make test` | `tofu test` per root with a `tests/` directory, then `bats tests/` |
 | `make actions-check` | actionlint and zizmor (offline) over `.github/` |
 | `make names-check` | Fail on the names that break [NAMING.md](NAMING.md) |
+| `make registry-check` | Check the [project registry](registry/README.md) |
 | `make check` | Run all the gates: all of the above, plus `scripts-lint` (shellcheck) and `secrets-check` (gitleaks over the git history) |
 
 With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succeeds.
@@ -55,7 +57,7 @@ With no OpenTofu roots yet, each target prints `no OpenTofu roots yet` and succe
 
 `.github/workflows/ci.yml` runs on pull requests, on pushes to `main` and on demand. It installs the same
 pinned tools with `make tools`, then runs these `make check` gates: fmt, validate, tflint, checkov,
-`tofu test`, bats, shellcheck and the names check. It has no cloud credentials and never
+`tofu test`, bats, shellcheck, the names check and the registry check. It has no cloud credentials and never
 applies anything. Its last job, **`CI OK`**, fails unless every other job passed: it is the required check,
 together with **`PR title (Conventional Commits)`** from `pr-title.yml`. `pr-labels.yml` labels a pull request with its
 origin and kind; the labels only inform and are not a required check. `scorecard.yml` publishes an OpenSSF

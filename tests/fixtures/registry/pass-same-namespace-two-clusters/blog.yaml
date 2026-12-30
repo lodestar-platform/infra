@@ -1,0 +1,10 @@
+name: blog
+mode: managed
+repository: blog
+profile: standard
+environments:
+  dev:
+    cluster: prod
+    namespaces: [web]
+    image_rules: enforce
+    secret_store: openbao
