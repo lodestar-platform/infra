@@ -91,6 +91,16 @@ resource "github_repository_ruleset" "this" {
     }
   }
 
+  dynamic "bypass_actors" {
+    for_each = each.value.bypass_org_owners ? [1] : []
+    content {
+      # GitHub's fixed number for the role, not a person's ID.
+      actor_id    = 1
+      actor_type  = "OrganizationAdmin"
+      bypass_mode = "always"
+    }
+  }
+
   conditions {
     ref_name {
       include = each.value.include

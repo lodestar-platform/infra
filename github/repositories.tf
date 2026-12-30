@@ -1,5 +1,5 @@
 # The organization's repositories as they are live. Environment reviewers are the owner, a private input, so no ID
-# or login is written here. (`deploy` is private on the Free plan: it can hold no rulesets.)
+# or login is written here. (`deploy` is private: its rulesets need the organization's GitHub Team plan.)
 
 locals {
   owner_user_id = var.owner_user_id
@@ -119,6 +119,32 @@ locals {
       visibility              = "private"
       allow_forking           = false
       allowed_action_patterns = local.action_patterns
+      rulesets = {
+        # No App goes past this one. CodeQL does not run on a private repository here, so there is no code scanning rule.
+        main = {
+          target  = "branch"
+          include = ["~DEFAULT_BRANCH"]
+          rules = {
+            pull_request_merge_methods = ["squash"]
+            required_checks            = local.checks
+            strict_checks              = true
+          }
+        }
+        # Argo CD runs what is signed on `platform`. Nobody rewinds or deletes it, the owner included: a rewound branch would
+        # hold only good signatures.
+        platform-final = {
+          target  = "branch"
+          include = ["refs/heads/platform"]
+          rules   = { deletion = true, non_fast_forward = true }
+        }
+        # Only an owner of the organization makes and updates it (`make sign-merge`), no App and no other person.
+        platform-owner = {
+          target            = "branch"
+          include           = ["refs/heads/platform"]
+          bypass_org_owners = true
+          rules             = { creation = true, update = true, deletion = false, non_fast_forward = false }
+        }
+      }
     }
 
     infra = {
