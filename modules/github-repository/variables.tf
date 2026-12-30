@@ -51,6 +51,8 @@ variable "repository" {
       target      = string
       include     = list(string)
       bypass_apps = optional(list(number), [])
+      # true: the organization's owners may go past this ruleset. Every other person and every App stays bound.
+      bypass_org_owners = optional(bool, false)
       rules = object({
         creation                = optional(bool, false)
         deletion                = optional(bool, true)

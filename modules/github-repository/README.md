@@ -5,7 +5,8 @@ permissions. Used by `github/` once per repository.
 
 - `name` and `repository` (an object; the defaults are the live values of the managed repositories), `owner_user_id`
   (only for environments with `reviewers_owner`).
-- Rulesets are per repository (a private repository on the Free plan cannot hold any: give it none).
+- Rulesets are per repository (a private repository on the Free plan cannot hold any: give it none). `bypass_apps` names the
+  Apps that may go past one, `bypass_org_owners` lets the organization's owners.
 - `archive_on_destroy = true` and `prevent_destroy` on the repository: a destroy archives, and a plan that would
   delete it fails. `scripts/ci-plan-policy.sh` also refuses a delete or replace of a repository, ruleset or environment.
 - `labels` (name to `color` and `description`, none by default): one `github_issue_label` each, so other labels are left

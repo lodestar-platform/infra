@@ -24,6 +24,27 @@ Set them in an untracked `*.local.tfvars` file (git-ignored) or as `TF_VAR_*`:
 | `owner_user_id` | numeric ID of the owner's user (reviewer of the protected environments) |
 | `state_bucket`, `state_kms_key_id` | the state bucket and its KMS key, as in the other roots |
 
+## The branch `platform` of `deploy`
+
+Argo CD runs what is signed on `platform`, so two rulesets guard it:
+
+| Ruleset | What it refuses | Who may go past it |
+|---|---|---|
+| `platform-final` | a forced push, and deleting the branch | nobody, the owner included |
+| `platform-owner` | making the branch, and every push to it | the organization's owners, with `make sign-merge` in `deploy` |
+
+An App or another person can't push there, also with write access to the repository. An owner can still change a ruleset itself:
+this stops mistakes and other accounts, not the owner's own account. A rewound branch would hold only good signatures, which is
+why the first ruleset has no exception.
+
+After the apply, look at what GitHub holds (`ORG` is the organization):
+
+```
+gh api "repos/ORG/deploy/rulesets" --jq '.[].name'
+```
+
+Expect `main`, `platform-final` and `platform-owner`.
+
 ## Imports
 
 `imports.tf` holds the import blocks keyed by name. Blocks that need a numeric ID (rulesets, deployment policies)

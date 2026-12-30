@@ -173,3 +173,40 @@ run "one_resource_per_label" {
     error_message = "one label resource, keyed and named by the label"
   }
 }
+
+run "nobody_goes_past_a_ruleset_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(github_repository_ruleset.this["main"].bypass_actors) == 0
+    error_message = "a ruleset has no bypass unless it is asked for"
+  }
+}
+
+run "the_owners_may_go_past_one_ruleset_only" {
+  command = plan
+
+  variables {
+    repository = {
+      visibility = "private"
+      rulesets = {
+        final = { target = "branch", include = ["refs/heads/platform"], rules = {} }
+        owner = {
+          target            = "branch"
+          include           = ["refs/heads/platform"]
+          bypass_org_owners = true
+          rules             = { update = true, deletion = false, non_fast_forward = false }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = length(github_repository_ruleset.this["final"].bypass_actors) == 0
+    error_message = "the bypass of one ruleset reached another"
+  }
+  assert {
+    condition     = join(",", [for a in github_repository_ruleset.this["owner"].bypass_actors : "${a.actor_type}/${a.actor_id}/${a.bypass_mode}"]) == "OrganizationAdmin/1/always"
+    error_message = "exactly the organization's owners"
+  }
+}

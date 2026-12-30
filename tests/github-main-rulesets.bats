@@ -69,3 +69,29 @@ same() { sed 1d | tr -s ' ' | sed "s#include = $1#include = TAGS#"; }
   [ "$(grep -c . <<<"${code}")" -eq 11 ]
   [ "${code}" = "${doc}" ]
 }
+
+@test "deploy: main takes pull requests with green checks only, and nobody goes past it" {
+  b="$(block deploy | ruleset main)"
+  grep -q 'include = \["~DEFAULT_BRANCH"\]' <<<"${b}"
+  grep -q 'pull_request_merge_methods = \["squash"\]' <<<"${b}"
+  grep -qE 'required_checks +=[ ]local\.checks' <<<"${b}"
+  grep -qE 'strict_checks +=[ ]true' <<<"${b}"
+  run ! grep -q 'bypass' <<<"${b}"
+}
+
+@test "deploy: nobody rewinds or deletes the branch platform, the owner included" {
+  b="$(block deploy | ruleset platform-final)"
+  grep -q 'include = \["refs/heads/platform"\]' <<<"${b}"
+  grep -q 'deletion = true, non_fast_forward = true' <<<"${b}"
+  run ! grep -q 'bypass' <<<"${b}"
+}
+
+@test "deploy: only the organization's owners make and update platform, no App" {
+  b="$(block deploy | ruleset platform-owner)"
+  grep -q 'include           = \["refs/heads/platform"\]' <<<"${b}"
+  grep -q 'creation = true, update = true, deletion = false, non_fast_forward = false' <<<"${b}"
+  grep -q 'bypass_org_owners = true' <<<"${b}"
+  run ! grep -q 'bypass_apps' <<<"${b}"
+  # one repository only
+  [ "$(grep -c 'bypass_org_owners' "${ROOT}/github/repositories.tf")" -eq 1 ]
+}
