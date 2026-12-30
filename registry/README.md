@@ -40,8 +40,9 @@ environments:
 | `.image_rules` | `managed` only, required: `audit` or `enforce` |
 | `.secret_store` | `managed` only, required: `openbao` |
 
-What happens when Kyverno can't be reached is **not a field**. It is a rule of the generator, by environment: `dev` and
-`qa` let Pods start, `prod` refuses them. A field would let a change of the registry loosen production.
+What happens when Kyverno can't be reached is **not a field**. It is a rule of the generator: with `image_rules: enforce`
+every environment refuses Pods it can't check, `dev` and `qa` too; under `audit` they start. A field would let a change of
+the registry loosen production.
 
 The check also refuses two entries with the same repository, or with the same namespace in one cluster, an `allow_images`
 line below another entry's repository, and what looks like an identifier, comments included. It can't know every ID (a
