@@ -1,8 +1,44 @@
 # AGENTS.md
 
-Rules for agents and people working in this repository.
+The platform as OpenTofu: GKE, Cloudflare and the organization's GitHub settings. The repository is public; change it by
+pull request. A merge plans the cloud roots it touches, and CI applies them only after an approval.
 
-- Names follow [NAMING.md](NAMING.md).
-- `make names-check` blocks: it exits 1 on a name that breaks it (`scripts/names.sh check`; `--report` lists without failing). Fix the name, or add an exception line to `tools/naming-exceptions.txt` with its reason.
-- An exception needs a line in `tools/naming-exceptions.txt` with its kind and reason, never a blanket pattern.
-- Every local check run is capped: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 make check`.
+## Where to read
+
+| Task | Read |
+|---|---|
+| any operation | [docs/operations/README.md](docs/operations/README.md) |
+| a script | [docs/operations/scripts.md](docs/operations/scripts.md) |
+| how CI plans and applies | [docs/operations/ci-applies.md](docs/operations/ci-applies.md) |
+| the GitHub settings | [github/README.md](github/README.md) |
+| a name | [NAMING.md](NAMING.md) |
+
+## Commands
+
+```bash
+make tools         # once: the pinned tools into ./.tools (needs the network and uv)
+make fmt           # checks the format, rewrites nothing
+make test          # tofu test, then bats
+make names-check   # names against NAMING.md
+make check         # all of it
+```
+
+Cap every local check run, or it can take all memory of the machine:
+`systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 make check`.
+
+## Always
+
+- **Change the docs with the behaviour,** in the same pull request.
+- **Give an exception to a name a line in `tools/naming-exceptions.txt`** with its kind and reason, never a blanket
+  pattern.
+- **Say in the pull request what a plan would change,** and whether anything is deleted or replaced.
+
+## Ask first
+
+- Any command that reads or changes the cloud, Cloudflare or GitHub.
+
+## Never
+
+- `tofu apply` or `make github-apply`: a person applies, or CI after an approval.
+- Pass a secret value through OpenTofu: it would stand in the state.
+- Commit a tfvars file, a project ID, a domain or an address.
