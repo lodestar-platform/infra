@@ -108,7 +108,7 @@ jobs:
         run: |
           # The whole list first: grep -q stops at its first match, and git would then fail on the closed pipe.
           changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
-          if grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-alerts|gcp-openbao-unseal))/' <<< "${changed}"; then
+          if grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-alerts|gcp-openbao-unseal|gcp-platform-backups))/' <<< "${changed}"; then
             echo "::notice::bootstrap changed: apply by hand (docs/operations/ci-applies.md)"
             echo "bootstrap changed: apply by hand (docs/operations/ci-applies.md)" >> "${GITHUB_STEP_SUMMARY}"
             echo "changed=true" >> "${GITHUB_OUTPUT}"

@@ -20,6 +20,7 @@ see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
 | `modules/gcp-platform-secret` | Secret containers for non-app namespaces (the Cloudflare tunnel token) with one conditional access grant each; see [operations runbook 8.6](docs/operations/setup/cluster-bootstrap-and-secrets.md#86-the-cloudflare-tunnel-token-cloudflared-namespace) |
 | `modules/gcp-openbao-unseal` | The Cloud KMS key that unseals OpenBao and the alert on it, used by `bootstrap/` only; see [OpenBao unseal key](docs/operations/setup/openbao-unseal-key.md) |
 | `modules/gcp-openbao-alerts` | Alerts on OpenBao's log lines, used by `bootstrap/` only (off by default); see [OpenBao alerts](docs/operations/setup/openbao-alerts.md) |
+| `modules/gcp-platform-backups` | The buckets for Velero and the `deploy` bundle and their identities, used by `bootstrap/` only (off by default); see [platform backups](docs/operations/setup/platform-backups.md) |
 | `modules/gcp-state-backend` | The state bucket and its KMS key, used by `bootstrap/` and `bootstrap/prod/` |
 | `modules/gcp-gke-connect-role` | The custom role that lets a deployer reach the cluster's DNS endpoint, created once per project |
 | `envs/apps/` | The root for the apps cluster, composed from the modules |

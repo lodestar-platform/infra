@@ -192,6 +192,9 @@ These risks are accepted. What still controls each one:
    - Control: L5.4's privileged guard fails on any service-account-level IAM (`google_service_account_iam_*`) and
      any `google_service_account_key`. Its identity guard fails on any change under `modules/gcp-github-wif` and on
      any workload identity pool or provider. A service account itself is not guarded.
+   - This includes the backup accounts of `bootstrap/`
+     ([platform backups](setup/platform-backups.md)): the applier can become both, and as Velero's account read
+     Velero's backups, copy any disk of the project and delete snapshots.
 2. **Service Usage.**
    - `serviceusage.serviceUsageAdmin` can disable `cloudkms`, `storage`, `iam` or `sts`, which breaks the backend
      or the CI identities.
