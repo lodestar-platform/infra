@@ -6,8 +6,8 @@
 - **Who:** the owner approves; CI applies.
 
 Part of the [operations runbook](../README.md). This page is the one runbook for the CI apply flow of `envs/apps` and
-`envs/prod`: how a change reaches the cloud, how you approve it, what to do when something fails, and the rollout
-that switches it on. Other pages link here instead of repeating it. The design, with its reasons, is
+`envs/prod`: how a change reaches the cloud, and how you approve it. What to do when something fails is in
+[debug.md](../debug.md#6-failures); how it was switched on, in [the rollout](ci-apply-rollout.md). Other pages link here instead of repeating it. The design, with its reasons, is
 [`docs/designs/2026-11-28-ci-applies.md`](../../designs/2026-11-28-ci-applies.md); the applier's roles are in
 [ci-applier-roles.md](../ci-applier-roles.md).
 
@@ -25,7 +25,7 @@ template's `GH_REPO`, so every block that calls `gh` unsets it or passes `-R`. A
 ## 1. How it works
 
 ```text
-merge to main (a change under envs/<root>/, modules/ or the CI scripts)
+merge to main (a change under envs/<root>/, modules/ or the scripts that plan)
 manual run: gh workflow run apply.yml -f root=<root> -f mode=plan|apply [-f allow_*=true]
         |
         v
@@ -57,7 +57,8 @@ apply-<root>   environment apply-<root>: waits for your approval (prod: then a 5
   and the applier's Workload Identity conditions admit `apply.yml` only on `main`, and the applier only through its
   environment (its repository ID and its name).
 - **Which roots plan:** `scripts/ci-changed.sh` decides, with `bootstrap/**` filtered out first. `envs/apps/` plans
-  apps; `envs/prod/` plans prod; `modules/` and the CI scripts plan both. A manual run plans the root you name. A
+  apps; `envs/prod/` plans prod; `modules/` (without `modules/github-repository/`) and the
+  scripts that plan (listed in its header) plan both. A manual run plans the root you name. A
   change under `bootstrap/` or `bootstrap/prod/` plans no env root here (section 8); a pull request's `plan.yml` does
   plan prod for `bootstrap/prod/`.
 - **Both roots in one merge:** `apply-prod` waits for `apply-apps`. It runs when apps applied, was skipped (no
@@ -113,7 +114,7 @@ gh run watch "${RUN_ID}" -R "${LODESTAR_REPO}"
 
 Expect: a deployment id, then the run proceeds to `Apply envs/<root>` and ends green. Its summary says
 `### Apply of envs/<root>`, `Apply: N added, M changed, K destroyed.` and `Verify: No changes.`; the merged PR gets
-a comment `### envs/<root>: applied and verified`. Any other result: section 6.
+a comment `### envs/<root>: applied and verified`. Any other result: [failures](../debug.md#6-failures).
 
 ## 3. Dry runs and the allow inputs
 
@@ -205,7 +206,7 @@ What you do:
   is harmless (it skips as superseded), but rejecting keeps the record clear.
 - **A run that waited long:** reject it if anything was applied to that root since its plan, or if you are unsure,
   and start a new run (`mode=apply`, section 3). A waiting run doesn't block others, but its plan goes stale, and
-  after 2 days its artifact is gone (6.4).
+  after 2 days its artifact is gone ([a missing artifact](../debug.md#64-a-missing-artifact)).
 - **Apps superseded, prod waiting in the same run:** `apply-prod` still runs after approval, with the notice
   `apps was superseded by <short sha>; approve prod after that run has applied apps`. Approve prod only once the
   newer run has applied apps: a shared module change must reach apps first. If in doubt, reject prod; the newer run

@@ -34,7 +34,7 @@ hand while the root is still failing: it is the record that the cloud and `main`
 Re-running the apply job of a run that already applied does nothing harmful: the artifact was deleted after the
 apply, so `Download the encrypted plan` fails, nothing is applied, and the PR comment says
 `the apply did not run (configuration, download or setup failed)`. Re-running all jobs of an old run plans that old
-commit again and asks for approval again; its apply skips as superseded if `main` has moved on. Neither is needed:
+commit again and asks for approval again; its apply skips as superseded if a later commit on `main` plans the same root. Neither is needed:
 to apply something, merge it or start a new run (section 3).
 
 ### 6.4 A missing artifact
@@ -46,8 +46,8 @@ the environment secrets are missing: set them (rollout step 2d, or 5 for prod), 
 
 ## 7. Force-unlock (break-glass)
 
-A job that timed out or was cancelled mid-apply can leave the state lock held. Every later plan and apply of that
-root then fails with `Error acquiring the state lock`. Unlock it by hand, and only when no run is applying.
+A job that timed out or was cancelled mid-apply can leave the state lock held. Every later apply of that root, and
+every plan on your computer, then fails with `Error acquiring the state lock`; CI's plans take no lock and go on. Unlock it by hand, and only when no run is applying.
 
 You need [what every command by hand needs](README.md#before-a-command-by-hand). For production, source `~/prod-setup.env`
 instead of `~/gke-setup.env`, and write `envs/prod`.

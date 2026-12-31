@@ -15,7 +15,7 @@ see [`docs/operations/deploy/first-import.md`](docs/operations/deploy/first-impo
 | Path | Contents |
 | --- | --- |
 | `bootstrap/` | The remote-state bucket and key and every CI identity (planner and applier) of the non-production project, with `bootstrap/prod/` for the production project; applied by hand only |
-| `registry/` | The [registry of projects](registry/README.md): one file per project, its schema; nothing reads it yet |
+| `registry/` | The [registry of projects](registry/README.md): one file per project, its schema; the generator in `pipelines` reads it, and `deploy` runs that |
 | `modules/` | Reusable modules, each with a `tofu test` file using mock providers |
 | `modules/gcp-platform-secret` | Secret containers for non-app namespaces (the Cloudflare tunnel token) with one conditional access grant each; see [operations runbook 8.6](docs/operations/setup/cluster-bootstrap-and-secrets.md#86-the-cloudflare-tunnel-token-cloudflared-namespace) |
 | `modules/gcp-openbao-unseal` | The Cloud KMS key that unseals OpenBao and the alert on it, used by `bootstrap/` only; see [OpenBao unseal key](docs/operations/setup/openbao-unseal-key.md) |
@@ -76,7 +76,7 @@ zizmor runs offline, so its online audits (impostor-commit, known-vulnerable-act
 action SHA pins are not network-verified in CI. zizmor also exits 0 on a workflow it cannot parse; actionlint, which
 `make check` and CI run too, catches that.
 
-The repository settings, the `main` ruleset and the `infra-apply-*` environments are code in [`github/`](github/README.md).
+The repository settings, the `main` ruleset and the `apply-*` environments are code in [`github/`](github/README.md).
 The owner applies them locally (`make github-init` once, then `make github-apply`); CI plans them and runs
 `scripts/github-settings-check.sh`, which verifies the settings OpenTofu does not manage.
 
@@ -96,7 +96,7 @@ They never apply anything; `apply.yml` (below) does, after the owner's approval.
 
 ### Provider updates
 
-Dependabot's `opentofu` ecosystem opens a weekly grouped pull request for each root and module, bumping the
+Dependabot's `opentofu` ecosystem opens a weekly grouped pull request for each root (`github/` excepted) and module, bumping the
 exact `google` pin and its `.terraform.lock.hcl`. Review it like any change: CI runs validate and the
 mock-provider tests. If it ever fails to keep the lock files right, bump by hand about monthly:
 change the pin, then run `tofu providers lock -platform=linux_amd64 -platform=darwin_arm64` in each

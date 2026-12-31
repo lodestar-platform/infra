@@ -7,8 +7,8 @@ the code, and `tests/shell-standard.bats` checks the rules that can be read off 
 
 Two kinds of script live side by side:
 
-- **People's scripts** (`github-apply.sh`, `github-import-ids.sh`, `github-settings-check.sh`, `names.sh`, `policy.sh`, `tools.sh`) source
-  `scripts/lib/common.sh` and behave alike. `make` runs them, and so does CI.
+- **People's scripts** (`github-apply.sh`, `github-import-ids.sh`, `github-settings-check.sh`, `names.sh`, `policy.sh`, `tools.sh`) behave alike;
+  all but `names.sh` and `tools.sh` source `scripts/lib/common.sh`. `make` runs them, and so does CI.
 - **CI scripts** (`ci-*.sh`) are called by the workflows. They never source `common.sh`: the apply path keeps its own exit codes and output,
   frozen below. `ci-plan.sh`, `ci-plan-policy.sh` and `ci-apply.sh` source only `scripts/lib/redaction.sh`.
 
@@ -119,7 +119,7 @@ The apply path is what CI applies with, so what it prints and returns is pinned 
   (stdout and stderr), the summary file, `GITHUB_OUTPUT`, `GITHUB_ENV` and the exit code.
 - **The real tool.** `tests/apply-path-tofu.bats` runs the same scripts against the pinned `tofu` with no cloud, so the real `Apply complete!`
   and `Saved plan is stale` texts that `ci-apply.sh` parses stay what it expects.
-- **The exit codes the workflows test.** `apply.yml` tests `ci-plan-policy.sh`'s `3` and `ci-apply.sh`'s `4`, `5` and `6`; `ci-superseded.sh`
+- **The exit codes the workflows test.** `apply.yml` tests `ci-plan-policy.sh`'s `3` and passes on `ci-apply.sh`'s `4`, `5` and `6`; `ci-superseded.sh`
   and `ci-changed.sh` write the step outputs the workflows read. That is why the CI scripts use `1` for bad input where the standard says `2`.
 - **Nothing printed.** Every token, ID and address in a test is a `SENTINEL-*` literal that no stream may contain.
 
@@ -135,8 +135,9 @@ What the repository already requires; nothing here is new.
    `main` ruleset, code in `github/`).
 2. **The title is a Conventional Commit** (`type(scope)!: subject`; the types and the scope words are in `NAMING.md` and `pr-title.yml`). A
    squash merge makes it the commit message on `main`. The required check **PR title (Conventional Commits)** enforces it.
-3. **`make check` passes** locally, capped: `systemd-run --user --scope -p MemoryMax=6G -p MemorySwapMax=0 make check` (`AGENTS.md`). It runs
-   `fmt`, `tofu-validate`, `lint`, `test` (`tofu test` and every bats file), `scripts-lint`, `secrets-check`, `actions-check` and `names-check`.
+3. **`make check` passes** locally, capped: `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 make check` (`AGENTS.md`). It runs
+   `fmt`, `tofu-validate`, `lint`, `test` (`tofu test` and every bats file), `scripts-lint`, `secrets-check`, `actions-check`,
+   `names-check`, `docs-check` and `registry-check`.
    CI runs the same gates from the same pinned tools (`make tools`).
 4. **The required checks are green and the branch is up to date:** **CI OK** (it fails unless every other job passed) and **PR title
    (Conventional Commits)**.
