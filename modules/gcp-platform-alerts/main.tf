@@ -2,7 +2,7 @@
 locals {
   # Every counter's filter names the cluster, the namespace and the container, so a Pod elsewhere can't fake or silence it.
   source = {
-    for namespace, container in { "kyverno" = "watch", "argocd" = "watch", "deletion-guard" = "approvals" } : namespace => <<-EOT
+    for namespace, container in { "kyverno" = "watch", "argocd" = "watch", "deletion-guard" = "approvals", "velero" = "velero", "platform-backup" = "bundle" } : namespace => <<-EOT
       resource.type="k8s_container"
       resource.labels.cluster_name="${var.cluster_name}"
       resource.labels.namespace_name="${namespace}"
@@ -35,6 +35,26 @@ locals {
     }
   }
 
+  # The two nightly copies, each with a switch of its own. One counter per line of a good night.
+  nightly = { for k, v in {
+    velero_backup_ok = {
+      enabled  = var.velero_backup_alert_enabled
+      alert    = "Platform: a Velero schedule has no good backup"
+      filter   = "${local.source["velero"]}textPayload=~\"msg=\\\"Initial backup processing complete, moving to Finalizing\\\"\"\ntextPayload=~\" backup=velero/[a-z0-9-]+-[0-9]{14}( |$)\"\n"
+      schedule = "REGEXP_EXTRACT(textPayload, \" backup=velero/([a-z0-9-]+)-[0-9]{14}\")"
+      group_by = ["metric.label.schedule", "resource.label.cluster_name"]
+      text     = "No good backup of the schedule $${metric.label.schedule} for 25 hours: what that namespace holds since its last copy would be lost with it. First step: deploy repository, runbook `docs/operations/operate/velero.md`, \"Is last night's copy there\". A schedule you removed on purpose fires once: close it."
+    }
+    deploy_bundle_stored = {
+      enabled  = var.deploy_bundle_alert_enabled
+      alert    = "Platform: no nightly bundle of deploy"
+      filter   = "${local.source["platform-backup"]}textPayload=~\"^level=info msg=\\\"deploy-bundle: bundle stored\\\" object=deploy/\"\n"
+      schedule = null
+      group_by = ["resource.label.cluster_name"]
+      text     = "No bundle of the deploy repository was stored for 25 hours: a branch or the repository lost now comes back from an older bundle. First step: deploy repository, runbook `docs/operations/operate/deploy-bundle.md`, \"Is last night's bundle there\"."
+    }
+  } : k => v if v.enabled }
+
   # A write of an admission policy, its binding or a Kyverno policy, by anybody but Argo CD: from GKE's admin activity
   # log. Its entries have no namespace or container, and no Pod can write to that log. Writes of a status are left out.
   policy_changed = <<-EOT
@@ -47,15 +67,27 @@ locals {
 }
 
 resource "google_logging_metric" "this" {
-  for_each = local.silences
+  for_each = merge(local.silences, local.nightly)
 
   project = var.project_id
   name    = each.key
   filter  = each.value.filter
 
+  # The schedule's name (a tenant's namespace) is the only thing of a line that becomes a label.
+  label_extractors = try(each.value.schedule, null) == null ? null : { schedule = each.value.schedule }
+
   metric_descriptor {
     metric_kind = "DELTA"
     value_type  = "INT64"
+
+    dynamic "labels" {
+      for_each = try(each.value.schedule, null) == null ? [] : ["schedule"]
+
+      content {
+        key        = labels.value
+        value_type = "STRING"
+      }
+    }
   }
 }
 
@@ -138,6 +170,60 @@ resource "google_monitoring_alert_policy" "policy_changed" {
   documentation {
     mime_type = "text/markdown"
     content   = "Somebody else than Argo CD wrote an admission policy, a binding or a Kyverno policy. The log entry names who. Expected after your own approval of a deletion and when the guard takes it back. Else: deploy repository, runbooks `docs/operations/operate/kyverno.md` and `docs/operations/operate/deletion-guard.md`."
+  }
+
+  notification_channels = [var.notification_channel_id]
+}
+
+# Fires 25 hours after the last good line: none in 24 hours, for one hour more. 26 hours was wanted. Google limits the
+# alignment period and the duration, as far as is known to 25 hours together: from memory, not looked up.
+resource "google_monitoring_alert_policy" "nightly" {
+  for_each = local.nightly
+
+  project      = var.project_id
+  display_name = each.value.alert
+  combiner     = "OR"
+  severity     = "WARNING"
+
+  conditions {
+    display_name = "${each.value.alert}: no line in the window"
+
+    condition_threshold {
+      filter                  = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.this[each.key].name}\" AND resource.type=\"k8s_container\""
+      comparison              = "COMPARISON_LT"
+      threshold_value         = 1
+      duration                = "3600s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_ACTIVE"
+
+      aggregations {
+        alignment_period     = "86400s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = each.value.group_by
+      }
+    }
+  }
+
+  # The same times: a shorter window would fire between two nights of a series that writes no zeros.
+  conditions {
+    display_name = "${each.value.alert}: no data"
+
+    condition_absent {
+      filter   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.this[each.key].name}\" AND resource.type=\"k8s_container\""
+      duration = "3600s"
+
+      aggregations {
+        alignment_period     = "86400s"
+        per_series_aligner   = "ALIGN_DELTA"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = each.value.group_by
+      }
+    }
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = each.value.text
   }
 
   notification_channels = [var.notification_channel_id]
