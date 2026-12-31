@@ -23,11 +23,6 @@ override_resource {
 }
 
 override_resource {
-  target = google_project_iam_custom_role.velero_snapshots
-  values = { name = "projects/your-project-id/roles/veleroSnapshots" }
-}
-
-override_resource {
   target = google_project_iam_custom_role.velero_objects
   values = { name = "projects/your-project-id/roles/veleroObjects" }
 }
@@ -101,17 +96,9 @@ run "the_lock_comes_only_from_its_own_switch" {
   }
 }
 
-run "veleros_rights_are_exactly_the_plugins_list" {
+run "velero_reaches_its_bucket_and_signs_for_itself" {
   command = plan
 
-  assert {
-    condition = google_project_iam_custom_role.velero_snapshots.permissions == toset([
-      "compute.disks.get", "compute.disks.create", "compute.disks.createSnapshot", "compute.projects.get",
-      "compute.snapshots.get", "compute.snapshots.create", "compute.snapshots.useReadOnly", "compute.snapshots.delete",
-      "compute.snapshots.setLabels", "compute.zones.get",
-    ])
-    error_message = "the compute permissions"
-  }
   assert {
     condition     = google_project_iam_custom_role.velero_objects.permissions == toset(["storage.objects.create", "storage.objects.delete", "storage.objects.get", "storage.objects.list"])
     error_message = "the storage permissions"
@@ -119,10 +106,6 @@ run "veleros_rights_are_exactly_the_plugins_list" {
   assert {
     condition     = google_project_iam_custom_role.velero_sign.permissions == toset(["iam.serviceAccounts.signBlob"])
     error_message = "signing only"
-  }
-  assert {
-    condition     = google_project_iam_member.this.role == "projects/your-project-id/roles/veleroSnapshots" && google_project_iam_member.this.member == "serviceAccount:velero@your-project-id.iam.gserviceaccount.com"
-    error_message = "the one project grant is the snapshot role"
   }
   assert {
     condition     = google_storage_bucket_iam_member.velero.bucket == "your-project-id-velero" && google_storage_bucket_iam_member.velero.role == "projects/your-project-id/roles/veleroObjects" && google_storage_bucket_iam_member.velero.member == "serviceAccount:velero@your-project-id.iam.gserviceaccount.com"
