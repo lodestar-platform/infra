@@ -130,9 +130,6 @@ first change of one that the entry is there.
 | Platform: old approvals are not cleaned up | `docs/operations/operate/deletion-guard.md`, "The alert when approvals stop ending": look at the job |
 | Platform: a policy was changed | the entry names who. Yours, or the deletion guard taking an approval back: nothing to do. Else find out how that account got the right |
 
-The deploy page of the deletion guard has `gcloud` commands for an alert of its own. Do not run them: this module makes
-that alert, with the same counter name.
-
 ## 6. Silence them, or switch them off
 
 While the cluster is off on purpose ([pause](../operate.md#161-pause-and-resume-the-cluster-cost-control)), every
