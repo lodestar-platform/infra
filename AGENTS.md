@@ -21,6 +21,7 @@ make tools         # once: the pinned tools into ./.tools (needs the network and
 make fmt           # checks the format, rewrites nothing
 make test          # tofu test, then bats
 make names-check   # names against NAMING.md
+make docs-check    # the Markdown pages
 make check         # all of it
 ```
 

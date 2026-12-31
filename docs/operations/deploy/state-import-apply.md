@@ -1,5 +1,10 @@
 # OpenTofu: state, import and apply
 
+- **When:** to build the state backend, to import, and to apply by hand when CI can't.
+- **Before you start:** ADC and the quota project, the tools and the live export (sections 1, 2 and 10).
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 11. OpenTofu: state, import, apply
 
 Run from: this repository's root. Needs: ADC and the quota project (2.5), the tools (1.2), and the live export

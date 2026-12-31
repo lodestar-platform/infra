@@ -1,5 +1,10 @@
 # CI applies: the flow
 
+- **When:** a change under `envs/` is merged, or you run `apply.yml` by hand.
+- **Before you start:** [the CI identities](../setup/ci-identity.md) and `gh` logged in.
+- **How long:** not measured.
+- **Who:** the owner approves; CI applies.
+
 Part of the [operations runbook](../README.md). This page is the one runbook for the CI apply flow of `envs/apps` and
 `envs/prod`: how a change reaches the cloud, how you approve it, what to do when something fails, and the rollout
 that switches it on. Other pages link here instead of repeating it. The design, with its reasons, is

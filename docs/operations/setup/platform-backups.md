@@ -1,5 +1,10 @@
 # The platform backups
 
+- **When:** once, to make the backup buckets.
+- **Before you start:** this repository's `bootstrap/` applied once, and your own `gcloud` login.
+- **How long:** not measured.
+- **Who:** the owner.
+
 Two private Cloud Storage buckets and their identities (`modules/gcp-platform-backups`, whose
 [README](../../../modules/gcp-platform-backups/README.md) lists the rights). `bootstrap/` makes them, so only you apply
 them. They are off until you set `platform_backups_enabled`.

@@ -1,8 +1,9 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
-# Checks of the pages under docs/operations/ against the style rules and the code: links resolve, blocks parse, no
-# comments or echo in blocks, and the counts the pages name are the ones the code gives.
+# Checks of the pages under docs/operations/ against the style rules and the code: blocks parse in zsh, no comments or
+# echo in blocks, and the counts the pages name are the ones the code gives. Links, indexes, page heads and `bash -n`
+# are `make docs-check` (tools/docs_check.py).
 
 bats_require_minimum_version 1.5.0
 load clean-env
@@ -42,9 +43,6 @@ bashfiles() {
   done
 }
 
-# GitHub heading slug
-slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
-
 @test "the pages exist, the retired ones are gone, cloudflare.md is not written yet" {
   for f in README glossary ci-applier-roles operate debug teardown troubleshooting; do
     [ -f "${NEWDIR}/${f}.md" ] || { echo "missing: ${f}.md"; return 1; }
@@ -60,57 +58,6 @@ slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-
     [ ! -e "${NEWDIR}/${f}.md" ] || { echo "retired page still there: ${f}.md"; return 1; }
   done
   [ ! -e "${NEWDIR}/cloudflare.md" ]
-}
-
-@test "each folder's README is its index: every topic is linked once, and nothing else" {
-  for dir in "${SETUP}" "${DEPLOY}"; do
-    [ "$(head -1 "${dir}/README.md")" = "# $(basename "${dir}" | sed 's/^./\U&/')" ] || { echo "${dir}: the first heading is not the category name"; return 1; }
-    find "${dir}" -maxdepth 1 -name '*.md' ! -name README.md -printf '%f\n' > "${BATS_TEST_TMPDIR}/files"
-    outside "${dir}/README.md" | sed -nE 's/^\|[^[]*\[[a-z0-9-]+\.md\]\(([a-z0-9-]+\.md)\).*/\1/p' > "${BATS_TEST_TMPDIR}/linked"
-    [ "$(sort "${BATS_TEST_TMPDIR}/linked" | uniq -d | wc -l)" -eq 0 ] || { echo "${dir}: a topic is linked twice"; return 1; }
-    run diff <(sort "${BATS_TEST_TMPDIR}/files") <(sort "${BATS_TEST_TMPDIR}/linked")
-    echo "${output}"
-    [ "${status}" -eq 0 ]
-  done
-}
-
-@test "N10.1: a single-file category is under 800 lines, a folder topic under 650, a folder only where one file would pass 800" {
-  for f in operate debug teardown troubleshooting; do
-    [ "$(wc -l < "${NEWDIR}/${f}.md")" -lt 800 ] || { echo "${f}.md is 800 lines or more: make it a folder"; return 1; }
-  done
-  for dir in "${SETUP}" "${DEPLOY}"; do
-    total=0
-    for f in "${dir}"/*.md; do
-      [ "$(basename "${f}")" = README.md ] && continue
-      n="$(wc -l < "${f}")"
-      [ "${n}" -lt 650 ] || { echo "${f}: ${n} lines, split it"; return 1; }
-      total=$((total + n))
-    done
-    [ "${total}" -gt 800 ] || { echo "${dir}: ${total} lines in all, it fits one file"; return 1; }
-  done
-}
-
-@test "every relative link resolves, anchors included" {
-  for doc in "${NEW[@]}" "${ROOT}/README.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"; do
-    while IFS= read -r link; do
-      path="${link%%#*}"
-      anchor=""
-      [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
-      target="$(dirname "${doc}")/${path}"
-      [ -z "${path}" ] && target="${doc}"
-      [ -e "${target}" ] || { echo "broken link in ${doc}: ${link}"; return 1; }
-      if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
-        outside "${target}" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
-          || { echo "missing anchor in ${doc}: ${link}"; return 1; }
-      fi
-    done < <(outside "${doc}" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
-  done
-}
-
-@test "every bash block passes bash -n" {
-  bashfiles "${BATS_TEST_TMPDIR}/b"
-  [ "$(find "${BATS_TEST_TMPDIR}/b" -mindepth 1 -maxdepth 1 | wc -l)" -gt 100 ]
-  for f in "${BATS_TEST_TMPDIR}"/b/*.sh; do bash -n "${f}" || { echo "bash -n failed: ${f}"; return 1; }; done
 }
 
 @test "every bash block passes zsh -n" {
@@ -137,25 +84,7 @@ section() {
   ' "$1"
 }
 
-# usage: links_resolve <file>...: every relative link of each file exists, and every anchor is a heading there
-links_resolve() {
-  for doc in "$@"; do
-    while IFS= read -r link; do
-      path="${link%%#*}"
-      anchor=""
-      [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
-      target="$(dirname "${doc}")/${path}"
-      [ -z "${path}" ] && target="${doc}"
-      [ -e "${target}" ] || { echo "broken link in ${doc}: ${link}"; return 1; }
-      if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
-        outside "${target}" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
-          || { echo "missing anchor in ${doc}: ${link}"; return 1; }
-      fi
-    done < <(outside "${doc}" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
-  done
-}
-
-@test "CI applies: its ten sections and Manual actions exist, each in its category, and the links and anchors resolve, the design file included" {
+@test "CI applies: its ten sections and Manual actions exist, each in its category, and the flow links the design file" {
   for n in 1 2 3 4 5; do
     outside "${DEPLOY}/ci-apply-flow.md" | grep -qE "^## ${n}\. " || { echo "missing section ${n} in ci-apply-flow.md"; return 1; }
   done
@@ -167,8 +96,6 @@ links_resolve() {
   done
   outside "${NEWDIR}/operate.md" | grep -qx '## Manual actions'
   grep -qF '](../../designs/2026-11-28-ci-applies.md)' "${DEPLOY}/ci-apply-flow.md"
-  links_resolve "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" "${NEWDIR}/debug.md" "${NEWDIR}/operate.md" \
-    "${SETUP}/ci-identity.md" "${DEPLOY}/gke-hardening.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"
 }
 
 @test "CI applies rollout: every step names its expected Plan: line, and the exact counts are there" {

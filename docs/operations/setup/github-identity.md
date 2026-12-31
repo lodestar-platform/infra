@@ -1,5 +1,10 @@
 # GitHub identity and Workload Identity Federation
 
+- **When:** once, so that GitHub Actions logs in to Google with no key; again to repair a binding.
+- **Before you start:** `gh` logged in ([workstation](workstation.md#13-github-cli-and-login)) and the env file, sourced.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 6. GitHub identity and Workload Identity Federation
 
 Run from: anywhere, `gh` logged in (1.3), env file sourced. Goal: GitHub Actions logs in to Google with no

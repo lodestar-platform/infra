@@ -1,5 +1,10 @@
 # Cluster bootstrap and secrets
 
+- **When:** once the cluster exists, and again for a new environment or a new secret.
+- **Before you start:** a clone of the template repository, your admin kubeconfig and the env file.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 7. Cluster bootstrap
 
 Run from: the template repository root, with your admin kubeconfig. Goal: the namespaces (restricted Pod
@@ -17,7 +22,7 @@ rendered with a longer name, hit this, deleted the empty namespaces and re-rende
 
 ### 7.1 Render the bootstrap for each environment
 
-✏️ (writes files in `~/platform-config`). The `PATH` line puts the repository's pinned helm, yq and kubectl first.
+✏️ (writes files in `~/platform-config`), in your template repository. The `PATH` line puts the repository's pinned helm, yq and kubectl first.
 
 ```bash
 source ~/gke-setup.env

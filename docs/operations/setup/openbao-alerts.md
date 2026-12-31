@@ -1,5 +1,10 @@
 # The OpenBao alerts
 
+- **When:** once, after OpenBao is installed on the cluster.
+- **Before you start:** [the alert address of the unseal key](openbao-unseal-key.md#1-set-the-alert-address), and the deploy repository's OpenBao runbook done.
+- **How long:** about an hour and a half.
+- **Who:** the owner.
+
 Six alerts on OpenBao in the GKE cluster, from its log lines (`modules/gcp-openbao-alerts`, whose
 [README](../../../modules/gcp-openbao-alerts/README.md) has the list). `bootstrap/` makes them, so only you apply them.
 They mail the address of the [unseal key's alert](openbao-unseal-key.md). Apply them after OpenBao is installed on the
@@ -152,7 +157,7 @@ The audit log's alert may fire too, if nothing else asks OpenBao anything in tha
 quiet: it can't be forced without stopping them.
 
 **No snapshot.** ✏️ Only while nothing new is stored in OpenBao: stop the snapshot job for 14 hours, then start it again
-and take a snapshot.
+and take a snapshot, the last line from your `deploy` checkout.
 
 ```bash
 kc patch cronjob openbao-snapshot -p '{"spec":{"suspend":true}}'

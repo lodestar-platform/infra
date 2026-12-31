@@ -66,7 +66,16 @@ lives.
 | Moving a repository (rename, transfer) | [operate.md](operate.md#moving-a-repository) |
 | Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 
-The alerts on the platform: [platform-alerts.md](setup/platform-alerts.md).
+More pages of [setup/](setup/README.md):
+
+- Receive the alerts on the platform: [platform-alerts.md](setup/platform-alerts.md).
+- Make the key that unseals OpenBao: [openbao-unseal-key.md](setup/openbao-unseal-key.md).
+- Receive the alerts on OpenBao: [openbao-alerts.md](setup/openbao-alerts.md).
+- Make the backup buckets: [platform-backups.md](setup/platform-backups.md).
+- Make a token for a GitHub apply: [github-apply-token.md](setup/github-apply-token.md).
+- Build production's env root: [production-envs-prod.md](setup/production-envs-prod.md).
+- Add production's add-ons and verify: [production-add-ons-and-checks.md](setup/production-add-ons-and-checks.md).
+- Set production's secrets and variables: [production-secrets-and-variables.md](setup/production-secrets-and-variables.md).
 
 Adding a project to the platform: [registry/README.md](../../registry/README.md#add-a-project).
 

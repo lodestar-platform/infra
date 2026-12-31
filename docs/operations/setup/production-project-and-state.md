@@ -1,5 +1,10 @@
 # Production runbook: the production project and its regional cluster
 
+- **When:** once, when a project needs production.
+- **Before you start:** [the workstation](workstation.md) and your own `gcloud` login.
+- **How long:** not measured.
+- **Who:** the owner.
+
 You run every command here yourself, by hand, in zsh, with your own `gcloud` login, and paste the output back
 when something differs. Nothing in this repository applies anything on its own. It builds the production
 project from [`envs/prod`](../../../envs/prod) and [`bootstrap/prod`](../../../bootstrap/prod): its own project, state bucket,

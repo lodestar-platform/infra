@@ -1,5 +1,10 @@
 # GitHub settings, the release App and the live-config export
 
+- **When:** when a repository setting changes, and once for the release App and the export.
+- **Before you start:** `gh` logged in as an organization owner; for an apply, [a token](github-apply-token.md).
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 9. GitHub repository settings and the release App
 
 The organization's GitHub settings (repository settings, rulesets, environments, the Actions policy) are code in

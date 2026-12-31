@@ -1,5 +1,10 @@
 # Production: secret values and the template's environment variables
 
+- **When:** after the add-ons of production are checked.
+- **Before you start:** [production: add-ons and verification](production-add-ons-and-checks.md) and the production terminal.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 8. Production secret values
 
 Why: `envs/prod` created only empty secret containers, named `<service_name>-production-<key>`. The values are never in

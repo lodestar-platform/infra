@@ -1,5 +1,10 @@
 # Google Cloud project, network and node service account
 
+- **When:** once per project, before the cluster.
+- **Before you start:** [the workstation](workstation.md), [the env file](../README.md#the-env-file-and-the-private-folder) and an existing project with billing.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 2. Google Cloud project foundation
 
 Run from: anywhere. Goal: an existing project with billing, the seven core APIs, a budget, and local

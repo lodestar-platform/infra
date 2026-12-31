@@ -1,5 +1,10 @@
 # CI applies: the rollout
 
+- **When:** to switch CI applies on, and after a merge that changes `bootstrap/`.
+- **Before you start:** [the CI apply flow](ci-apply-flow.md), and the pinned tools.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 8. The bootstrap reminder
 
 `bootstrap/` and `bootstrap/prod/` are never applied from CI. A merge that touches `bootstrap/**` plans no env root

@@ -1,5 +1,10 @@
 # The GKE cluster
 
+- **When:** once, after the project, the network and the node service account.
+- **Before you start:** [the project and network](gcp-foundation.md) and the env file, sourced.
+- **How long:** 8 to 12 minutes to create the cluster; the rest is not measured.
+- **Who:** the owner.
+
 ## 5. GKE cluster
 
 Run from: anywhere. Goal: a private, zonal, spot-node Standard cluster, and a working `kubectl`.

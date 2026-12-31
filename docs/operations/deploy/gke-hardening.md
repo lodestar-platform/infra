@@ -1,5 +1,10 @@
 # GKE hardening
 
+- **When:** once, after the import; a later run repeats the same steps for a change by hand.
+- **Before you start:** [the import](state-import-apply.md) with `No changes.`
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 12. OpenTofu: GKE hardening
 
 Run from: this repository's root, in the terminal of section 11 (or re-source the env file and set the `PATH`).

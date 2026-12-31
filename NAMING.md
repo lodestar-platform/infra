@@ -14,6 +14,7 @@ The shared part is copied word for word from lodestar-platform/.github; the name
   - `bootstrap`: the one-time foundation roots (`bootstrap/`, `bootstrap/prod`)
   - `ci`: the CI scripts and the CI identity (planner and applier)
   - `deps`: dependency and pin updates
+  - `docs`: the Markdown pages and their check
   - `envs`: the `envs/` roots
   - `github`: the `github/` root, its settings and the owner-run scripts
   - `gke`: the cluster
@@ -28,9 +29,9 @@ The shared part is copied word for word from lodestar-platform/.github; the name
   - `tofu`: the OpenTofu code as a whole (validate, lint, test)
   - `tools`: the pinned toolchain
 
-Area words: actions, apps, bootstrap, ci, deps, envs, github, gke, identity, modules, names, naming, policy, registry, scripts, secrets, tofu, tools
+Area words: actions, apps, bootstrap, ci, deps, docs, envs, github, gke, identity, modules, names, naming, policy, registry, scripts, secrets, tofu, tools
 
-- **Checked by (N17):** names and this copy by `make names-check`; the pages under `docs/operations/` by `tests/operations-docs.bats`.
+- **Checked by (N17):** names and this copy by `make names-check`; the pages by `make docs-check` and `tests/operations-docs.bats`.
 - **Exceptions:** `tools/naming-exceptions.txt` (the three kinds of N17).
 - **Standing exceptions:** the service account ids `tofu-planner`, `tofu-applier` and `gh-deployer-preview` stay until a rebuild, because a new id replaces the account and its bindings.
 

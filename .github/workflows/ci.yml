@@ -46,7 +46,7 @@ jobs:
         run: make test
 
   repo:
-    name: Repository (shellcheck, names)
+    name: Repository (shellcheck, names, docs)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -59,7 +59,7 @@ jobs:
         with:
           enable-cache: false
       - run: make tools
-      - run: make scripts-lint names-check
+      - run: make scripts-lint names-check docs-check
 
   # The basic checks that every repository of the organization has: secrets, workflows, new dependencies
   # (lodestar-platform/pipelines, docs/README.md, "The baseline"). A pull request cannot weaken them.

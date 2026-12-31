@@ -1,5 +1,10 @@
 # CI identity runbook: PR plans and weekly drift (task L1.7)
 
+- **When:** once, to give CI its plan and apply identities; section 8 takes them away again.
+- **Before you start:** [the first import](../deploy/first-import.md) is done, and `gh` is logged in.
+- **How long:** not measured.
+- **Who:** the owner.
+
 You run every command here yourself. Nothing in this repository applies anything on its own.
 Commands work in bash and zsh. Run them from the repository root, in the same terminal, in order.
 

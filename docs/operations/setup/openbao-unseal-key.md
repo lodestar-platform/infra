@@ -1,5 +1,10 @@
 # The OpenBao unseal key
 
+- **When:** once, before OpenBao is installed.
+- **Before you start:** this repository's `bootstrap/` applied once, and your own `gcloud` login.
+- **How long:** not measured.
+- **Who:** the owner.
+
 OpenBao keeps its data encrypted and opens it at start with a Cloud KMS key: key ring `openbao`, key `unseal`, in the
 cluster's region. `bootstrap/` makes it (`modules/gcp-openbao-unseal`), so only you apply it, never CI.
 

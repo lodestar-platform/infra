@@ -1,5 +1,10 @@
 # Workstation setup
 
+- **When:** once on each computer you run these commands from.
+- **Before you start:** a Debian or Ubuntu computer where you may use `sudo`, and accounts for Google Cloud and GitHub.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 1. Workstation setup
 
 Run from: anywhere. Goal: every tool is present and prints a version.
