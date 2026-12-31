@@ -28,3 +28,9 @@ output "applier_service_account" {
   description = "Applier service account e-mail (null until applier_enabled)."
   value       = one(module.applier[*].applier_service_account)
 }
+
+output "platform_backups" {
+  description = "Private inputs for the deploy repository: bucket names and service account e-mails (null while off)."
+  value       = one([for m in module.platform_backups : { velero_bucket = m.velero_bucket, velero_service_account = m.velero_service_account, bundle_bucket = m.bundle_bucket, bundle_service_account = m.bundle_service_account }])
+  sensitive   = true
+}

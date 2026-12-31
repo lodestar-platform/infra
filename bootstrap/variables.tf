@@ -159,3 +159,21 @@ variable "openbao_alerts_cluster_name" {
   description = "Name of the GKE cluster whose OpenBao the alerts watch."
   default     = "apps"
 }
+
+variable "platform_backups_enabled" {
+  type        = bool
+  description = "Create the buckets for Velero and the deploy bundle and their identities."
+  default     = false
+}
+
+variable "platform_backups_velero_service_account_name" {
+  type        = string
+  description = "Kubernetes ServiceAccount of Velero, in the namespace velero."
+  default     = "velero"
+}
+
+variable "platform_backups_bundle_lock_enabled" {
+  type        = bool
+  description = "Lock the 30-day retention of the bundle bucket. A lock can never be taken back."
+  default     = false
+}

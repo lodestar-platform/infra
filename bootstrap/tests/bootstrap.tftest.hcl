@@ -269,3 +269,75 @@ run "openbao_alerts_can_be_switched_on" {
     error_message = "the switch adds the alerts"
   }
 }
+
+run "platform_backups_are_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.platform_backups) == 0 && output.platform_backups == null
+    error_message = "without the switch the root plans no backup resource and no output"
+  }
+}
+
+run "platform_backups_can_be_switched_on" {
+  command = plan
+
+  override_resource {
+    target = module.platform_backups[0].google_service_account.velero
+    values = {
+      name  = "projects/my-project-id/serviceAccounts/velero@my-project-id.iam.gserviceaccount.com"
+      email = "velero@my-project-id.iam.gserviceaccount.com"
+    }
+  }
+
+  override_resource {
+    target = module.platform_backups[0].google_service_account.bundle
+    values = {
+      name  = "projects/my-project-id/serviceAccounts/deploy-bundle@my-project-id.iam.gserviceaccount.com"
+      email = "deploy-bundle@my-project-id.iam.gserviceaccount.com"
+    }
+  }
+
+  variables {
+    platform_backups_enabled = true
+  }
+
+  assert {
+    condition     = length(module.platform_backups) == 1 && module.platform_backups[0].velero_bucket == "my-project-id-velero" && module.platform_backups[0].bundle_bucket == "my-project-id-deploy-bundle"
+    error_message = "the switch adds the two buckets"
+  }
+  assert {
+    condition     = module.platform_backups[0].bundle_retention_locked == false
+    error_message = "the retention stays unlocked without the second switch"
+  }
+}
+
+run "platform_backups_lock_has_its_own_switch" {
+  command = plan
+
+  override_resource {
+    target = module.platform_backups[0].google_service_account.velero
+    values = {
+      name  = "projects/my-project-id/serviceAccounts/velero@my-project-id.iam.gserviceaccount.com"
+      email = "velero@my-project-id.iam.gserviceaccount.com"
+    }
+  }
+
+  override_resource {
+    target = module.platform_backups[0].google_service_account.bundle
+    values = {
+      name  = "projects/my-project-id/serviceAccounts/deploy-bundle@my-project-id.iam.gserviceaccount.com"
+      email = "deploy-bundle@my-project-id.iam.gserviceaccount.com"
+    }
+  }
+
+  variables {
+    platform_backups_enabled             = true
+    platform_backups_bundle_lock_enabled = true
+  }
+
+  assert {
+    condition     = module.platform_backups[0].bundle_retention_locked == true
+    error_message = "the second switch reaches the module"
+  }
+}
