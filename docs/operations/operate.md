@@ -82,7 +82,8 @@ Expected: nothing is printed for each; the run appears in the list within a few 
 
 The organization runs only the actions on its allow-list, so a workflow with a missing one fails. The list
 stands in two places, and a workflow needs both: `patterns_allowed` in [`github/org.tf`](../../github/org.tf) for the organization, and
-`action_patterns` in [`github/repositories.tf`](../../github/repositories.tf) for each repository. The form is `owner/repo@*`, with any sub-path. Add the
+`action_patterns` in [`github/repositories.tf`](../../github/repositories.tf), one list that all repositories share. The form is `owner/repo@*`; an
+action in a folder has a line of its own, such as `actions/cache/restore@*`. Add the
 line to both in a pull request, then apply `github/` with
 [`make github-apply`](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code) before a workflow that
 uses the action runs.

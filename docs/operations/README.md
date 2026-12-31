@@ -119,8 +119,8 @@ A block with several marks changes things in the order shown.
      once in the terminal, or leave the comments out when you paste.
 - **`GH_REPO` pitfall.** The `gh` CLI honours the `GH_REPO` environment variable over the current directory.
   The env file sets it to the template repository, so a `gh` command run in this repository acts on the
-  template. For `lodestar-infra` commands either run `unset GH_REPO` first or pass
-  `-R "<owner>/lodestar-infra"`. The GitHub settings themselves are code in `github/`.
+  template. For commands about this repository either run `unset GH_REPO` first or pass
+  `-R lodestar-platform/infra`. The GitHub settings themselves are code in `github/`.
 - **No comments in code blocks.** Code blocks contain no comments, so they paste safely into any zsh (where
   `#` is not a comment by default); the explanations live in the text around them.
 - **Never paste prose.** A sentence copied into the shell is run as a command. It fails with errors such as
@@ -146,8 +146,16 @@ ls bootstrap/override.tf bootstrap/terraform.tfvars envs/apps/terraform.tfvars
 
 Expect: `login ok`, then the three names. No login: `gcloud auth application-default login`. `bootstrap/override.tf` missing:
 `cp ~/platform-config/bootstrap-override.tf bootstrap/override.tf`; it says where the state is, and without it OpenTofu starts
-from an empty one. A `terraform.tfvars` missing: write it again from the `terraform.tfvars.example` beside it. Until all three are there, plan
-nothing. Production has its own files under `bootstrap/prod/` and `envs/prod/`, and its own terminal
+from an empty one. A `terraform.tfvars` missing: copy it from the other computer, or write it again from the `terraform.tfvars.example` beside it.
+Then set every switch that is on in the cloud (`applier_enabled`, `planner_admits_apply` and each `..._enabled`): a switch
+left out counts as off, and the plan wants to destroy what it made. So a plan with a destroy that nobody meant is a missing switch:
+apply nothing. Until all three files are there, plan nothing.
+
+**A new computer** has no `~/platform-config` either. Copy that folder and both `terraform.tfvars` from the old one, over a
+connection you trust, never through Git. If they are lost, the names of the state bucket and its key are in the cloud
+(`gcloud storage buckets list`, `gcloud kms keys list`), and [the import](deploy/state-import-apply.md) shows how to write `override.tf`.
+
+Production has its own files under `bootstrap/prod/` and `envs/prod/`, and its own terminal
 ([production](setup/production-project-and-state.md)).
 
 ### The env file and the private folder

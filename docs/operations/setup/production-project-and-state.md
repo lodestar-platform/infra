@@ -107,7 +107,7 @@ export PROD_PROJECT_ID="your-production-project-id"
 export PROD_REGION="europe-west1"
 export PROD_CLUSTER="prod"
 export PROD_KUBECONFIG="${HOME}/.kube/gke-prod.yaml"
-export LODESTAR_REPO="your-github-user/lodestar-infra"
+export LODESTAR_REPO="lodestar-platform/infra"
 EOF
 chmod 600 ~/prod-setup.env
 ```

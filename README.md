@@ -129,7 +129,9 @@ before CI applies existed; those runbooks' by-hand commands stay valid until the
 
 ### Break-glass
 
-When CI can't apply (GitHub Actions or the applier is down, or a lock needs clearing), the owner applies by hand, with
+Only a lock to clear? That is [force-unlock](docs/operations/debug.md#7-force-unlock-break-glass), without the steps below.
+
+When CI can't apply (GitHub Actions or the applier is down), the owner applies by hand, with
 their own login, following the same runbooks: plan into a file, review it with the runbook's checks, apply that
 file, delete it, then plan again for `No changes`. First set `APPLY_MODE` to `plan` (merges then only plan, and
 dry runs still work), reject any waiting run, and open an issue that says why break-glass was used. Afterwards, a dry
