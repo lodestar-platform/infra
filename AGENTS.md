@@ -1,7 +1,10 @@
 # AGENTS.md
 
+## What this is
+
 The platform as OpenTofu: GKE, Cloudflare and the organization's GitHub settings. The repository is public; change it by
-pull request. A merge plans the cloud roots it touches, and CI applies them only after an approval.
+pull request. A merge plans `envs/apps` or `envs/prod` when it touches them, and CI applies the plan only after an
+approval. `bootstrap/` and `github/` are applied by hand.
 
 ## Where to read
 
@@ -12,18 +15,20 @@ pull request. A merge plans the cloud roots it touches, and CI applies them only
 | how CI plans and applies | [docs/operations/deploy/ci-apply-flow.md](docs/operations/deploy/ci-apply-flow.md) |
 | the GitHub settings | [github/README.md](github/README.md) |
 | a project's entry | [registry/README.md](registry/README.md) |
+| what lies where | [README.md](README.md#layout) |
 | a name | [NAMING.md](NAMING.md) |
 
 ## Commands
 
 ```bash
-make tools         # once: the pinned tools into ./.tools (needs the network and uv)
-make fmt           # checks the format, rewrites nothing
-make test          # tofu test, then bats
-make names-check   # names against NAMING.md
-make docs-check    # the Markdown pages: links, commands and paths
-make docs-style-check   # how they are written (needs Docker)
-make check         # all of it
+make tools             # once: the pinned tools into ./.tools (needs the network, curl and uv)
+make fmt               # checks the format, rewrites nothing
+make tofu-validate     # init without a backend, then validate, per root (downloads providers: needs the network)
+make test              # tofu test, then bats; in a fresh clone run tofu-validate first
+make names-check       # names against NAMING.md
+make docs-check        # the Markdown pages: links, commands and paths
+make docs-style-check  # how they are written (needs Docker)
+make check             # all of it (needs the network and Docker)
 ```
 
 Cap every local check run, or it can take all memory of the machine:
@@ -43,5 +48,6 @@ Cap every local check run, or it can take all memory of the machine:
 ## Never
 
 - `tofu apply` or `make github-apply`: a person applies, or CI after an approval.
-- Pass a secret value through OpenTofu: it would stand in the state.
-- Commit a tfvars file, a project ID, a domain or an address.
+- Pass a secret value through OpenTofu: it would stand in the state. `make test` refuses a secret version resource.
+- Commit a tfvars file, a project ID, a domain or an address. Git ignores `*.tfvars`, and
+  `make registry-check` refuses identifiers in `registry/`; check the rest by hand.
