@@ -15,8 +15,8 @@ counter, with the same limit: **a counter that never had a point may stay quiet*
 ([the runbook, section 3](../../docs/operations/setup/platform-alerts.md#3-check-that-each-counter-has-a-point)).
 
 The fourth reads `protoPayload.methodName` in the audit log. Its entries have no namespace or container label, so the
-filter names the cluster and the log; a Pod cannot write to that log. The form of the method names is Google's, taken
-from its documentation and **not seen on a cluster**
+filter names the cluster and the log; a Pod cannot write to that log. The form of the method names is Google's; it was
+written from memory, **not looked up and not seen on a cluster**
 ([the runbook, section 4](../../docs/operations/setup/platform-alerts.md#4-see-the-alerts-fire) tries it).
 
 **Not here:** Kyverno's webhook failing open (`apiserver_admission_webhook_fail_open_count`). The cluster collects no

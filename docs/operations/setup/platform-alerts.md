@@ -72,9 +72,10 @@ writes. Its alert protects nothing until then.
 
 ## 4. See the alerts fire
 
-Start only when no platform alert is open. The commands reach the cluster named here; set the two once. Not run.
+Start only when no platform alert is open. The commands reach the cluster and the project named here; set the three once. Not run.
 
 ```bash
+PROJECT_ID="the-cluster-s-project"
 CONFIG="${HOME}/path/to/kubeconfig"
 CTX="name-of-the-context"
 ```
