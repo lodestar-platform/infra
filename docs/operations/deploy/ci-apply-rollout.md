@@ -1,7 +1,7 @@
 # CI applies: the rollout
 
 - **When:** to switch CI applies on, and after a merge that changes `bootstrap/`.
-- **Before you start:** [the CI apply flow](ci-apply-flow.md), and the pinned tools.
+- **Before you start:** [the CI apply flow](ci-apply-flow.md), and what [a command by hand](../README.md#before-a-command-by-hand) needs.
 - **How long:** not measured.
 - **Who:** the owner.
 
@@ -9,12 +9,16 @@
 
 `bootstrap/` and `bootstrap/prod/` are never applied from CI. A merge that touches `bootstrap/**` plans no env root
 for that reason. A merge that touches a module the bootstrap roots call (`modules/gcp-ci-applier/`, its
-`roles/*.json` included, `modules/gcp-ci-planner/`, `modules/gcp-state-backend/`, `modules/gcp-gke-connect-role/`)
+`roles/*.json` included, `modules/gcp-ci-planner/`, `modules/gcp-state-backend/`, `modules/gcp-gke-connect-role/`, and the four
+of OpenBao and the platform: `gcp-openbao-unseal`, `gcp-openbao-alerts`, `gcp-platform-alerts`, `gcp-platform-backups`)
 plans the env roots (`No changes` there) but changes bootstrap. In both cases the run's summary and the merged PR get
 `bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)`, so the change can't sit unapplied silently.
 
 What you do: apply it by hand, with a saved plan you have read, as in [`bootstrap/README.md`](../../../bootstrap/README.md)
 or [`bootstrap/prod/README.md`](../../../bootstrap/prod/README.md):
+
+First [what a command by hand needs](../README.md#before-a-command-by-hand): without `bootstrap/override.tf` the plan would start
+from an empty state and want to create everything.
 
 ✏️ (the saved plan changes nothing; the apply does)
 

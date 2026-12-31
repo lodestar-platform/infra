@@ -131,6 +131,9 @@ takes the PR title as the commit message. A merge that changes a root starts `ap
 
 ### Triage a drift issue
 
+Drift opens an issue and leaves the run green. **A red run is something else:** a plan that failed, or a `FAIL` line of the GitHub
+settings check. Open the run, read the failed job, and look for its message in [troubleshooting.md](troubleshooting.md).
+
 `drift.yml` opens one issue per root, titled `Drift detected in envs/apps`, `Drift detected in envs/prod` or
 `Drift detected in github`, and closes it when a later run finds no drift. The workflow sets no label; find the issues
 by title.
@@ -145,7 +148,8 @@ gh issue view "<issue-number>" -R lodestar-platform/infra
 ```
 
 Expected: the issue holds the summary (addresses and actions, never values) and a link to the run. Open the run to read
-its job summary. Then reproduce locally with a read-only plan, and read it:
+its job summary. Then reproduce locally with a read-only plan, and read it. It needs
+[what every command by hand needs](README.md#before-a-command-by-hand); for production use `envs/prod` in the production terminal:
 
 ```bash
 cd ~/Documents/projects/k8s/repo/lodestar-infra
@@ -197,6 +201,7 @@ the Cloudflare Tunnel's connector is down too.
 ✏️ Pause.
 
 ```bash
+source ~/gke-setup.env
 gcloud container node-pools update default-pool --cluster="${CLUSTER}" --location="${ZONE}" --no-enable-autoscaling
 gcloud container clusters resize "${CLUSTER}" --location="${ZONE}" --node-pool=default-pool --num-nodes=0 --quiet
 ```
@@ -204,14 +209,16 @@ gcloud container clusters resize "${CLUSTER}" --location="${ZONE}" --node-pool=d
 ✏️ Resume (two nodes, then the autoscaler back on with the limits of 5.2).
 
 ```bash
+source ~/gke-setup.env
 gcloud container clusters resize "${CLUSTER}" --location="${ZONE}" --node-pool=default-pool --num-nodes=2 --quiet
 gcloud container node-pools update default-pool --cluster="${CLUSTER}" --location="${ZONE}" \
   --enable-autoscaling --min-nodes=1 --max-nodes=3
 ```
 
 Expect: a few minutes after the pause `kubectl get nodes` prints `No resources found`; after the resume, 2
-nodes `Ready`. The node pool is now part of the OpenTofu cluster module: a pause changes its size and
-autoscaling, so the next `tofu plan` WILL show them as drift. Resume before you plan or apply.
+nodes `Ready`. The node pool is now part of the OpenTofu cluster module: the next plan shows the missing
+autoscaler as drift (not the node count, which it ignores). So while the cluster is paused, approve no run for
+`apply-apps`: it would switch the autoscaler on again. Expect a drift issue on Monday; it closes after the resume.
 
 ### 16.2 Look up a domain's registrar
 

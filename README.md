@@ -107,10 +107,12 @@ root and module.
 `envs/apps` and `envs/prod` change through CI, once the rollout is done
 ([`docs/operations/deploy/ci-apply-rollout.md`](docs/operations/deploy/ci-apply-rollout.md#9-the-rollout), section 9):
 
-1. A pull request shows its plan summary (`plan.yml`). Review it and merge.
+1. A pull request that touches a root shows its plan: open the check `Plan envs/<root>`, then the run's summary. Review it and
+   merge; a pull request needs no approval. A failed plan does not block the merge, because only `CI OK` and the title are
+   required: look at it yourself. Pull requests of Dependabot and of forks get no plan; there the plan on `main` is the first.
 2. On `main`, `apply.yml` plans the changed root again as the read-only planner, checks the plan against the policy
    guards (no destroy, privileged IAM or identity change without an explicit input on a manual run), and uploads the
-   encrypted plan.
+   encrypted plan. The guards run only here: a pull request can be green and its run on `main` red.
 3. The owner reviews the summary and approves the run in the GitHub environment `apply-<root>`.
 4. The applier applies exactly that plan, and a verify plan must report `No changes`. The run comments on the merged
    PR; a failure opens the issue "Apply failed in envs/<root>".
@@ -118,7 +120,8 @@ root and module.
 Dry runs (`mode=plan`), the `allow_*` inputs, `APPLY_MODE`, failures and the rollout are in
 [`docs/operations/deploy/ci-apply-flow.md`](docs/operations/deploy/ci-apply-flow.md).
 
-By hand, always: the `bootstrap/` and `bootstrap/prod/` roots (the state backend and every CI identity), imports and
+By hand, always: the `bootstrap/` and `bootstrap/prod/` roots (the state backend and every CI identity), after each merge
+that changes them ([the steps](docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)), and imports and
 other one-off steps. [`docs/operations/deploy/first-import.md`](docs/operations/deploy/first-import.md) bootstraps the state bucket once, then plans,
 reviews and applies the import of `envs/apps` (variables go in git-ignored `*.tfvars` files). Its later changes,
 such as the security baseline of [`docs/operations/deploy/gke-hardening.md`](docs/operations/deploy/gke-hardening.md), were applied by hand
