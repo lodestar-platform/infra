@@ -275,7 +275,6 @@ gh run rerun "${RUN_ID}" --repo "${GH_REPO}"
 
 Expect: green after the propagation wait (6.6).
 
-
 ### 6.8 Live-drift identities (apps)
 
 The template's weekly live-drift check (`drift.yml`, template GKE guide 12.6) runs each environment in a GitHub

@@ -163,7 +163,6 @@ an empty one means the env file was not sourced. The provider in `envs/apps` als
 credentials without them. The ADC login is needed from section 11 on, and expires: repeat it when
 OpenTofu reports an authentication error.
 
-
 ---
 
 ## 3. Network
@@ -220,7 +219,6 @@ Expect: `True` and the range names `pods;services` (the separator can vary), the
 
 Now managed by OpenTofu in `envs/apps` (module `gcp-network`: VPC, subnet, router, NAT; imported). Do not
 change by hand. VPC flow logs on the subnet were added by the hardening change (section 12).
-
 
 ---
 

@@ -23,6 +23,7 @@ Production must stop sharing a failure domain, an upgrade moment, a node pool an
 ## Non-goals and anti-goals
 
 **Non-goals:**
+
 - Cloud SQL for production: its own design, before the first production deploy.
 - Multi-region.
 - GitOps (Argo CD or Flux).
@@ -107,6 +108,7 @@ new input; only its description changes from "zone". `spot` is also already a va
 | maintenance window | today's weekend window | **Tuesday and Wednesday**, so `apps` upgrades first |
 
 **Production settings:**
+
 - `spot = false`, `cluster_name = "prod"`, label `cluster=prod`.
 - `enable_public_endpoint = false`: production uses only the DNS-based control-plane endpoint, which the template's
   deploy action already uses. A newly created cluster would otherwise get an internet-reachable IP endpoint, because
@@ -116,12 +118,14 @@ new input; only its description changes from "zone". `spot` is also already a va
   The module has so far only been used to import, never to create, so this was never needed before.
 
 **Everything else matches `apps`:**
+
 - the Stable channel, private nodes, Dataplane V2, Workload Identity, Gateway API standard, shielded nodes;
 - application-layer Secrets encryption with production's own KMS key;
 - insecure RBAC bindings off;
 - flow logs and container audit logs.
 
 **What surviving a zone loss requires:**
+
 - Every production workload runs **2 or more replicas, spread across zones**, with a PodDisruptionBudget. That includes
   `cloudflared`.
 - Persistent disks are zonal, so stateful data lives outside the cluster: Cloud SQL, high-availability per its own
@@ -131,6 +135,7 @@ new input; only its description changes from "zone". `spot` is also already a va
 
 `envs/apps` needs no `depends_on`, because everything in it was imported. `envs/prod` creates from scratch, so the order
 must be explicit:
+
 - every module depends on `module.project`, so the APIs are enabled first;
 - the secrets key's grant to the GKE service agent depends on the container API, which creates that agent;
 - the External Secrets grants depend on `module.gke`, because the cluster's Workload Identity pool
@@ -145,6 +150,7 @@ balancer and no public IP: the tunnel connects outbound.
 ### Identity and access
 
 **Production deploys.**
+
 - A Workload Identity pool and provider in the production project, with the same attribute condition as `apps` plus a
   new optional term that admits only the `production` environment subject. The default is null, so `apps` is
   unchanged.
@@ -162,6 +168,7 @@ Cloud Billing API. The alternative was granting the `apps` planner access to pro
 impersonate it from `apps` could read production state. The cost is two more repository secrets.
 
 **CI workflows:**
+
 - `plan.yml` and `drift.yml` get a **separate explicit job per root**, each with its own "configured yet?" check, its own
   `TF_PROD_*` secrets and its own drift issue title.
 - Not a matrix with a dynamic `secrets[...]` lookup: zizmor flags it as over-provisioning.
@@ -174,6 +181,7 @@ impersonate it from `apps` could read production state. The cost is two more rep
 Production state lives **in the production project**, with its own bucket and its own KMS key.
 
 To avoid duplicating code, the state resources of `bootstrap/` move into a new `modules/gcp-state-backend`:
+
 - **Inputs:** `state_admins` (objectAdmin plus the key role), as today. There is no separate readers input: the CI
   planner module already grants itself objectViewer on the bucket and EncrypterDecrypter on the key (`gcp_kms`
   encrypts on every run, so decrypt-only is not enough), as it does for `apps`.

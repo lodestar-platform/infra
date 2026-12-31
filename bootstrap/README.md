@@ -22,7 +22,6 @@ own pool. Their grants on the state bucket and key are made here, so no CI apply
 
 CI never applies this root. You run every command below yourself; a merge that changes it gets a reminder to.
 
-
 ## Prerequisites
 
 - OpenTofu 1.13.9 (`make tools` from the repository root installs it into `./.tools/bin`).

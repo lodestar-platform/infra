@@ -53,4 +53,3 @@ Part of the [operations runbook](README.md). Section numbers are the runbook's o
   restrict who may create `v*` tags). They sit alongside the older branch-protection settings and are the more flexible of the two.
 - **Conventional Commits.** The `type(scope): summary` format for commit messages and PR titles, enforced by a
   required check; the PR title becomes the squash commit message.
-

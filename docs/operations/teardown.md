@@ -203,6 +203,7 @@ gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
   sequence. Without that, `Error 409: bucket not empty`. This deletes the history you would use to restore state
   ([opentofu.md, restore state](deploy/state-import-apply.md#restore-state-from-an-earlier-object-version)); do it last, or never.
   Never add a retention policy with `is_locked = true`: a locked policy cannot be undone.
+
 - **KMS key rings and keys.** Cloud KMS never deletes them (section 6).
 - **The project.** Not managed here. Deleting it is a Google Cloud action
   (`gcloud projects delete <project-id>`, owner only, 30 days to undelete) and takes everything in it, the bucket

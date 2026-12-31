@@ -100,7 +100,6 @@ kubectl delete namespace "${SERVICE_NAME}-dev" "${SERVICE_NAME}-dev-db" \
 the deployer values files in `~/platform-config` do not change. Not managed by OpenTofu: the bootstrap is
 rendered and applied by hand.
 
-
 ---
 
 ## 8. Secrets
@@ -326,7 +325,6 @@ kubectl -n cloudflared rollout restart deployment/cloudflared
 ```
 
 The output `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` gives the secret id for the guide.
-
 
 ### 8.7 Rotations
 

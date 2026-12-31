@@ -181,5 +181,4 @@ is a timeout, not that message.
 kubectl delete namespace np-test
 ```
 
-
 ---

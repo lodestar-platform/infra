@@ -121,7 +121,6 @@ not just the login. If it prints `false` or "Not Found", the account is not an a
 12). `yq` comes with the template's tools (1.2) and is used to split the bootstrap manifests in section 7.
 Both print a version: `jq --version`, `yq --version`.
 
-
 ### 1.5 Make targets and scripts
 
 Run from this repository's root: `cd ~/Documents/projects/k8s/repo/lodestar-infra`. None of the targets below applies

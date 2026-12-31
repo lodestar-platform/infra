@@ -1,0 +1,21 @@
+// markdownlint for the pages. No job runs it yet: the job that runs it from the container image
+// davidanson/markdownlint-cli2, pinned by digest, comes with the first repository that switches it on.
+{
+  "config": {
+    // line length: a sentence or a command stays on its line
+    "MD013": false,
+    // the same heading under two different parents is fine
+    "MD024": { "siblings_only": true },
+    // numbers of an ordered list: a list goes on across code blocks and their text
+    "MD029": false,
+    // inline HTML: centred logos, anchors, tables that Markdown cannot say
+    "MD033": false,
+    // a code block without a language: our plain blocks are outputs
+    "MD040": false,
+    // the first line need not be a heading: a README may begin with an image
+    "MD041": false,
+    // spaces beside the pipes of a table
+    "MD060": false
+  },
+  "gitignore": true
+}

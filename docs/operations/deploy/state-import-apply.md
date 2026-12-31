@@ -363,7 +363,6 @@ and the rest; `dns_endpoint` stays its own output) holds the GitHub variables of
 **From here on, the resources of sections 2 to 6, 8.2 and the secret containers of 8.4 are managed by OpenTofu in `envs/apps`: change the
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.
 
-
 ### Recreate one resource
 
 Use this when the resource exists but is broken or must be rebuilt (a node pool in a bad state, a service account
