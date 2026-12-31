@@ -33,7 +33,7 @@ run-name: "${{ github.event_name == 'pull_request' && format('PR #{0}: {1}', git
 # Comments and issues come from comment-plan-<root> and report-<root>, which hold no cloud credential and run no
 # tofu; the jobs with id-token: write hold no write-scoped GitHub token except actions: write on the apply jobs.
 # Never on pull_request: the planner's and the applier's WIF conditions admit only push and workflow_dispatch of
-# this repository's apply.yml on main, and the applier only the subject of its environment. Setup: docs/ci-identity-runbook.md.
+# this repository's apply.yml on main, and the applier only the subject of its environment. Setup: docs/operations/setup/ci-identity.md.
 on:
   push:
     branches: [main]
@@ -85,7 +85,7 @@ jobs:
     steps:
       - name: Explain why nothing runs
         run: |
-          echo "::notice::apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/ci-applies.md)"
+          echo "::notice::apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/deploy/ci-apply-flow.md#4-the-three-apply_mode-states)"
 
   bootstrap-reminder:
     name: Bootstrap reminder
@@ -109,8 +109,8 @@ jobs:
           # The whole list first: grep -q stops at its first match, and git would then fail on the closed pipe.
           changed="$(git diff --no-renames --name-only HEAD^1 HEAD)"
           if grep -qE '^(bootstrap|modules/(gcp-ci-applier|gcp-ci-planner|gcp-state-backend|gcp-gke-connect-role|gcp-openbao-alerts|gcp-openbao-unseal|gcp-platform-alerts|gcp-platform-backups))/' <<< "${changed}"; then
-            echo "::notice::bootstrap changed: apply by hand (docs/operations/ci-applies.md)"
-            echo "bootstrap changed: apply by hand (docs/operations/ci-applies.md)" >> "${GITHUB_STEP_SUMMARY}"
+            echo "::notice::bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)"
+            echo "bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)" >> "${GITHUB_STEP_SUMMARY}"
             echo "changed=true" >> "${GITHUB_OUTPUT}"
           fi
           if grep -qE '^(github|modules/github-repository)/' <<< "${changed}"; then
@@ -135,7 +135,7 @@ jobs:
         run: |
           pr="$(gh api "repos/${GH_REPO}/commits/${SHA}/pulls" --jq '.[0].number // empty')"
           if [[ -z "${pr}" ]]; then echo "no pull request for this commit"; exit 0; fi
-          gh pr comment "${pr}" --body "bootstrap changed: apply by hand (docs/operations/ci-applies.md)"
+          gh pr comment "${pr}" --body "bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)"
 
   plan-apps:
     name: Plan envs/apps
@@ -177,7 +177,7 @@ jobs:
           done
           if [[ "${missing}" -eq 1 ]]; then
             echo "configured=false" >> "${GITHUB_OUTPUT}"
-            echo "CI identity not configured yet; see docs/ci-identity-runbook.md" >> "${GITHUB_STEP_SUMMARY}"
+            echo "CI identity not configured yet; see docs/operations/setup/ci-identity.md" >> "${GITHUB_STEP_SUMMARY}"
           else
             echo "configured=true" >> "${GITHUB_OUTPUT}"
           fi
@@ -384,7 +384,7 @@ jobs:
           done
           if [[ "${missing}" -eq 1 ]]; then
             echo "configured=false" >> "${GITHUB_OUTPUT}"
-            echo "Production CI identity not configured yet; see docs/ci-identity-runbook.md" >> "${GITHUB_STEP_SUMMARY}"
+            echo "Production CI identity not configured yet; see docs/operations/setup/ci-identity.md#9-production-planner" >> "${GITHUB_STEP_SUMMARY}"
           else
             echo "configured=true" >> "${GITHUB_OUTPUT}"
           fi
@@ -611,7 +611,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing="${missing} ${name}"; fi
           done
           if [[ -n "${missing}" ]]; then
-            echo "::error::not configured:${missing} (GCP_APPS_APPLIER_* are secrets of the environment apply-apps); see docs/ci-identity-runbook.md"
+            echo "::error::not configured:${missing} (GCP_APPS_APPLIER_* are secrets of the environment apply-apps); see docs/operations/setup/ci-identity.md#10-the-ci-applier-environment-secrets"
             echo "Not configured:${missing}" > "${RUNNER_TEMP}/summary.md"
             exit 1
           fi
@@ -873,7 +873,7 @@ jobs:
             if [[ -z "${!name}" ]]; then missing="${missing} ${name}"; fi
           done
           if [[ -n "${missing}" ]]; then
-            echo "::error::not configured:${missing} (GCP_PROD_APPLIER_* are secrets of the environment apply-prod); see docs/ci-identity-runbook.md"
+            echo "::error::not configured:${missing} (GCP_PROD_APPLIER_* are secrets of the environment apply-prod); see docs/operations/setup/ci-identity.md#10-the-ci-applier-environment-secrets"
             echo "Not configured:${missing}" > "${RUNNER_TEMP}/summary.md"
             exit 1
           fi

@@ -50,7 +50,7 @@ Otherwise repeat both blocks for `bootstrap/prod` (replace `bootstrap` with `boo
 `terraform.tfvars` keeps working: `ci_github_owner_id` and `enable_applier` are read until 2027-01-15; rename them to
 `github_owner_id` and `applier_enabled` before then.
 
-For `github`, run `make github-apply` as in [github-settings.md](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code):
+For `github`, run `make github-apply` as in [github-settings-and-export.md](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code):
 the summary ends its count line with `, 8 to move` and lists the eight `move <from> -> <to>` lines of the table above, and nothing to add, change or destroy; type `apply`. Until then the weekly drift run reports these moves as "Drift detected in github"; the next clean run after the apply closes the issue.
 
 For `envs/apps` and `envs/prod`, CI applies after your approval. Since #75 a plan of moves and outputs is a plan with
@@ -325,7 +325,7 @@ The repositories of the move live in the organization `lodestar-platform` (`char
 | `.github` | public | the organization's profile and defaults |
 | `lodestar-platform.github.io` | public | the organization's site |
 
-Conventions, as in [ci-applies.md](deploy/ci-apply-flow.md): 🔍 read-only, ✏️ changes something, every block is followed by an
+Conventions, as in [ci-apply-flow.md](deploy/ci-apply-flow.md): 🔍 read-only, ✏️ changes something, every block is followed by an
 `Expect` line, and commands are written for zsh (braced variables, `printf`, no comments in blocks). Run them from this
 repository's root, in the terminal that loads `~/gke-setup.env` (`LODESTAR_REPO`). `gh` must not see the template's
 `GH_REPO`, so each block that calls `gh` unsets it or passes `-R`. Nothing is destroyed at any step: a destroy in any
@@ -333,7 +333,7 @@ plan is a stop.
 
 ### 0. Preconditions
 
-- L5.9 steps 2a to 2c and L4.8's acceptance are applied ([ci-applies.md, section 9](deploy/ci-apply-rollout.md#9-the-rollout)).
+- L5.9 steps 2a to 2c and L4.8's acceptance are applied ([ci-apply-rollout.md, section 9](deploy/ci-apply-rollout.md#9-the-rollout)).
 - The change that restores these inputs and members is merged to `main`, and only after L5.9 steps 2a to 2c are applied (a
   merge gate; check it below). If it was merged first, run 2a to 2c from the last commit before the merge
   (`git switch --detach <that commit>`, then `git switch main` again), where their expected counts hold. Run 2d and
@@ -352,7 +352,7 @@ export PATH="${PWD}/.tools/bin:${PATH}"
 tofu version | head -n 1
 ```
 
-Expect: the pinned OpenTofu version (as in [ci-applies.md](deploy/ci-apply-flow.md)).
+Expect: the pinned OpenTofu version (as in [ci-apply-flow.md](deploy/ci-apply-flow.md)).
 
 🔍 The restored transition is in the checkout:
 
@@ -488,7 +488,7 @@ failure is a stop.
 `rm -f bootstrap/prod/moving.tfplan`; the same expect lines.
 
 **2c. `envs/apps`, by CI.** Its secrets were set in step 1. Every change here is under `gcp-github-wif`, so the plan
-trips the `identity` and `privileged-iam` guards ([ci-applies.md, section 3](deploy/ci-apply-flow.md#3-dry-runs-and-the-allow-inputs)).
+trips the `identity` and `privileged-iam` guards ([ci-apply-flow.md, section 3](deploy/ci-apply-flow.md#3-dry-runs-and-the-allow-inputs)).
 The dry run is therefore expected to end red, listing those hits and nothing else; read them, then dispatch the real run
 with both inputs. Without them a `mode=apply` run uploads no plan.
 
@@ -515,7 +515,7 @@ The expectations below are for the CI path.
 Expect: the first run's job `Plan envs/apps` shows `Plan: 5 to add, 3 to change, 0 to destroy.` and red guard hits for
 `identity` and `privileged-iam` only (no `destroy`). The second run lists `allow_identity_change` and
 `allow_privileged_iam` as used, then waits for your approval as in
-[ci-applies.md, section 2](deploy/ci-apply-flow.md#2-approving-a-run-and-reading-the-summary); it ends with `Verify: No changes.`
+[ci-apply-flow.md, section 2](deploy/ci-apply-flow.md#2-approving-a-run-and-reading-the-summary); it ends with `Verify: No changes.`
 
 **2d. `envs/prod`, by CI,** when production is built: the same two dispatches with `root=prod`; expect the plan line of
 the table, the same guard hits (dry run red), and the approval after the real run. With `APPLY_ENABLED` at `plan` or
@@ -623,7 +623,7 @@ Expect: the run ends green (the planner's login by repository ID).
 
 🔍 A pull request whose plan job logs in, as in step 3, with `SCRATCH_REPO` in place of `LODESTAR_REPO`. Expect: `Plan
 envs/apps` is `pass`. If `APPLY_MODE` is `apply` by now, also an approved `apply.yml` run, for the applier's by-ID member:
-the harmless change of [ci-applies.md, step 4](deploy/ci-apply-rollout.md#step-4-the-first-real-run), approved as there. Expect: it
+the harmless change of [ci-apply-rollout.md, step 4](deploy/ci-apply-rollout.md#step-4-the-first-real-run), approved as there. Expect: it
 ends with `Verify: No changes.`
 
 ✏️ Rename the repository back to its name in Settings, General. A login failure above is a stop: do not transfer.

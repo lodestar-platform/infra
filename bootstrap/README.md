@@ -16,8 +16,9 @@ and `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key.
 It also holds every CI identity of this project (`ci.tf`): the read-only planner `tofu-planner`, moved here from
 `envs/apps` by the import blocks of `imports.tf`, and, with `applier_enabled = true`, the applier `tofu-applier` in its
 own pool. Their grants on the state bucket and key are made here, so no CI apply can change them. Setup and secrets:
-[`docs/ci-identity-runbook.md`](../docs/operations/setup/ci-identity.md); the CI apply flow and its rollout:
-[`docs/operations/ci-applies.md`](../docs/operations/deploy/ci-apply-flow.md).
+[`docs/operations/setup/ci-identity.md`](../docs/operations/setup/ci-identity.md); the CI apply flow and its rollout:
+[`docs/operations/deploy/ci-apply-flow.md`](../docs/operations/deploy/ci-apply-flow.md) and
+[`docs/operations/deploy/ci-apply-rollout.md`](../docs/operations/deploy/ci-apply-rollout.md).
 
 CI never applies this root. You run every command below yourself; a merge that changes it gets a reminder to.
 
@@ -59,7 +60,7 @@ The state is a plain local `terraform.tfstate` (git-ignored) until step 3.
 ## 3. Migrate the state into the bucket, encrypted
 
 The exact commands, with a proof after each step before anything is deleted, are in
-[`docs/import-runbook.md`](../docs/operations/deploy/first-import.md), section 1, "Move bootstrap's own state into the
+[`docs/operations/deploy/first-import.md`](../docs/operations/deploy/first-import.md), section 1, "Move bootstrap's own state into the
 bucket, encrypted". They write the git-ignored `bootstrap/override.tf` (the backend and the encryption
 block). The backend needs the literal bucket name, so the commands read it from the `state_bucket` output.
 Keep `override.tf`: it is the only record of the backend.

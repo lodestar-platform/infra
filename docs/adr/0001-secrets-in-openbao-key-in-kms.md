@@ -33,4 +33,4 @@ itself the right to read them. The store also exists at one cloud only, while th
 ## Links
 
 [The unseal key](../operations/setup/openbao-unseal-key.md), [the alerts](../operations/setup/openbao-alerts.md),
-[secrets](../operations/secrets.md).
+[secrets](../operations/setup/cluster-bootstrap-and-secrets.md#8-secrets).

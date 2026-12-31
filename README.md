@@ -8,7 +8,7 @@ Cloudflare edge in front of it, written in OpenTofu.
 CI validates, lints and runs mock-provider tests without cloud credentials. After a merge to `main`, `apply.yml`
 plans the changed env root, and applies exactly that plan only once the owner approves it in GitHub (see
 [Applying](#applying)). The agent that wrote this code never applies it. The bootstrap roots and imports stay by hand:
-see [`docs/import-runbook.md`](docs/operations/deploy/first-import.md).
+see [`docs/operations/deploy/first-import.md`](docs/operations/deploy/first-import.md).
 
 ## Layout
 
@@ -90,7 +90,7 @@ requests from this repository; `drift.yml` plans `main` every Monday and opens o
 per root with drift ("Drift detected in envs/apps", "Drift detected in envs/prod", "Drift detected in github") and
 closes it when a run finds no changes. Both use a read-only Workload Identity identity (`modules/gcp-ci-planner`),
 plan with `-lock=false`, never print or upload the plan, and succeed without planning until the owner
-has applied the identity and set the repository secrets: see [`docs/ci-identity-runbook.md`](docs/operations/setup/ci-identity.md).
+has applied the identity and set the repository secrets: see [`docs/operations/setup/ci-identity.md`](docs/operations/setup/ci-identity.md).
 They never apply anything; `apply.yml` (below) does, after the owner's approval.
 
 ### Provider updates
@@ -104,7 +104,7 @@ root and module.
 ## Applying
 
 `envs/apps` and `envs/prod` change through CI, once the rollout is done
-([`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md), section 9):
+([`docs/operations/deploy/ci-apply-rollout.md`](docs/operations/deploy/ci-apply-rollout.md#9-the-rollout), section 9):
 
 1. A pull request shows its plan summary (`plan.yml`). Review it and merge.
 2. On `main`, `apply.yml` plans the changed root again as the read-only planner, checks the plan against the policy
@@ -115,12 +115,12 @@ root and module.
    PR; a failure opens the issue "Apply failed in envs/<root>".
 
 Dry runs (`mode=plan`), the `allow_*` inputs, `APPLY_MODE`, failures and the rollout are in
-[`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md).
+[`docs/operations/deploy/ci-apply-flow.md`](docs/operations/deploy/ci-apply-flow.md).
 
 By hand, always: the `bootstrap/` and `bootstrap/prod/` roots (the state backend and every CI identity), imports and
-other one-off steps. [`docs/import-runbook.md`](docs/operations/deploy/first-import.md) bootstraps the state bucket once, then plans,
+other one-off steps. [`docs/operations/deploy/first-import.md`](docs/operations/deploy/first-import.md) bootstraps the state bucket once, then plans,
 reviews and applies the import of `envs/apps` (variables go in git-ignored `*.tfvars` files). Its later changes,
-such as the security baseline of [`docs/hardening-runbook.md`](docs/operations/deploy/gke-hardening.md), were applied by hand
+such as the security baseline of [`docs/operations/deploy/gke-hardening.md`](docs/operations/deploy/gke-hardening.md), were applied by hand
 before CI applies existed; those runbooks' by-hand commands stay valid until the rollout's step 4.
 
 ### Break-glass
@@ -138,7 +138,7 @@ gh variable set APPLY_MODE --body plan -R "${LODESTAR_REPO}"
 gh workflow run apply.yml -R "${LODESTAR_REPO}" -f root=apps -f mode=plan
 ```
 
-A lock left by an interrupted CI apply: [`docs/operations/ci-applies.md`](docs/operations/deploy/ci-apply-flow.md),
+A lock left by an interrupted CI apply: [`docs/operations/debug.md`](docs/operations/debug.md#7-force-unlock-break-glass),
 section 7.
 
 The step-by-step guides live in the fullstack template repository: `wiki/gke-cluster-setup.md` and

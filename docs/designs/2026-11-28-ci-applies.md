@@ -345,7 +345,7 @@ unapplied silently.
 
 - **README:** "Applying" describes the CI flow. The local apply becomes "Break-glass", and line 7's "CI never runs
   `tofu apply`" is rewritten.
-- **Runbooks** (`docs/operations/*`, `docs/production-runbook.md`, `docs/ci-identity-runbook.md`): steps that
+- **Runbooks** (`docs/operations/*`, `docs/operations/setup/production-project-and-state.md`, `docs/operations/setup/ci-identity.md`): steps that
   apply a root become "merge, then approve the run", except the bootstrap and import steps.
 - **A new runbook section:** how to approve, read the summary, use dry runs and the `allow_*` inputs, and what to do
   when apply or verify fails.

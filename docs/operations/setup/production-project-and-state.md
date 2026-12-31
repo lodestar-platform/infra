@@ -14,6 +14,9 @@ variable from `~/prod-setup.env` or a placeholder.
 
 ## How to read this runbook
 
+After the steps: [rollback and teardown notes](../teardown.md#10-rollback-and-teardown-notes) and
+[troubleshooting](../troubleshooting.md#11-troubleshooting).
+
 Marks, as in [the operations runbook](../README.md#legend): 🔍 read-only, ✏️ changes something,
 🔐 handles a secret (read with `read -rs`, never echoed, never on a command line). Every command block is followed
 by an `Expect` line. If the output differs, stop, and do what the "If it differs" line says; where there is none,

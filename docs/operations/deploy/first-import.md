@@ -340,5 +340,5 @@ Or delete the state object under the `envs/apps` prefix in the bucket. Then star
 
 ## 6. Next: the hardening change
 
-With the import accepted, continue with [`docs/hardening-runbook.md`](gke-hardening.md): the first
+With the import accepted, continue with [`gke-hardening.md`](gke-hardening.md): the first
 change to live resources (in place only).

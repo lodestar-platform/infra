@@ -68,7 +68,7 @@ Expect: this repository's root, then one JSON object (the `github_variables` out
 `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` and `dns_endpoint`. The production planner's identifiers are not here: they are
 the `bootstrap/prod` outputs `ci_workload_identity_provider` and `ci_service_account` (the secrets
 `GCP_PROD_PLANNER_WIF_PROVIDER` and `GCP_PROD_PLANNER_SA`, step 4), and the applier's are its `applier_workload_identity_provider`
-and `applier_service_account` ([ci-applies.md](../deploy/ci-apply-flow.md), rollout step 5).
+and `applier_service_account` ([ci-apply-rollout.md, step 5](../deploy/ci-apply-rollout.md#step-5-production)).
 
 ✏️ Set them in every service repository. The outputs are read once; any empty value stops the loop before a variable is set.
 

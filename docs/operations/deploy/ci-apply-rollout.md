@@ -6,7 +6,7 @@
 for that reason. A merge that touches a module the bootstrap roots call (`modules/gcp-ci-applier/`, its
 `roles/*.json` included, `modules/gcp-ci-planner/`, `modules/gcp-state-backend/`, `modules/gcp-gke-connect-role/`)
 plans the env roots (`No changes` there) but changes bootstrap. In both cases the run's summary and the merged PR get
-`bootstrap changed: apply by hand (docs/operations/ci-applies.md)`, so the change can't sit unapplied silently.
+`bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)`, so the change can't sit unapplied silently.
 
 What you do: apply it by hand, with a saved plan you have read, as in [`bootstrap/README.md`](../../../bootstrap/README.md)
 or [`bootstrap/prod/README.md`](../../../bootstrap/prod/README.md):

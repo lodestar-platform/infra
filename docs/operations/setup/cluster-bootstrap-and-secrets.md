@@ -394,7 +394,7 @@ shred -u "<path-to-the-downloaded-file>.pem"
 
 Expected: `Created version [N] of the secret [lodestar-github-key]`, and the file is gone.
 
-3. 🔍 Prove it works: run the plan workflow by hand ([ci-applies.md, manual actions](../operate.md#manual-actions)) and
+3. 🔍 Prove it works: run the plan workflow by hand ([operate.md, manual actions](../operate.md#manual-actions)) and
    check that the `plan-github` job is green.
 4. (owner) Back in the App's settings, **Delete** the old key (the list shows each key by its last characters and
    date). Then disable the previous Secret Manager version as above.

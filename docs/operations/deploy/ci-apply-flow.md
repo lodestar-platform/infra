@@ -161,7 +161,7 @@ of its service-account IAM, so it needs `allow_destroy=true`, `allow_identity_ch
 
 | Value | What a merge or a manual run does |
 | --- | --- |
-| unset, `off` or any other value | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/ci-applies.md)` |
+| unset, `off` or any other value | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/deploy/ci-apply-flow.md#4-the-three-apply_mode-states)` |
 | `plan` | the plan jobs plan, check and summarise; nothing is uploaded and no apply job runs, even with `mode=apply` |
 | `apply` | the full flow of section 1 |
 
