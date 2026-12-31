@@ -27,8 +27,6 @@ block() { cat "${MOD}"/*.tf | awk -v r="resource \"$1\" \"$2\" {" '$0 == r { on 
 google_project_iam_custom_role.bundle_upload
 google_project_iam_custom_role.velero_objects
 google_project_iam_custom_role.velero_sign
-google_project_iam_custom_role.velero_snapshots
-google_project_iam_member.this
 google_service_account.bundle
 google_service_account.velero
 google_service_account_iam_member.bundle
@@ -62,18 +60,21 @@ LIST
   done
 }
 
-@test "the runbook counts 18 resources and checks that no viewer is left on a bucket" {
-  grep -qF 'Plan: 18 to add, 0 to change, 0 to destroy.' "${RUNBOOK}"
-  grep -qF '18 to destroy' "${RUNBOOK}"
+@test "the runbook counts 16 resources and checks that no viewer is left on a bucket" {
+  grep -qF 'Plan: 16 to add, 0 to change, 0 to destroy.' "${RUNBOOK}"
+  grep -qF '16 to destroy' "${RUNBOOK}"
   grep -qF 'get-iam-policy' "${RUNBOOK}"
   grep -qF 'No line names `projectViewer`' "${RUNBOOK}"
 }
 
+@test "Velero has no right to disks or snapshots, and no grant on the project" {
+  run ! grep -nE '"compute[.]|^resource "google_project_iam_(member|binding|policy)"' "${MOD}"/*.tf
+}
+
 @test "the docs name the reach of Velero and of the CI applier" {
   for f in "${RUNBOOK}" "${MOD}/README.md"; do
-    grep -qF 'copy any disk of the project' "${f}" || { echo "${f}: disks"; return 1; }
-    grep -qF 'delete every snapshot' "${f}" || { echo "${f}: snapshots"; return 1; }
-    grep -qF 'like cluster-admin' "${f}" || { echo "${f}: the namespace"; return 1; }
+    grep -qF 'under its own identity' "${f}" || { echo "${f}: who makes the snapshots"; return 1; }
+    grep -qiF 'guard the namespace `velero`' "${f}" || { echo "${f}: the namespace"; return 1; }
     grep -qF 'soft-deleted' "${f}" || { echo "${f}: soft delete"; return 1; }
   done
   grep -qF 'CI applier' "${RUNBOOK}"
