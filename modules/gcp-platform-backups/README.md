@@ -13,18 +13,17 @@ can't work with one on Google's storage (the source is the platform plan, not th
 retention policy that is locked only with `bundle_retention_lock_enabled`, objects deleted after 90 days.
 
 **Velero's identity** (service account `velero`, used by one Kubernetes account through Workload Identity, no key).
-The permissions are those of the plugin for Velero 1.18, v1.14.x
+The permissions are those that the plugin for Velero 1.18, v1.14.x, needs for its bucket
 ([README at v1.14.5](https://github.com/velero-io/velero-plugin-for-gcp/blob/v1.14.5/README.md)), in custom roles:
 
 | Role | Bound on | Permissions |
 |---|---|---|
-| `veleroSnapshots` | the project | the ten `compute.*` ones for disks and snapshots |
 | `veleroObjects` | Velero's bucket | `storage.objects.create`, `delete`, `get`, `list` |
 | `veleroSignBlob` | the service account itself | `iam.serviceAccounts.signBlob` (signed addresses for `velero backup logs`, `download`, `describe`) |
 
-The compute grant has no IAM condition, so it reaches every disk and snapshot of the project. **Whoever takes over
-Velero can copy any disk of the project, databases and OpenBao included, also into another project,
-and can delete every snapshot.** Guard the namespace `velero` like cluster-admin.
+The README's ten `compute.*` permissions are left out: Velero takes CSI snapshots here, which Google's disk driver makes
+under its own identity. **Not tried on Google:** Part C of the platform plan proves it with a backup, a restore and an expiry.
+In the cluster Velero may still make and delete snapshot objects: guard the namespace `velero`.
 
 **Readers.** On both buckets `roles/storage.legacyBucketReader` and `roles/storage.legacyObjectReader` are bound to the
 project's owners only, which takes away the read access Google gives the project's viewers by default.

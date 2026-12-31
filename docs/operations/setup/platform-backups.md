@@ -16,9 +16,9 @@ module takes away the two read roles Google gives them on a new bucket. The CI a
 `serviceAccountUser`, so it can become both accounts, and as Velero's it reads Velero's bucket
 ([accepted risk](../ci-applier-roles.md#not-enforced-by-iam)). Velero's backups can hold Secrets.
 
-**What Velero's identity can do.** Whoever takes over Velero can copy any disk of the project, databases and OpenBao
-included, also into another project, and can delete every snapshot. Guard the namespace `velero` like cluster-admin:
-whoever may create Pods or read tokens there has these rights.
+**What Velero's identity can do.** Read, change and delete the backups in its bucket, and sign as itself. It has no right to
+disks: Google's disk driver makes the snapshots under its own identity. In the cluster Velero may still make and delete
+snapshot objects, so guard the namespace `velero`: whoever may create Pods or read tokens there has these rights.
 
 | Step | It worked when |
 |---|---|
@@ -54,8 +54,8 @@ tofu -chdir=bootstrap init -input=false
 tofu -chdir=bootstrap plan -input=false -out=platform-backups.tfplan
 ```
 
-Expected: `Plan: 18 to add, 0 to change, 0 to destroy.` All 18 are under `module.platform_backups[0]`: two buckets, two
-service accounts, four custom roles, six grants and four bindings of the read roles. The output `platform_backups` is new and sensitive. Anything else:
+Expected: `Plan: 16 to add, 0 to change, 0 to destroy.` All 16 are under `module.platform_backups[0]`: two buckets, two
+service accounts, three custom roles, five grants and four bindings of the read roles. The output `platform_backups` is new and sensitive. Anything else:
 stop.
 
 ```bash
@@ -171,7 +171,7 @@ gcloud storage rm --recursive --all-versions "gs://${VELERO_BUCKET}/**"
 gcloud storage rm --recursive --all-versions "gs://${BUCKET}/**"
 ```
 
-4. Set `platform_backups_enabled = false`, plan (18 to destroy), read it and apply. A locked bucket refuses a change to
+4. Set `platform_backups_enabled = false`, plan (16 to destroy), read it and apply. A locked bucket refuses a change to
    its lock setting, so leave `platform_backups_bundle_lock_enabled` as it is.
 5. Throw the branch away without merging it.
 

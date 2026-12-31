@@ -114,35 +114,9 @@ resource "google_service_account_iam_member" "velero" {
   member             = "serviceAccount:${var.project_id}.svc.id.goog[${var.velero_namespace}/${var.velero_service_account_name}]"
 }
 
-# The permissions of velero-plugin-for-gcp v1.14.x (Velero 1.18), from its README at tag v1.14.5.
-resource "google_project_iam_custom_role" "velero_snapshots" {
-  project = var.project_id
-  role_id = "veleroSnapshots"
-  title   = "Velero disk snapshots"
-  stage   = "GA"
-  permissions = [
-    "compute.disks.get",
-    "compute.disks.create",
-    "compute.disks.createSnapshot",
-    "compute.projects.get",
-    "compute.snapshots.get",
-    "compute.snapshots.create",
-    "compute.snapshots.useReadOnly",
-    "compute.snapshots.delete",
-    "compute.snapshots.setLabels",
-    "compute.zones.get",
-  ]
-}
-
-# No IAM condition. One is possible: a second binding could limit the disk and snapshot permissions to those two
-# resource types and leave the project and zone reads free. It would bring little, because the type matches every disk
-# and snapshot of the project, and Velero's names are not known beforehand.
-resource "google_project_iam_member" "this" {
-  project = var.project_id
-  role    = "projects/${var.project_id}/roles/${google_project_iam_custom_role.velero_snapshots.role_id}"
-  member  = local.velero_member
-}
-
+# No right to disks or snapshots: the add-on takes CSI snapshots, which Google's disk driver makes under its own identity.
+# The plugin only reads and writes the bucket. Its README (v1.14.5) lists ten compute permissions; they are for snapshots
+# that the plugin takes itself, and would let whoever takes over Velero copy any disk of the project.
 resource "google_project_iam_custom_role" "velero_objects" {
   project     = var.project_id
   role_id     = "veleroObjects"
