@@ -296,7 +296,7 @@ run "the_alerts_of_the_nightly_copies_have_switches_of_their_own" {
   command = plan
 
   variables {
-    platform_alerts_enabled                = true
+    platform_alerts_enabled               = true
     platform_alerts_velero_backup_enabled = true
     platform_alerts_deploy_bundle_enabled = true
   }

@@ -289,7 +289,7 @@ run "a_night_without_a_copy_fires_after_25_hours_for_each_schedule" {
     error_message = "each schedule is watched alone"
   }
   assert {
-    condition = tolist(google_monitoring_alert_policy.nightly["deploy_bundle_stored"].conditions[0].condition_threshold[0].aggregations[0].group_by_fields) == tolist(["resource.label.cluster_name"])
+    condition     = tolist(google_monitoring_alert_policy.nightly["deploy_bundle_stored"].conditions[0].condition_threshold[0].aggregations[0].group_by_fields) == tolist(["resource.label.cluster_name"])
     error_message = "one bundle a night, summed per cluster"
   }
   assert {
