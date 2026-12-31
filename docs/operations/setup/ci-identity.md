@@ -76,12 +76,12 @@ Expect: `true` for each repository, then `org template: none` (the organization 
 ```bash
 source ~/gke-setup.env
 unset GH_REPO
-export LODESTAR_REPO="${GH_OWNER}/lodestar-infra"
+export LODESTAR_REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 export LODESTAR_REPO_ID="$(gh api "repos/${LODESTAR_REPO}" --jq .id)"
 printf '%s\n' "${LODESTAR_REPO_ID}"
 ```
 
-Expect: one number.
+Expect: one number. Run it in the checkout of this repository: the first line asks GitHub for its name, `lodestar-platform/infra`.
 
 Save them:
 

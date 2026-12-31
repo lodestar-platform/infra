@@ -128,7 +128,7 @@ Expect: empty output (the plan enables it), or the name when it is already on. B
 
 ```bash
 unset GH_REPO
-export LODESTAR_REPO="${GH_OWNER}/lodestar-infra"
+export LODESTAR_REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 export LODESTAR_REPO_ID="$(gh api "repos/${LODESTAR_REPO}" --jq .id)"
 printf '%s\n' "${LODESTAR_REPO_ID}"
 ```

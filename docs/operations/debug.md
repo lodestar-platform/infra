@@ -60,7 +60,8 @@ unset GH_REPO
 gh run list --workflow apply.yml -R "${LODESTAR_REPO}" --status in_progress
 ```
 
-Expect: no runs listed. If one is listed, wait for it or cancel it first.
+Expect: no runs listed. If one is listed, wait for it or cancel it first. Approve no waiting run until the lock is free. The
+steps of [break-glass](../../README.md#break-glass) are for an apply by hand; an unlock doesn't need them.
 
 🔍 Read the lock id. The CI log never shows it (only error headlines are published), so take it from a local plan
 with your own login:
