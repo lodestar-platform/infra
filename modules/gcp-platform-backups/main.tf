@@ -6,6 +6,7 @@ locals {
 
 # No retention policy and no lock on this bucket: Velero can't work with one on Google's storage (platform plan).
 resource "google_storage_bucket" "velero" {
+  # checkov:skip=CKV_GCP_62: access logs need a third bucket (more to protect and pay for); Cloud Audit Logs data access can be enabled on the project instead.
   name                        = "${var.project_id}-velero"
   project                     = var.project_id
   location                    = var.region
@@ -20,6 +21,11 @@ resource "google_storage_bucket" "velero" {
 
   versioning {
     enabled = true
+  }
+
+  # Velero may delete old versions, but not what is soft-deleted: that stays for 30 days, and is paid for.
+  soft_delete_policy {
+    retention_duration_seconds = 30 * 24 * 60 * 60
   }
 
   lifecycle_rule {
@@ -37,6 +43,7 @@ resource "google_storage_bucket" "velero" {
 }
 
 resource "google_storage_bucket" "bundle" {
+  # checkov:skip=CKV_GCP_62: access logs need a third bucket (more to protect and pay for); Cloud Audit Logs data access can be enabled on the project instead.
   name                        = "${var.project_id}-deploy-bundle"
   project                     = var.project_id
   location                    = var.region
@@ -71,6 +78,25 @@ resource "google_storage_bucket" "bundle" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# Google gives a new bucket's two legacy read roles to the project's viewers too, and the CI planner is one. These
+# bindings leave them to the owners alone: backups can hold Secrets.
+resource "google_storage_bucket_iam_binding" "velero_readers" {
+  for_each = toset(["roles/storage.legacyBucketReader", "roles/storage.legacyObjectReader"])
+
+  bucket  = google_storage_bucket.velero.name
+  role    = each.key
+  members = ["projectOwner:${var.project_id}"]
+}
+
+# The same for the bundle bucket.
+resource "google_storage_bucket_iam_binding" "bundle_readers" {
+  for_each = toset(["roles/storage.legacyBucketReader", "roles/storage.legacyObjectReader"])
+
+  bucket  = google_storage_bucket.bundle.name
+  role    = each.key
+  members = ["projectOwner:${var.project_id}"]
 }
 
 # --- Velero ---
@@ -108,8 +134,9 @@ resource "google_project_iam_custom_role" "velero_snapshots" {
   ]
 }
 
-# No IAM condition: Velero's disks and snapshots have names that are not known beforehand, and the role also reads
-# the project and the zones, which a condition on disks and snapshots would deny.
+# No IAM condition. One is possible: a second binding could limit the disk and snapshot permissions to those two
+# resource types and leave the project and zone reads free. It would bring little, because the type matches every disk
+# and snapshot of the project, and Velero's names are not known beforehand.
 resource "google_project_iam_member" "this" {
   project = var.project_id
   role    = "projects/${var.project_id}/roles/${google_project_iam_custom_role.velero_snapshots.role_id}"

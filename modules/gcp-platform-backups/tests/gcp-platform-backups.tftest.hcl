@@ -184,3 +184,29 @@ run "a_name_that_could_widen_the_member_is_rejected" {
 
   expect_failures = [var.velero_service_account_name, var.bundle_namespace, var.bundle_service_account_name]
 }
+
+run "only_the_projects_owners_keep_the_legacy_read_roles" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(google_storage_bucket_iam_binding.velero_readers)) == toset(["roles/storage.legacyBucketReader", "roles/storage.legacyObjectReader"]) && toset(keys(google_storage_bucket_iam_binding.bundle_readers)) == toset(["roles/storage.legacyBucketReader", "roles/storage.legacyObjectReader"])
+    error_message = "both legacy read roles of both buckets"
+  }
+  assert {
+    condition     = alltrue([for r, b in google_storage_bucket_iam_binding.velero_readers : b.role == r && b.bucket == "your-project-id-velero" && b.members == toset(["projectOwner:your-project-id"])])
+    error_message = "Velero's bucket: the owners only, no viewer"
+  }
+  assert {
+    condition     = alltrue([for r, b in google_storage_bucket_iam_binding.bundle_readers : b.role == r && b.bucket == "your-project-id-deploy-bundle" && b.members == toset(["projectOwner:your-project-id"])])
+    error_message = "the bundle bucket: the owners only, no viewer"
+  }
+}
+
+run "what_velero_deletes_stays_recoverable_for_30_days" {
+  command = plan
+
+  assert {
+    condition     = google_storage_bucket.velero.soft_delete_policy[0].retention_duration_seconds == 2592000
+    error_message = "soft delete of 30 days on Velero's bucket"
+  }
+}

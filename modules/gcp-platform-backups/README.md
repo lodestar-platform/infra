@@ -5,7 +5,8 @@ off by default; how to turn it on, restore and remove it:
 [docs/operations/setup/platform-backups.md](../../docs/operations/setup/platform-backups.md).
 
 **Velero's bucket** (`<project>-velero`): uniform access, no public access, versions on, non-current versions deleted
-after 30 days, Google's default soft delete and encryption, `prevent_destroy`. No retention policy or lock: Velero
+after 30 days, soft delete of 30 days (Velero may delete old versions, but not what is soft-deleted; that storage is
+paid for), Google's default encryption, `prevent_destroy`. No retention policy or lock: Velero
 can't work with one on Google's storage (the source is the platform plan, not the plugin's README).
 
 **Bundle bucket** (`<project>-deploy-bundle`): the same access rules and `prevent_destroy`, versions on, a 30-day
@@ -21,7 +22,12 @@ The permissions are those of the plugin for Velero 1.18, v1.14.x
 | `veleroObjects` | Velero's bucket | `storage.objects.create`, `delete`, `get`, `list` |
 | `veleroSignBlob` | the service account itself | `iam.serviceAccounts.signBlob` (signed addresses for `velero backup logs`, `download`, `describe`) |
 
-The compute grant has no IAM condition, so it reaches every disk and snapshot of the project.
+The compute grant has no IAM condition, so it reaches every disk and snapshot of the project. **Whoever takes over
+Velero can copy any disk of the project, databases and OpenBao included, also into another project,
+and can delete every snapshot.** Guard the namespace `velero` like cluster-admin.
+
+**Readers.** On both buckets `roles/storage.legacyBucketReader` and `roles/storage.legacyObjectReader` are bound to the
+project's owners only, which takes away the read access Google gives the project's viewers by default.
 
 **Bundle identity** (service account `deploy-bundle`): `deployBundleUpload` (`storage.objects.create` only) on the
 bundle bucket. It can't read, list, delete or overwrite, so the upload must be one plain create request.

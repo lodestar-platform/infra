@@ -11,9 +11,14 @@ them. They are off until you set `platform_backups_enabled`.
 
 The Kubernetes accounts and their jobs do not exist yet. Until then nothing writes to the buckets.
 
-**Who can read them.** Project owners and editors. Google also gives a new bucket's read roles to the project's viewers
-by default, and the CI planner is a viewer. Velero's backups can hold Secrets: decide before the first backup whether
-that is acceptable.
+**Who can read them.** Project owners and editors. The project's viewers, the CI planner among them, can't: the
+module takes away the two read roles Google gives them on a new bucket. The CI applier holds `serviceAccountAdmin` and
+`serviceAccountUser`, so it can become both accounts, and as Velero's it reads Velero's bucket
+([accepted risk](../ci-applier-roles.md#not-enforced-by-iam)). Velero's backups can hold Secrets.
+
+**What Velero's identity can do.** Whoever takes over Velero can copy any disk of the project, databases and OpenBao
+included, also into another project, and can delete every snapshot. Guard the namespace `velero` like cluster-admin:
+whoever may create Pods or read tokens there has these rights.
 
 | Step | It worked when |
 |---|---|
@@ -49,8 +54,8 @@ tofu -chdir=bootstrap init -input=false
 tofu -chdir=bootstrap plan -input=false -out=platform-backups.tfplan
 ```
 
-Expected: `Plan: 14 to add, 0 to change, 0 to destroy.` All 14 are under `module.platform_backups[0]`: two buckets, two
-service accounts, four custom roles and six grants. The output `platform_backups` is new and sensitive. Anything else:
+Expected: `Plan: 18 to add, 0 to change, 0 to destroy.` All 18 are under `module.platform_backups[0]`: two buckets, two
+service accounts, four custom roles, six grants and four bindings of the read roles. The output `platform_backups` is new and sensitive. Anything else:
 stop.
 
 ```bash
@@ -63,6 +68,18 @@ Expected: the last plan says `No changes.`
 
 The bundle bucket has versions and a retention policy. If Google refuses that pair when it creates the bucket, stop and
 change the module: no mock test can show it.
+
+Check that no viewer is left on either bucket. This check has not been run against a real bucket:
+
+```bash
+for B in $(tofu -chdir=bootstrap output -json platform_backups | jq -r '.velero_bucket, .bundle_bucket'); do
+  gcloud storage buckets get-iam-policy "gs://${B}" --format=json | jq -r '.bindings[] | .role + " " + (.members | join(","))'
+done
+```
+
+Expected, for each bucket: `roles/storage.legacyBucketReader` and `roles/storage.legacyObjectReader` with
+`projectOwner:` and the project only; the two legacy owner roles with `projectEditor:` and `projectOwner:`; and the one
+role of its writer. No line names `projectViewer`.
 
 The names and addresses that `deploy` needs as private inputs. They are printed to your terminal: do not paste them into
 an issue or a pull request.
@@ -94,12 +111,36 @@ BUCKET="$(tofu -chdir=bootstrap output -json platform_backups | jq -r .bundle_bu
 gcloud storage ls -l "gs://${BUCKET}/"
 ```
 
-Copy the newest one and clone from it:
+Copy the newest one, verify it and clone from it:
 
 ```bash
 OBJECT="paste-the-object-name-here"
-gcloud storage cp "gs://${BUCKET}/${OBJECT}" deploy.bundle
-git clone deploy.bundle deploy-restored
+RESTORE="$(mktemp -d)"
+gcloud storage cp "gs://${BUCKET}/${OBJECT}" "${RESTORE}/deploy.bundle"
+git bundle verify "${RESTORE}/deploy.bundle"
+git clone "${RESTORE}/deploy.bundle" "${RESTORE}/deploy"
+git -C "${RESTORE}/deploy" log -1 --format='%H %G? %cI %s'
+```
+
+**Do not trust the newest bundle for being newest.** The job's account can't change an object, but whoever takes it over
+can add a false, newer one. Before you use the clone, compare its tip with a commit you know from elsewhere (GitHub, an
+old clone, the revision Argo CD runs), or check a valid signature on it (`G` in the second column, or
+`git verify-commit`).
+
+A deleted or overwritten object can be listed and brought back for a while (not run). Old versions, then what is only
+soft-deleted:
+
+```bash
+gcloud storage ls --all-versions "gs://${BUCKET}/**"
+gcloud storage ls --soft-deleted "gs://${BUCKET}/**"
+```
+
+Copy an old version with `gcloud storage cp` and its name with `#` and the generation number. Bring back a soft-deleted
+one with its generation from the second list:
+
+```bash
+GENERATION="paste-the-generation-here"
+gcloud storage restore "gs://${BUCKET}/${OBJECT}#${GENERATION}"
 ```
 
 ## 5. What they cost
@@ -109,16 +150,17 @@ Prices: <https://cloud.google.com/storage/pricing> and <https://cloud.google.com
 
 | What | Stored size, roughly |
 |---|---|
-| Velero's bucket | size of one backup times the backups Velero keeps, plus what was deleted in the last 30 days (old versions) and in the soft delete window |
+| Velero's bucket | size of one backup times the backups Velero keeps, plus old versions (30 days), plus what is soft-deleted (another 30 days, paid for like any other) |
 | Bundle bucket | size of one bundle times 90 nights, plus the soft delete window |
 | Disk snapshots | the used blocks of the disks, then only what changed |
 
 ## 6. Take them away again
 
-Both buckets carry `prevent_destroy`, so switching off alone makes the plan fail. That is on purpose.
+Both buckets carry `prevent_destroy`, so switching off alone makes the plan fail. That is on purpose. It is lifted as
+in [teardown](../teardown.md#lifting-prevent_destroy-owner): on a local branch (never merged).
 
 1. Stop Velero and the nightly job, and delete Velero's backups with Velero, so that its disk snapshots go too.
-2. In a pull request, remove both `prevent_destroy` lines from `modules/gcp-platform-backups/main.tf`.
+2. On a local branch (never merged), remove both `prevent_destroy` lines from `modules/gcp-platform-backups/main.tf`.
 3. Empty the buckets. An unlocked retention must go first. A locked one can't: wait until the last object is 30 days old.
 
 ```bash
@@ -129,8 +171,10 @@ gcloud storage rm --recursive --all-versions "gs://${VELERO_BUCKET}/**"
 gcloud storage rm --recursive --all-versions "gs://${BUCKET}/**"
 ```
 
-4. Set `platform_backups_enabled = false`, plan (14 to destroy) and apply. A locked bucket refuses a change to its
-   lock setting, so leave `platform_backups_bundle_lock_enabled` as it is.
+4. Set `platform_backups_enabled = false`, plan (18 to destroy), read it and apply. A locked bucket refuses a change to
+   its lock setting, so leave `platform_backups_bundle_lock_enabled` as it is.
+5. Throw the branch away without merging it.
 
-Google keeps the name of a deleted custom role reserved for some weeks. Switching on again in that time needs the role
-undeleted (`gcloud iam roles undelete`) and imported.
+**The custom roles.** A deleted role can be undeleted for 7 days only, and its name can stay blocked longer. Within
+those 7 days, switching on again brings the role back by itself when it is created (the provider's behaviour, not tried
+here). Afterwards wait, or give it another `role_id` in the module.
