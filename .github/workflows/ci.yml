@@ -59,7 +59,7 @@ jobs:
         with:
           enable-cache: false
       - run: make tools
-      - run: make scripts-lint names-check docs-check
+      - run: make scripts-lint names-check docs-check docs-style-check
 
   # The basic checks that every repository of the organization has: secrets, workflows, new dependencies
   # (lodestar-platform/pipelines, docs/README.md, "The baseline"). A pull request cannot weaken them.

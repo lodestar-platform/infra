@@ -18,7 +18,7 @@ ifneq ($(filter 1 true yes on,$(V)),)
 export INFRA_VERBOSE := 1
 endif
 
-.PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check docs-check registry-check github-init github-apply check
+.PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check docs-check docs-style-check registry-check github-init github-apply check
 
 help:
 	@printf 'Available Makefile commands:\n'
@@ -36,10 +36,11 @@ help:
 	  actions-check "actionlint and zizmor (offline) over .github/" \
 	  names-check "Fail on the names that break NAMING.md (V=1: print each git read as a ▷ line)" \
 	  docs-check "Check the Markdown pages (tools/docs-check.json) and that the copied checker is unedited" \
+	  docs-style-check "Check how the Markdown pages are written (markdownlint, in a container; needs Docker)" \
 	  registry-check "Check the project registry (registry/projects/): schema, unique names, no identifiers" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
 	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN; V=1: print each read as a ▷ line)" \
-	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check, docs-check, registry-check"
+	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check, docs-check, docs-style-check, registry-check"
 
 # make tools DRY_RUN=1 passes --dry-run to scripts/tools.sh.
 tools:
@@ -116,6 +117,15 @@ docs-check:
 	@python3 -I tools/naming_copy.py check tools/naming_copy.py
 	@python3 -I tools/docs_check.py
 
+# markdownlint-cli2 v0.25.0. Nothing updates this pin by itself: take the digest of the new version from Docker Hub.
+MARKDOWNLINT_IMAGE := davidanson/markdownlint-cli2@sha256:b08223e17462fa15145e5ec429cd965cda4f9bc006ead6cd4dacc7de1a4edb06
+
+# The container reads the checkout and nothing else: no network, no write access, no rights.
+docs-style-check:
+	@command -v docker >/dev/null || { echo "docs-style-check needs Docker" >&2; exit 127; }
+	@docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+	  -v "$(CURDIR):/workdir:ro" $(MARKDOWNLINT_IMAGE) '**/*.md'
+
 # The Python of the pinned checkov: its hash-pinned requirements hold PyYAML and jsonschema.
 registry-check:
 	@.tools/uv-tools/checkov/bin/python -I scripts/registry_check.py
@@ -128,7 +138,7 @@ github-apply:
 	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@scripts/github-apply.sh
 
-check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check docs-check registry-check
+check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check docs-check docs-style-check registry-check
 
 # Old target names, kept as aliases until 2027-01-15: warn on stderr, then run the new target.
 define alias
