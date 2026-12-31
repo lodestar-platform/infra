@@ -133,7 +133,7 @@ Expect: the job `Plan envs/apps` succeeds and its summary starts `Mode: plan`; w
 `Plan: 0 to add, 0 to change, 0 to destroy, 0 to replace.` and `No changes.`. No apply job starts. Use `root=prod` for
 production.
 
-**The guards** fail the plan job, before any approval, when the plan contains (`scripts/ci-plan-policy.sh`):
+**The guards** run in `apply.yml` only, not in a pull request's plan. They fail the plan job, before any approval, when the plan contains (`scripts/ci-plan-policy.sh`):
 
 | Guard | Fires on | Passes only with |
 | --- | --- | --- |

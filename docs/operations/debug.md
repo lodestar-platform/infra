@@ -49,6 +49,9 @@ the environment secrets are missing: set them (rollout step 2d, or 5 for prod), 
 A job that timed out or was cancelled mid-apply can leave the state lock held. Every later plan and apply of that
 root then fails with `Error acquiring the state lock`. Unlock it by hand, and only when no run is applying.
 
+You need [what every command by hand needs](README.md#before-a-command-by-hand). For production, source `~/prod-setup.env`
+instead of `~/gke-setup.env`, and write `envs/prod`.
+
 🔍 No apply run is in progress:
 
 ```bash

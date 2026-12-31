@@ -30,6 +30,9 @@ environments:
     secret_store: openbao
 ```
 
+That is a managed project. A watched one has no `image_rules` and no `secret_store`:
+[`fullstack-template.yaml`](projects/fullstack-template.yaml).
+
 | Field | Meaning |
 |---|---|
 | `name` | equal to the file's name; lowercase, digits and `-`, at most 40 characters; not `argocd`, `default`, `platform` or `root` |
@@ -58,11 +61,11 @@ can be below another's.
 
 ## Add a project
 
-1. Write `registry/projects/<name>.yaml`. Start with `mode: watch` for a project that runs already.
-2. Run `make registry-check`. Expect: `registry: N entries, no problem`.
+1. On a branch, write `registry/projects/<name>.yaml`. Start with `mode: watch` for a project that runs already.
+2. Run `make tools` once, then `make registry-check`. Expect: `registry: N entries, no problem`.
 3. Open a pull request. CI runs the same check; no plan and no apply follows the merge.
 4. After the merge, whoever signs for the cluster renders and signs the next state of `deploy`; its guide is
-   `docs/operations/platform-change.md` there, "A project joins or leaves". A `managed` project also needs its private values there.
+   [A project joins or leaves](https://github.com/lodestar-platform/deploy/blob/main/docs/operations/deploy/platform-change.md#a-project-joins-or-leaves) (a private repository). A `managed` project also needs its private values there.
 
 ## Fields of the design that are left out
 

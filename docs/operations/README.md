@@ -130,6 +130,26 @@ A block with several marks changes things in the order shown.
 - **Never commit** the env file, anything in `~/platform-config`, `*.tfvars`, `override.tf` or `*.tfplan`.
   The `.gitignore` already covers the last three.
 
+### Before a command by hand
+
+Every `tofu` command on your own computer needs an up-to-date `main`, the pinned tools, a login, and three files that Git
+does not hold. 🔍 Look:
+
+```bash
+cd ~/Documents/projects/k8s/repo/lodestar-infra
+git switch main && git pull --ff-only
+make tools
+export PATH="${PWD}/.tools/bin:${PATH}"
+gcloud auth application-default print-access-token > /dev/null && printf 'login ok\n'
+ls bootstrap/override.tf bootstrap/terraform.tfvars envs/apps/terraform.tfvars
+```
+
+Expect: `login ok`, then the three names. No login: `gcloud auth application-default login`. `bootstrap/override.tf` missing:
+`cp ~/platform-config/bootstrap-override.tf bootstrap/override.tf`; it says where the state is, and without it OpenTofu starts
+from an empty one. A `terraform.tfvars` missing: write it again from the `terraform.tfvars.example` beside it. Until all three are there, plan
+nothing. Production has its own files under `bootstrap/prod/` and `envs/prod/`, and its own terminal
+([production](setup/production-project-and-state.md)).
+
 ### The env file and the private folder
 
 `~/gke-setup.env` is a shell file of `export` lines, written once and loaded with `source ~/gke-setup.env`.
