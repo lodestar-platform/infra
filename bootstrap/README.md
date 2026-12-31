@@ -108,6 +108,11 @@ no `retention_policy`. An object under `bootstrap/` in the bucket should not be 
 With `openbao_alerts_enabled = true` (default `false`) it also calls `modules/gcp-openbao-alerts`:
 [`docs/operations/setup/openbao-alerts.md`](../docs/operations/setup/openbao-alerts.md).
 
+## The platform alerts
+
+With `platform_alerts_enabled = true` (default `false`) `alerts.tf` calls `modules/gcp-platform-alerts`:
+[`docs/operations/setup/platform-alerts.md`](../docs/operations/setup/platform-alerts.md).
+
 ## The platform backups
 
 With `platform_backups_enabled = true` (default `false`) `backups.tf` calls `modules/gcp-platform-backups`: the buckets for
