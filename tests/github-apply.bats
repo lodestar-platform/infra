@@ -275,7 +275,7 @@ JSON
   run_apply_tty destroy
   [ "${status}" -eq 3 ]
   grep -qx 'Policy: hit; nothing was applied\.' <<<"${output}"
-  grep -qxF 'A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md).' <<<"${output}"
+  grep -qxF 'A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/setup/github-settings-and-export.md#apply-and-check-the-settings-as-code).' <<<"${output}"
   run ! grep -q ' apply ' "${TOFU_LOG}"
 }
 

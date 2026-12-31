@@ -1,11 +1,16 @@
 # GKE hardening
 
+- **When:** once, after the import; a later run repeats the same steps for a change by hand.
+- **Before you start:** [the import](state-import-apply.md) with `No changes.`
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 12. OpenTofu: GKE hardening
 
 Run from: this repository's root, in the terminal of section 11 (or re-source the env file and set the `PATH`).
 Goal: the first change to live resources after the import, all in place: Secrets encrypted with a Cloud KMS
 key, new RBAC bindings to the all-users groups (`system:authenticated`, `system:unauthenticated`) refused, VPC flow logs, and Data Access audit logs for the container
-API. The detail and the acceptance rules are in [`hardening-runbook.md`](gke-hardening.md); this is the
+API. The detail and the acceptance rules are in [the security baseline below](#hardening-runbook-the-gke-security-baseline-task-l14); this is the
 command sequence as it was run.
 
 ### 12.1 Plan, and the two checks
@@ -96,11 +101,11 @@ key or ring (`prevent_destroy`).
 History: since task L5.3 the planner lives in `bootstrap/`, not in `envs/apps`, so this section is the record of the
 2026-11-27 run and no longer matches the code (`envs/apps` has no `ci_*` variables and no `CI_*` outputs). The live
 planner moves by [CI applies, rollout step 2](ci-apply-rollout.md#step-2-the-apps-project-by-hand); a new setup follows
-[`ci-identity-runbook.md`](../setup/ci-identity.md).
+[`ci-identity.md`](../setup/ci-identity.md).
 
 Run from: this repository's root, in the terminal of section 11. Goal: a read-only, keyless identity so that pull
 requests show a plan summary and a weekly run plans `main` against the live project. The reasons, the limits of
-the identity and the rollback are in [`ci-identity-runbook.md`](../setup/ci-identity.md); this is the command
+the identity and the rollback are in [`ci-identity.md`](../setup/ci-identity.md); this is the command
 sequence as it was run.
 
 **Cloud Billing pre-check.** The identity reads the billing account, and the provider bills such calls to the
@@ -179,7 +184,7 @@ Expect: `Apply complete! Resources: 12 added, 0 changed, 0 destroyed.` then `No 
 
 As run, the first two lines read the `envs/apps` outputs `CI_WIF_PROVIDER` and `CI_SERVICE_ACCOUNT`. Phase 5 moved the
 planner to `bootstrap/` and removed those outputs, so the lines now read `bootstrap`'s `ci_workload_identity_provider`
-and `ci_service_account` ([ci-identity-runbook.md](../setup/ci-identity.md)).
+and `ci_service_account` ([ci-identity.md](../setup/ci-identity.md)).
 
 🔐 Each value goes from OpenTofu's output or `terraform.tfvars` straight into `gh`; nothing is printed.
 

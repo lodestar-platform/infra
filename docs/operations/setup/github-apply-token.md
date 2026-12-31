@@ -1,5 +1,10 @@
 # Make the token for a GitHub apply
 
+- **When:** before each `make github-apply`: the token lives for one day.
+- **Before you start:** a GitHub account that owns the organization.
+- **How long:** not measured.
+- **Who:** the owner.
+
 `make github-apply` changes the organization's GitHub settings with a token that only you make. It is a fine-grained
 personal access token, limited to the organization, that lives for one day.
 

@@ -1,5 +1,10 @@
 # Production: envs/prod, the planner secrets and cluster access
 
+- **When:** after the production project and its state exist.
+- **Before you start:** [production: the project and its state](production-project-and-state.md) and the production terminal.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 3. `envs/prod`: plan, apply, "No changes"
 
 Why: this creates everything else in the production project, from scratch (nothing is imported), in an explicit

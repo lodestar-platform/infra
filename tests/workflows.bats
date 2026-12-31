@@ -324,7 +324,7 @@ tfvars() { grep -E '^ +TF_VAR_[a-z_]+: ' <<<"$1" | sed 's/^ *//' | sort -u; }
   b="$(job "${A}" bootstrap-reminder)"
   grep -qF "github.event_name == 'push'" <<<"$(job_if "${b}")"
   grep -qF "grep -qE '^(bootstrap|modules/(" <<<"${b}"
-  grep -q '::notice::bootstrap changed: apply by hand (docs/operations/ci-applies.md)' <<<"${b}"
+  grep -q '::notice::bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)' <<<"${b}"
   grep -q 'GITHUB_STEP_SUMMARY' <<<"${b}"
   run ! grep -qE 'auth@|tofu|gh ' <<<"${b}"
 }
@@ -372,7 +372,7 @@ run_block() { step "$1" "$2" | awk '/^        run: \|$/ {on=1; next} on' | sed '
   b="$(job "${A}" comment-bootstrap)"
   grep -qx '    needs: bootstrap-reminder' <<<"${b}"
   grep -qF "needs.bootstrap-reminder.outputs.changed == 'true'" <<<"$(job_if "${b}")"
-  grep -q 'gh pr comment "${pr}" --body "bootstrap changed: apply by hand (docs/operations/ci-applies.md)"' <<<"${b}"
+  grep -q 'gh pr comment "${pr}" --body "bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)"' <<<"${b}"
   grep -q 'echo "changed=true" >> "${GITHUB_OUTPUT}"' <<<"$(job "${A}" bootstrap-reminder)"
 }
 

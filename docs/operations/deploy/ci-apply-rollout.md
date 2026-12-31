@@ -1,12 +1,17 @@
 # CI applies: the rollout
 
+- **When:** to switch CI applies on, and after a merge that changes `bootstrap/`.
+- **Before you start:** [the CI apply flow](ci-apply-flow.md), and the pinned tools.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 8. The bootstrap reminder
 
 `bootstrap/` and `bootstrap/prod/` are never applied from CI. A merge that touches `bootstrap/**` plans no env root
 for that reason. A merge that touches a module the bootstrap roots call (`modules/gcp-ci-applier/`, its
 `roles/*.json` included, `modules/gcp-ci-planner/`, `modules/gcp-state-backend/`, `modules/gcp-gke-connect-role/`)
 plans the env roots (`No changes` there) but changes bootstrap. In both cases the run's summary and the merged PR get
-`bootstrap changed: apply by hand (docs/operations/ci-applies.md)`, so the change can't sit unapplied silently.
+`bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)`, so the change can't sit unapplied silently.
 
 What you do: apply it by hand, with a saved plan you have read, as in [`bootstrap/README.md`](../../../bootstrap/README.md)
 or [`bootstrap/prod/README.md`](../../../bootstrap/prod/README.md):
@@ -148,7 +153,7 @@ tofu -chdir=envs/apps plan
 
 Expect: `Apply complete! Resources: 0 added, 0 changed, 0 destroyed, 10 forgotten.`, then `No changes.`
 
-Removed secrets: `TF_CI_GITHUB_REPOSITORY`, `TF_CI_SUB_CLAIM_PREFIX`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The transition was removed and applied on 2026-12-06, so the masks for the old subjects are gone from the workflows; the owner deletes the five secrets as in [moving-repositories.md, section 10](../operate.md#10-after-the-transition-is-removed). No output holds the infra repository's ID any more (its identities live in `bootstrap/`, applied by hand), so `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow and the owner can delete it: `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`.
+Removed secrets: `TF_CI_GITHUB_REPOSITORY`, `TF_CI_SUB_CLAIM_PREFIX`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The transition was removed and applied on 2026-12-06, so the masks for the old subjects are gone from the workflows; the owner has deleted those that were set (looked up on 2026-12-31). No output holds the infra repository's ID any more (its identities live in `bootstrap/`, applied by hand), so `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow and the owner can delete it: `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`.
 
 **2c. `bootstrap/`, the new parts.** The applier (its own pool `github-infra-apply`, the service account
 `tofu-applier`, and its conditioned grants) and the planner's provider condition extended to admit `apply.yml` on

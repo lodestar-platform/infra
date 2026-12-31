@@ -1,5 +1,10 @@
 # Production: add-ons and verification
 
+- **When:** after `envs/prod` is applied.
+- **Before you start:** [production: envs/prod](production-envs-prod.md) and a clone of the template.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 6. Add-ons
 
 Run from the template root (your clone of the fullstack template) with `source ~/prod-setup.env` and

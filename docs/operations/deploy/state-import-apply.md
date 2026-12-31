@@ -1,10 +1,15 @@
 # OpenTofu: state, import and apply
 
+- **When:** to build the state backend, to import, and to apply by hand when CI can't.
+- **Before you start:** ADC and the quota project, the tools and the live export (sections 1, 2 and 10).
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 11. OpenTofu: state, import, apply
 
 Run from: this repository's root. Needs: ADC and the quota project (2.5), the tools (1.2), and the live export
 (section 10). Every command here is run by hand. Since Phase 5, CI applies `envs/apps` and `envs/prod` after the
-owner's approval, as `tofu-applier` ([ci-applies.md](ci-apply-flow.md)); `bootstrap/` and `bootstrap/prod/` are only
+owner's approval, as `tofu-applier` ([ci-apply-flow.md](ci-apply-flow.md)); `bootstrap/` and `bootstrap/prod/` are only
 ever applied by hand, and the commands here stay valid for break-glass and for the bootstrap roots.
 
 Concepts:
@@ -358,7 +363,6 @@ and the rest; `dns_endpoint` stays its own output) holds the GitHub variables of
 **From here on, the resources of sections 2 to 6, 8.2 and the secret containers of 8.4 are managed by OpenTofu in `envs/apps`: change the
 code and plan; do not change them by hand.** A manual change shows up as drift in the next `plan`.
 
-
 ### Recreate one resource
 
 Use this when the resource exists but is broken or must be rebuilt (a node pool in a bad state, a service account
@@ -389,7 +393,7 @@ tofu -chdir=envs/apps plan
 
 Expected: the plan says `Plan: 1 to add, 0 to change, 1 to destroy.` for the address, plus whatever depends on it, and
 nothing else. After the apply, the last plan says `No changes.` For `envs/apps` and `envs/prod` an apply from your
-terminal is break-glass: CI is the normal route ([ci-applies.md](ci-apply-flow.md)). Do not use `-replace` on the state
+terminal is break-glass: CI is the normal route ([ci-apply-flow.md](ci-apply-flow.md)). Do not use `-replace` on the state
 bucket, the KMS key or a cluster that holds data you cannot rebuild.
 
 ### Restore state from an earlier object version
@@ -410,7 +414,7 @@ cannot decrypt anything: that state is lost.
 
 The object path is `<prefix>/default.tfstate` in the state bucket. The prefix is `bootstrap` for `bootstrap/`
 (from its `override.tf`), and `state_prefix` in the `terraform.tfvars` of the other roots. The lock object next to it is
-`default.tflock`: check no lock is held (`ci-applies.md`, section 7) before you copy.
+`default.tflock`: check no lock is held ([debug.md](../debug.md#7-force-unlock-break-glass), section 7) before you copy.
 
 🔍 List the versions of the object. Each line ends with `#<generation>`.
 
@@ -442,7 +446,7 @@ tofu -chdir=envs/apps plan
 
 Expected: `init` reads the backend without a decryption error, and the plan says `No changes.` Anything else means the
 restored state is older or newer than the real infrastructure: read the plan, pick a different generation, or
-`import` what is missing ([import-runbook.md](first-import.md)). Delete the `default.tfstate.damaged` copy only
+`import` what is missing ([first-import.md](first-import.md)). Delete the `default.tfstate.damaged` copy only
 when you are done with it: `gcloud storage rm "gs://<state-bucket>/<prefix>/default.tfstate.damaged"`.
 
 ---

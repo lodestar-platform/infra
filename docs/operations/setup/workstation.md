@@ -1,5 +1,10 @@
 # Workstation setup
 
+- **When:** once on each computer you run these commands from.
+- **Before you start:** a Debian or Ubuntu computer where you may use `sudo`, and accounts for Google Cloud and GitHub.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 1. Workstation setup
 
 Run from: anywhere. Goal: every tool is present and prints a version.
@@ -116,7 +121,6 @@ not just the login. If it prints `false` or "Not Found", the account is not an a
 12). `yq` comes with the template's tools (1.2) and is used to split the bootstrap manifests in section 7.
 Both print a version: `jq --version`, `yq --version`.
 
-
 ### 1.5 Make targets and scripts
 
 Run from this repository's root: `cd ~/Documents/projects/k8s/repo/lodestar-infra`. None of the targets below applies
@@ -171,7 +175,7 @@ Expected: each ends without an error. `lint` is `tofu-lint` then `policy-check`;
 | --- | --- | --- |
 | `tools.sh` | a person, or `make tools` and `make tools DRY_RUN=1` | `scripts/tools.sh [--dry-run] install [name...]`, `scripts/tools.sh list` |
 | `policy.sh` | `make policy-check` (and `make lint`, `make check`) | `scripts/policy.sh check` |
-| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings.md](github-settings-and-export.md#apply-and-check-the-settings-as-code) |
+| `github-apply.sh` | the owner, through `make github-apply`; it asks on the terminal, so a pipe no longer answers it (exit 2) | [github-settings-and-export.md](github-settings-and-export.md#apply-and-check-the-settings-as-code) |
 | `github-import-ids.sh` | `make github-apply`; a person may run it | `scripts/github-import-ids.sh <org>` (read-only) |
 | `github-settings-check.sh` | a person; CI in `plan.yml` and `drift.yml` | `scripts/github-settings-check.sh <org>` (read-only) |
 | `ci-apply.sh` | CI only (`apply.yml`) | not run by hand |

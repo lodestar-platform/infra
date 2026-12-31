@@ -19,7 +19,7 @@ setup() {
   # the source file of each piece, to resolve its relative links from the right folder
   PIECES=("${PARTS[@]}" "${BATS_TEST_TMPDIR}/10.md" "${BATS_TEST_TMPDIR}/11.md")
   PIECEDIRS=("${OPS}/setup" "${OPS}/setup" "${OPS}/setup" "${OPS}/setup" "${OPS}" "${OPS}")
-  DOC="${BATS_TEST_TMPDIR}/production-runbook.md"
+  DOC="${BATS_TEST_TMPDIR}/production.md"
   for f in "${PIECES[@]}"; do cat "${f}"; printf '\n'; done > "${DOC}"
 }
 

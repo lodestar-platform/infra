@@ -1,5 +1,10 @@
 # GitHub settings, the release App and the live-config export
 
+- **When:** when a repository setting changes, and once for the release App and the export.
+- **Before you start:** `gh` logged in as an organization owner; for an apply, [a token](github-apply-token.md).
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 9. GitHub repository settings and the release App
 
 The organization's GitHub settings (repository settings, rulesets, environments, the Actions policy) are code in
@@ -314,6 +319,7 @@ fix the cause below and run it again. **Pitfalls hit here:**
 - `gh secret set` reports "Not Found" when `GH_REPO` does not name the real repository (a hyphen versus an
   underscore). `printf '%s\n' "${GH_REPO}"` first; the owner's env file had the template default, and the
   repository name had to be corrected there (and the command given the explicit repository once).
+
 ### 9.6 The first check from GitHub: `deploy-ops` `check`
 
 The `check` operation logs in through WIF, gets the cluster credentials through the DNS endpoint, runs
@@ -342,7 +348,6 @@ deployer's Helm verbs). `production` runs only from a `v*` tag (its branch polic
 first check waits for the first tag. If a run fails with `getAccessToken denied`, see 14: three separate
 causes, all met here (the immutable subject, the zsh-mangled member and the propagation wait), and the fix
 in 6.7. Never set `DEPLOY_ENABLED=true` before a successful check of that environment.
-
 
 ---
 
@@ -523,6 +528,5 @@ chmod 600 "${D}"/*.yaml && ls -l "${D}"
 Expect: eight files, each `-rw-------`. The secret export is metadata only (name, replication, labels), never a
 value. Run the whole block: a paste that leaves out the first lines leaves `D` undefined, and the
 `> "${D}/..."` redirects then fail. The budget file is also where section 11 reads the budget's ID.
-
 
 ---

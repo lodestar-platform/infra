@@ -128,7 +128,7 @@ if [[ "${code}" -ne 0 ]]; then
   echo "Policy: hit; nothing was applied."
   # Only a github-destroy hit can be let through, and only by the flag: never suggest it for another guard.
   if [[ "${allow_github_destroy}" == false ]] && grep -q -e "- github-destroy:" "${work}/policy.md"; then
-    echo "A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/github-settings.md)."
+    echo "A planned destroy needs --allow-destroy: scripts/github-apply.sh --allow-destroy (docs/operations/setup/github-settings-and-export.md#apply-and-check-the-settings-as-code)."
   fi
   exit "${code}"
 fi

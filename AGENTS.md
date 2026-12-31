@@ -9,7 +9,7 @@ pull request. A merge plans the cloud roots it touches, and CI applies them only
 |---|---|
 | any operation | [docs/operations/README.md](docs/operations/README.md) |
 | a script | [docs/operations/scripts.md](docs/operations/scripts.md) |
-| how CI plans and applies | [docs/operations/ci-applies.md](docs/operations/ci-applies.md) |
+| how CI plans and applies | [docs/operations/deploy/ci-apply-flow.md](docs/operations/deploy/ci-apply-flow.md) |
 | the GitHub settings | [github/README.md](github/README.md) |
 | a project's entry | [registry/README.md](registry/README.md) |
 | a name | [NAMING.md](NAMING.md) |
@@ -21,6 +21,7 @@ make tools         # once: the pinned tools into ./.tools (needs the network and
 make fmt           # checks the format, rewrites nothing
 make test          # tofu test, then bats
 make names-check   # names against NAMING.md
+make docs-check    # the Markdown pages
 make check         # all of it
 ```
 

@@ -1,5 +1,10 @@
 # CI applies: the flow
 
+- **When:** a change under `envs/` is merged, or you run `apply.yml` by hand.
+- **Before you start:** [the CI identities](../setup/ci-identity.md) and `gh` logged in.
+- **How long:** not measured.
+- **Who:** the owner approves; CI applies.
+
 Part of the [operations runbook](../README.md). This page is the one runbook for the CI apply flow of `envs/apps` and
 `envs/prod`: how a change reaches the cloud, how you approve it, what to do when something fails, and the rollout
 that switches it on. Other pages link here instead of repeating it. The design, with its reasons, is
@@ -161,7 +166,7 @@ of its service-account IAM, so it needs `allow_destroy=true`, `allow_identity_ch
 
 | Value | What a merge or a manual run does |
 | --- | --- |
-| unset, `off` or any other value | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/ci-applies.md)` |
+| unset, `off` or any other value | only the job `Apply disabled` runs, with the notice `apply.yml is off: set the repository variable APPLY_MODE to plan or apply (docs/operations/deploy/ci-apply-flow.md#4-the-three-apply_mode-states)` |
 | `plan` | the plan jobs plan, check and summarise; nothing is uploaded and no apply job runs, even with `mode=apply` |
 | `apply` | the full flow of section 1 |
 

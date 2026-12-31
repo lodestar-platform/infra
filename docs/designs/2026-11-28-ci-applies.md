@@ -2,6 +2,7 @@
 
 Status: draft for the owner's approval, 2026-11-28. A builder check answered (5 questions, 2 decided by the owner).
 After that, a controller self-review fixed 10 points:
+
 - one change per rollout step, with exact counts;
 - the planner module's whole resource set and its own pool;
 - the `removed` mechanism verified on the pinned version;
@@ -29,6 +30,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
+
 - Run plan and apply in CI for the roots `envs/apps` and `envs/prod`, each with its own approval and identity. The
   same pattern must later serve a Cloudflare root.
 - Provide a dry run: a manual run in plan mode, which never applies.
@@ -41,6 +43,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 - Keep it auditable: a job summary per run, the approval record, and a comment on the merged PR.
 
 **Non-goals**
+
 - Applying the `bootstrap/` roots from CI. They hold the state backend and the CI identities themselves, so they
   stay manual by design.
 - Imports, undeletes, the Cloudflare token step and other one-off operations. These stay runbook steps.
@@ -48,6 +51,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 - Building the Cloudflare root itself. That's Phase 2; this design only leaves room for it.
 
 **Anti-goals** (any of these makes it a failure, even if it works)
+
 - A path from a PR, a fork or any branch other than `main` to the applier identity.
 - An unencrypted plan, or any input value, visible in an artifact or a log of this public repository.
 - An apply that starts without the owner's approval in GitHub.
@@ -84,6 +88,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 ## 4. Approaches
 
 **How the approved plan reaches the apply job.**
+
 - **A. An encrypted saved plan — chosen by the owner.**
   - The plan job writes the plan, which is already KMS-encrypted by the enforced `plan` block, and uploads it as a
     short-lived artifact.
@@ -95,11 +100,13 @@ approves that exact plan in GitHub, and CI applies it. The result:
   - Rejected.
 
 **What starts an apply.**
+
 - **1. Every merge to `main` that touches a root — chosen by the owner.** Manual runs stay available for dry runs
   and retries.
 - **2. Manual runs only.** Merged changes can sit unapplied, and the cloud drifts from `main`. Rejected.
 
 **Other options considered:**
+
 - **Atlantis or a hosted TACOS:** another service to run and secure, or a third party holding cloud credentials.
   Out of scope for a single-owner platform.
 - **Folding apply into `plan.yml`:** that mixes the PR path with the write path, and the anti-goals need them apart.
@@ -345,7 +352,7 @@ unapplied silently.
 
 - **README:** "Applying" describes the CI flow. The local apply becomes "Break-glass", and line 7's "CI never runs
   `tofu apply`" is rewritten.
-- **Runbooks** (`docs/operations/*`, `docs/production-runbook.md`, `docs/ci-identity-runbook.md`): steps that
+- **Runbooks** (`docs/operations/*`, `docs/operations/setup/production-project-and-state.md`, `docs/operations/setup/ci-identity.md`): steps that
   apply a root become "merge, then approve the run", except the bootstrap and import steps.
 - **A new runbook section:** how to approve, read the summary, use dry runs and the `allow_*` inputs, and what to do
   when apply or verify fails.
@@ -394,6 +401,7 @@ unapplied silently.
 ## 6. Decisions
 
 **By the owner (2026-11-28):**
+
 - CI applies, with a dry-run mode and production-grade guards.
 - A: an encrypted saved plan, the exact approved bytes.
 - Every merge to `main` starts the flow, with manual runs for dry runs and retries.
@@ -402,6 +410,7 @@ unapplied silently.
 - The applier's IAM-admin roles carry a condition, so it can grant only the roles the roots use.
 
 **Calls made in this design** (open to the owner's correction):
+
 - **Both roots, each separate;** `bootstrap/` stays manual.
 - **No new KMS key:** plans reuse the enforced plan encryption with the state key.
 - **The plan job runs as the planner,** and only the apply job uses the applier.

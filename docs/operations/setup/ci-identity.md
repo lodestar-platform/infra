@@ -1,5 +1,10 @@
 # CI identity runbook: PR plans and weekly drift (task L1.7)
 
+- **When:** once, to give CI its plan and apply identities; section 8 takes them away again.
+- **Before you start:** [the first import](../deploy/first-import.md) is done, and `gh` is logged in.
+- **How long:** not measured.
+- **Who:** the owner.
+
 You run every command here yourself. Nothing in this repository applies anything on its own.
 Commands work in bash and zsh. Run them from the repository root, in the same terminal, in order.
 
@@ -44,6 +49,27 @@ CI applier (section 10), and you apply them by hand.
 - Public logs: every identifying input is a repository secret, so GitHub masks it. The plan is never printed or
   uploaded; the job summary holds counts and resource addresses with their actions, never attribute values.
   A failing run prints only the `Error: ` lines, with every secret value replaced by `***` first (never cut).
+
+### No custom OIDC subject template
+
+Neither the organization nor any repository may set a custom OIDC subject template, a repository-level
+`use_default: false` included. The planner's term (`assertion.sub.matches('^repo:[^:]+:(pull_request|ref:refs/heads/main)$')`)
+assumes GitHub's default or immutable format, `repo:<...>:<context>`. A template changes that format: depending on its
+keys it could refuse every plan, and one with `repo` and `ref` keys gives `repo:o/r:ref:refs/heads/main`, which could
+admit an environment-bound job on main.
+
+🔍 Look (`SERVICE_REPO` is a service repository, as owner/name):
+
+```bash
+unset GH_REPO
+ORG="lodestar-platform"
+SERVICE_REPO="paste-the-service-repository-as-owner-slash-name-here"
+for r in "${LODESTAR_REPO}" "${SERVICE_REPO}"; do gh api "repos/${r}/actions/oidc/customization/sub" --jq .use_default; done
+gh api "orgs/${ORG}/actions/oidc/customization/sub" > /dev/null 2>&1 && printf 'org template: SET\n' || printf 'org template: none\n'
+```
+
+Expect: `true` for each repository, then `org template: none` (the organization endpoint answers 404). A `false`, or
+`org template: SET`: stop, and reset the template to the default.
 
 ## 1. This repository's IDs
 
@@ -189,7 +215,7 @@ set_secret GCP_APPS_STATE_BUCKET state_bucket
 set_secret GCP_APPS_STATE_KMS_KEY_ID state_kms_key_id
 ```
 
-Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB_REPO_ID`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The secrets `TF_GITHUB_REPOSITORY`, `TF_SUB_CLAIM_PREFIX`, `TF_GITHUB_TRANSFER_OWNER_ID`, `TF_CI_GITHUB_REPOSITORY` and `TF_CI_SUB_CLAIM_PREFIX` are not set any more and no workflow reads them; the transition was removed and applied on 2026-12-06, and the owner deletes them as in [moving-repositories.md, section 10](../operate.md#10-after-the-transition-is-removed). `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow or script: the owner may delete it with `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`. The `ci_github_repo_id` line in the untracked `bootstrap/terraform.tfvars` stays, because `bootstrap` still reads it. Check that all eleven apps secrets exist (names only; once section 9 is done the list also holds the 8 `TF_PROD_*` secrets, 19 in total):
+Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB_REPO_ID`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The secrets `TF_GITHUB_REPOSITORY`, `TF_SUB_CLAIM_PREFIX`, `TF_GITHUB_TRANSFER_OWNER_ID`, `TF_CI_GITHUB_REPOSITORY` and `TF_CI_SUB_CLAIM_PREFIX` are not set any more and no workflow reads them; the transition was removed and applied on 2026-12-06, and the owner has deleted them (looked up on 2026-12-31). `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow or script: the owner may delete it with `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`. The `ci_github_repo_id` line in the untracked `bootstrap/terraform.tfvars` stays, because `bootstrap` still reads it. Check that all eleven apps secrets exist (names only; once section 9 is done the list also holds the 8 `TF_PROD_*` secrets, 19 in total):
 
 ```bash
 gh secret list --repo "${LODESTAR_REPO}" | cut -f1 | sort

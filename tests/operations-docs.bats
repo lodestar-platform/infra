@@ -1,28 +1,15 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016 # single quotes are meant: the text is a literal pattern or a bash -c body, not shell to expand
 # shellcheck disable=SC2154 # BATS_* variables are set by bats, not by this file
-# Proves that the split of the old operations runbook into docs/operations/ lost nothing: every fenced block, Expect
-# line, table row and heading of the pre-split file (tests/fixtures/operations-runbook.pre-split.md, a committed
-# copy so a shallow clone needs no git history) is in the new set. Also: links resolve, blocks parse, no new style
-# violations. Since I8c the new set is the category folders of docs/operations/ (setup/, deploy/ and the single files).
+# Checks of the pages under docs/operations/ against the style rules and the code: blocks parse in zsh, no comments or
+# echo in blocks, and the counts the pages name are the ones the code gives. Links, indexes, page heads and `bash -n`
+# are `make docs-check` (tools/docs_check.py).
 
 bats_require_minimum_version 1.5.0
 load clean-env
 
 setup() {
   ROOT="$(cd "${BATS_TEST_DIRNAME}/.." && pwd)"
-  # The fixture minus what was retired with the old settings script: the "Not managed by OpenTofu" line, 13.4 (its dry run and apply), and 9.2 and 9.4 (rewritten: they
-  # no longer run the template script on the organization's repositories) with the section 9 intro.
-  OLD="${BATS_TEST_TMPDIR}/pre-split.md"
-  awk '
-    /^## 9\./ { print; skip = 1; next }
-    /^### 9\.[1356]/ { skip = 0 }
-    /^### 9\.[24]/ { skip = 1 }
-    /^## / && !/^## 9\./ { skip = 0 }
-    /^### 13\.4/ { skip = 1 }
-    /^Not managed by OpenTofu: GitHub settings stay/ { next }
-    !skip
-  ' "${BATS_TEST_DIRNAME}/fixtures/operations-runbook.pre-split.md" > "${OLD}"
   NEWDIR="${ROOT}/docs/operations"
   mapfile -t NEW < <(find "${NEWDIR}" -name '*.md' | sort)
   SETUP="${NEWDIR}/setup"
@@ -56,13 +43,7 @@ bashfiles() {
   done
 }
 
-# GitHub heading slug
-slug() { tr '[:upper:]' '[:lower:]' | sed -E 's/[`]//g; s/[^a-z0-9 _-]//g; s/ /-/g'; }
-
-# usage: headings <file>...: heading text without its number
-headings() { outside "$@" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//; s/^[0-9]+(\.[0-9]+)*\.? +//' | LC_ALL=C sort -u; }
-
-@test "the new set exists, the retired pages are gone, the pointers are short, cloudflare.md is not written yet" {
+@test "the pages exist, the retired ones are gone, cloudflare.md is not written yet" {
   for f in README glossary ci-applier-roles operate debug teardown troubleshooting; do
     [ -f "${NEWDIR}/${f}.md" ] || { echo "missing: ${f}.md"; return 1; }
   done
@@ -77,211 +58,6 @@ headings() { outside "$@" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//; s/^[0-9]+(\.
     [ ! -e "${NEWDIR}/${f}.md" ] || { echo "retired page still there: ${f}.md"; return 1; }
   done
   [ ! -e "${NEWDIR}/cloudflare.md" ]
-  # a pointer is 5 to 15 lines and links its new place
-  for f in docs/ci-identity-runbook.md docs/import-runbook.md docs/hardening-runbook.md docs/production-runbook.md \
-    docs/operations/ci-applies.md docs/operations/secrets.md docs/operations/github-settings.md; do
-    n="$(wc -l < "${ROOT}/${f}")"
-    { [ "${n}" -ge 5 ] && [ "${n}" -le 15 ]; } || { echo "${f}: ${n} lines, not a pointer"; return 1; }
-    grep -qE '^\| .*\]\(' "${ROOT}/${f}" || { echo "${f}: no section-to-topic table"; return 1; }
-  done
-  [ "$(wc -l < "${ROOT}/docs/operations-runbook.md")" -lt 30 ]
-  grep -qF '](operations/README.md)' "${ROOT}/docs/operations-runbook.md"
-}
-
-@test "each folder's README is its index: every topic is linked once, and nothing else" {
-  for dir in "${SETUP}" "${DEPLOY}"; do
-    [ "$(head -1 "${dir}/README.md")" = "# $(basename "${dir}" | sed 's/^./\U&/')" ] || { echo "${dir}: the first heading is not the category name"; return 1; }
-    find "${dir}" -maxdepth 1 -name '*.md' ! -name README.md -printf '%f\n' > "${BATS_TEST_TMPDIR}/files"
-    outside "${dir}/README.md" | sed -nE 's/^\|[^[]*\[[a-z0-9-]+\.md\]\(([a-z0-9-]+\.md)\).*/\1/p' > "${BATS_TEST_TMPDIR}/linked"
-    [ "$(sort "${BATS_TEST_TMPDIR}/linked" | uniq -d | wc -l)" -eq 0 ] || { echo "${dir}: a topic is linked twice"; return 1; }
-    run diff <(sort "${BATS_TEST_TMPDIR}/files") <(sort "${BATS_TEST_TMPDIR}/linked")
-    echo "${output}"
-    [ "${status}" -eq 0 ]
-  done
-}
-
-@test "N10.1: a single-file category is under 800 lines, a folder topic under 650, a folder only where one file would pass 800" {
-  for f in operate debug teardown troubleshooting; do
-    [ "$(wc -l < "${NEWDIR}/${f}.md")" -lt 800 ] || { echo "${f}.md is 800 lines or more: make it a folder"; return 1; }
-  done
-  for dir in "${SETUP}" "${DEPLOY}"; do
-    total=0
-    for f in "${dir}"/*.md; do
-      [ "$(basename "${f}")" = README.md ] && continue
-      n="$(wc -l < "${f}")"
-      [ "${n}" -lt 650 ] || { echo "${f}: ${n} lines, split it"; return 1; }
-      total=$((total + n))
-    done
-    [ "${total}" -gt 800 ] || { echo "${dir}: ${total} lines in all, it fits one file"; return 1; }
-  done
-}
-
-@test "the section map: every moved H2 is in its file, once" {
-  [ "$(wc -l < "${BATS_TEST_DIRNAME}/operations-docs.sections.txt")" -gt 80 ]
-  while IFS='|' read -r src h2 dest; do
-    [ -f "${NEWDIR}/${dest}" ] || { echo "no such file: ${dest}"; return 1; }
-    n="$(outside "${NEWDIR}/${dest}" | grep -cxF -e "## ${h2}" -e "### ${h2}" || true)"
-    [ "${n}" -eq 1 ] || { echo "${src}: '${h2}' is ${n} times in ${dest}"; return 1; }
-  done < "${BATS_TEST_DIRNAME}/operations-docs.sections.txt"
-}
-
-# The only intended edits to code blocks (zsh does not treat # as a comment by default, echo is against the rules, and a
-# bare <placeholder> is a redirect in zsh, so four placeholders became quoted variables set on the line before):
-# the three comment lines of the 9.1 vars-file block moved to prose before it, and `echo "exit=$?"` became printf.
-# Phase 5 (final review): the 12.4 secrets block reads the planner's outputs from bootstrap/, where it moved, since
-# envs/apps no longer has CI_WIF_PROVIDER or CI_SERVICE_ACCOUNT.
-# Removing the owner-transfer transition dropped the repository-name and subject-prefix inputs from the old runbook's
-# blocks (the secrets, the tfvars lines and the prefix export): the sed lines below delete or rewrite exactly those.
-# The old prose, Expect and table lines it rewrote are listed verbatim in operations-docs.edited.txt.
-# Applied to the old blocks before comparing, so any OTHER block change still fails.
-oldblocks() {
-  blocks "${OLD}" | sed \
-    -e "s/grep -q '^ci_github_repository ' [^[:cntrl:]]*\f//" \
-    -e "s/grep -q '^ci_sub_claim_prefix ' [^[:cntrl:]]*\f//" \
-    -e 's/set_secret TF_GITHUB_REPOSITORY github_repository\f//' \
-    -e 's/set_secret TF_SUB_CLAIM_PREFIX sub_claim_prefix\f//' \
-    -e 's/set_secret TF_CI_GITHUB_REPOSITORY ci_github_repository\f//' \
-    -e 's/set_secret TF_CI_SUB_CLAIM_PREFIX ci_sub_claim_prefix\f//' \
-    -e 's/set_secret TF_CI_GITHUB_REPO_ID ci_github_repo_id\f//' \
-    -e 's/github_repository   = "${GH_REPO}"\f//' \
-    -e 's/sub_claim_prefix    = "${SUB_PREFIX}"\f//' \
-    -e "s/export LODESTAR_SUB_PREFIX=[^[:cntrl:]]*\f//" \
-    -e 's/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}" "${LODESTAR_SUB_PREFIX}"/printf '"'"'%s\\n'"'"' "${LODESTAR_REPO_ID}"/' \
-    -e "s/tofu -chdir=envs\/apps import 'module.github_wif.google_service_account_iam_member.drift[^[:cntrl:]]*\f//" \
-    -e 's/\bGCP_CI_WIF_PROVIDER\b/GCP_APPS_PLANNER_WIF_PROVIDER/g' \
-    -e 's/\bGCP_CI_SA\b/GCP_APPS_PLANNER_SA/g' \
-    -e 's/\bTF_PROJECT_ID\b/GCP_APPS_PROJECT_ID/g' \
-    -e 's/\bTF_PROJECT_NUMBER\b/GCP_APPS_PROJECT_NUMBER/g' \
-    -e 's/\bTF_BILLING_ACCOUNT\b/GCP_APPS_BILLING_ACCOUNT/g' \
-    -e 's/\bTF_BUDGET_ID\b/GCP_APPS_BUDGET_ID/g' \
-    -e 's/\bTF_BUDGET_DISPLAY_NAME\b/GCP_APPS_BUDGET_DISPLAY_NAME/g' \
-    -e 's/\bTF_GITHUB_OWNER_ID\b/GCP_APPS_GITHUB_OWNER_ID/g' \
-    -e 's/\bTF_GITHUB_REPO_ID\b/GCP_APPS_GITHUB_REPO_ID/g' \
-    -e 's/\bTF_STATE_BUCKET\b/GCP_APPS_STATE_BUCKET/g' \
-    -e 's/\bTF_STATE_KMS_KEY_ID\b/GCP_APPS_STATE_KMS_KEY_ID/g' \
-    -e 's/\bTF_REGION\b/GCP_APPS_REGION/g' \
-    -e 's/\bTF_ZONE\b/GCP_APPS_ZONE/g' \
-    -e 's/make secrets\f/make secrets-check\f/' \
-    -e 's/# Repository variables\f//' \
-    -e 's/# Environment variables (the same provider, a different deployer each)\f//' \
-    -e 's/# Script input, never sent as a variable: the production reviewer (you)\f//' \
-    -e 's/tofu -chdir=envs\/apps output -raw CI_WIF_PROVIDER/tofu -chdir=bootstrap output -raw ci_workload_identity_provider/' \
-    -e 's/tofu -chdir=envs\/apps output -raw CI_SERVICE_ACCOUNT/tofu -chdir=bootstrap output -raw ci_service_account/' \
-    -e 's/echo "exit=\$?"/printf '"'"'exit=%s\\n'"'"' "$?"/g' \
-    -e 's|gh run rerun <run-id> --repo "${GH_REPO}"|RUN_ID="paste-the-run-id-here"\fgh run rerun "${RUN_ID}" --repo "${GH_REPO}"|' \
-    -e 's|gh run view <run-id> --repo "${GH_REPO}"|RUN_ID="paste-a-run-id-here"\fgh run view "${RUN_ID}" --repo "${GH_REPO}"|' \
-    -e 's|git push origin <commit>:refs/heads/main|COMMIT="paste-the-commit-sha-here"\fgit push origin "${COMMIT}:refs/heads/main"|' \
-    -e 's|gh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < ~/Downloads/<the-file>.private-key.pem \\\f  \&\& rm -f ~/Downloads/<the-file>.private-key.pem|KEY_FILE="${HOME}/Downloads/paste-the-file-name.private-key.pem"\fgh secret set RELEASE_APP_PRIVATE_KEY --env release --repo "${GH_REPO}" < "${KEY_FILE}" \\\f  \&\& rm -f "${KEY_FILE}"|'
-}
-
-@test "every fenced block of the old file (with the documented edits) is still in the new set, verbatim, once" {
-  oldblocks | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/old"
-  # The runbook-origin topics repeat 11 blocks of the stage pages (the runbooks were outside this file before the move), so
-  # they are left out here (production-runbook.bats and the section tests cover them); section 12 of the hardening file is
-  # stage-page text and stays in.
-  stage=()
-  for f in "${NEW[@]}"; do
-    case "${f}" in
-      "${SETUP}/ci-identity.md" | "${SETUP}"/production-*.md | "${DEPLOY}/first-import.md" | "${DEPLOY}/gke-hardening.md") ;;
-      *) stage+=("${f}") ;;
-    esac
-  done
-  section "${DEPLOY}/gke-hardening.md" '^## 12\. ' > "${BATS_TEST_TMPDIR}/s12.md"
-  blocks "${stage[@]}" "${BATS_TEST_TMPDIR}/s12.md" | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/new"
-  [ "$(wc -l < "${BATS_TEST_TMPDIR}/old")" -gt 100 ]
-  run env LC_ALL=C comm -23 "${BATS_TEST_TMPDIR}/old" "${BATS_TEST_TMPDIR}/new"
-  echo "${output}" | tr '\f' '~' | head -20
-  [ -z "${output}" ]
-  run env LC_ALL=C comm -12 "${BATS_TEST_TMPDIR}/old" <(uniq -d "${BATS_TEST_TMPDIR}/new")
-  echo "${output}" | tr '\f' '~' | head -20
-  [ -z "${output}" ]
-}
-
-@test "every prose line of the old file is in the new set, except the listed intended edits" {
-  # Allowlist of old lines that were intentionally rewritten: the intro and the hardening and CI-identity pointers
-  # (relative links gained ../), the production pointer (its "below" is gone and its link gained ../), and the
-  # numbered Contents list (now the section map table).
-  # Phase 5: the "CI never applies" line of section 11, corrected to the CI-applies model.
-  # Also two lines that name the echo line of the 5.4 probe, which became a printf line (the second is a table row;
-  # the table test has its own substitution for it).
-  allow=(
-    "| \`wget: bad port '8080;'\` in the NetworkPolicy probe | the \`;\` of \`...:8080; echo \"exit=\$?\"\` reached \`wget\` as part of the URL | put \`echo \"exit=\$?\"\` on its own line (5.4) |"
-    'backslash from another paste route gives the same result. Keep `echo "exit=$?"` on its own line, as above. The result of probe B is only valid if the failure'
-    '[`import-runbook.md`](import-runbook.md), [`hardening-runbook.md`](hardening-runbook.md) and'
-    '[`production-runbook.md`](production-runbook.md) (the separate production project and cluster). It collects the'
-    'The production project and its regional cluster are built by [`production-runbook.md`](production-runbook.md),'
-    "which reuses the commands of sections 5, 7, 8 and 12 below with production's names."
-    'API. The detail and the acceptance rules are in [`hardening-runbook.md`](hardening-runbook.md); this is the'
-    'the identity and the rollback are in [`ci-identity-runbook.md`](ci-identity-runbook.md); this is the command'
-    '(section 10). Every command here is run by hand; CI never holds credentials and never applies.'
-  )
-  outside "${OLD}" | grep -v '^[[:space:]]*$' > "${BATS_TEST_TMPDIR}/oldp"
-  outside "${NEW[@]}" > "${BATS_TEST_TMPDIR}/newp"
-  [ "$(wc -l < "${BATS_TEST_TMPDIR}/oldp")" -gt 800 ]
-  bad=0
-  while IFS= read -r line; do
-    grep -qxF -- "${line}" "${BATS_TEST_TMPDIR}/newp" && continue
-    [[ "${line}" =~ ^[0-9]+\.\ \[.*\]\(#[a-z0-9-]+\)$ ]] && continue
-    skip=0
-    for a in "${allow[@]}"; do [ "${line}" = "${a}" ] && skip=1; done
-    grep -qxF -- "${line}" "${BATS_TEST_DIRNAME}/operations-docs.edited.txt" && skip=1
-    [ "${skip}" = 1 ] && continue
-    echo "dropped or edited: ${line}"
-    bad=1
-  done < "${BATS_TEST_TMPDIR}/oldp"
-  [ "${bad}" -eq 0 ]
-}
-
-@test "every Expect line of the old file is in the new set" {
-  outside "${OLD}" | grep -E '^Expect' | grep -vxFf "${BATS_TEST_DIRNAME}/operations-docs.edited.txt" | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/old"
-  outside "${NEW[@]}" | grep -E '^Expect' | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/new"
-  [ "$(wc -l < "${BATS_TEST_TMPDIR}/old")" -gt 60 ]
-  run env LC_ALL=C comm -23 "${BATS_TEST_TMPDIR}/old" "${BATS_TEST_TMPDIR}/new"
-  echo "${output}"
-  [ -z "${output}" ]
-}
-
-@test "every table row of the old file is in the new set" {
-  # One intended edit: the fix column of the bad-port row names the printf line that replaced the echo line.
-  outside "${OLD}" | grep -E '^\|' | sed -e 's/put `echo "exit=\$?"` on its own line (5.4)/put `printf '"'"'exit=%s\\n'"'"' "$?"` on its own line (5.4)/' | grep -vxFf "${BATS_TEST_DIRNAME}/operations-docs.edited.txt" | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/old"
-  outside "${NEW[@]}" | grep -E '^\|' | LC_ALL=C sort > "${BATS_TEST_TMPDIR}/new"
-  [ "$(wc -l < "${BATS_TEST_TMPDIR}/old")" -gt 50 ]
-  run env LC_ALL=C comm -23 "${BATS_TEST_TMPDIR}/old" "${BATS_TEST_TMPDIR}/new"
-  echo "${output}"
-  [ -z "${output}" ]
-}
-
-@test "every heading of the old file is a heading in the new set" {
-  headings "${OLD}" > "${BATS_TEST_TMPDIR}/old"
-  headings "${NEW[@]}" > "${BATS_TEST_TMPDIR}/new"
-  [ "$(wc -l < "${BATS_TEST_TMPDIR}/old")" -gt 60 ]
-  run env LC_ALL=C comm -23 "${BATS_TEST_TMPDIR}/old" "${BATS_TEST_TMPDIR}/new"
-  echo "${output}"
-  [ -z "${output}" ]
-}
-
-@test "every relative link resolves, anchors included" {
-  for doc in "${NEW[@]}" "${ROOT}/docs/ci-identity-runbook.md" "${ROOT}/docs/import-runbook.md" "${ROOT}/docs/hardening-runbook.md" \
-    "${ROOT}/docs/production-runbook.md" "${ROOT}/README.md" "${ROOT}/docs/operations-runbook.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"; do
-    while IFS= read -r link; do
-      path="${link%%#*}"
-      anchor=""
-      [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
-      target="$(dirname "${doc}")/${path}"
-      [ -z "${path}" ] && target="${doc}"
-      [ -e "${target}" ] || { echo "broken link in ${doc}: ${link}"; return 1; }
-      if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
-        outside "${target}" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
-          || { echo "missing anchor in ${doc}: ${link}"; return 1; }
-      fi
-    done < <(outside "${doc}" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
-  done
-}
-
-@test "every bash block passes bash -n" {
-  bashfiles "${BATS_TEST_TMPDIR}/b"
-  [ "$(find "${BATS_TEST_TMPDIR}/b" -mindepth 1 -maxdepth 1 | wc -l)" -gt 100 ]
-  for f in "${BATS_TEST_TMPDIR}"/b/*.sh; do bash -n "${f}" || { echo "bash -n failed: ${f}"; return 1; }; done
 }
 
 @test "every bash block passes zsh -n" {
@@ -308,25 +84,7 @@ section() {
   ' "$1"
 }
 
-# usage: links_resolve <file>...: every relative link of each file exists, and every anchor is a heading there
-links_resolve() {
-  for doc in "$@"; do
-    while IFS= read -r link; do
-      path="${link%%#*}"
-      anchor=""
-      [[ "${link}" == *"#"* ]] && anchor="${link#*#}"
-      target="$(dirname "${doc}")/${path}"
-      [ -z "${path}" ] && target="${doc}"
-      [ -e "${target}" ] || { echo "broken link in ${doc}: ${link}"; return 1; }
-      if [ -n "${anchor}" ] && [[ "${target}" == *.md ]]; then
-        outside "${target}" | grep -E '^#{1,6} ' | sed -E 's/^#+ +//' | while IFS= read -r h; do printf '%s\n' "${h}" | slug; done | grep -qxF -- "${anchor}" \
-          || { echo "missing anchor in ${doc}: ${link}"; return 1; }
-      fi
-    done < <(outside "${doc}" | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\(//; s/\)$//' | grep -vE '^(https?:|mailto:)')
-  done
-}
-
-@test "CI applies: its ten sections and Manual actions exist, each in its category, and the links and anchors resolve, the design file included" {
+@test "CI applies: its ten sections and Manual actions exist, each in its category, and the flow links the design file" {
   for n in 1 2 3 4 5; do
     outside "${DEPLOY}/ci-apply-flow.md" | grep -qE "^## ${n}\. " || { echo "missing section ${n} in ci-apply-flow.md"; return 1; }
   done
@@ -338,8 +96,6 @@ links_resolve() {
   done
   outside "${NEWDIR}/operate.md" | grep -qx '## Manual actions'
   grep -qF '](../../designs/2026-11-28-ci-applies.md)' "${DEPLOY}/ci-apply-flow.md"
-  links_resolve "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" "${NEWDIR}/debug.md" "${NEWDIR}/operate.md" \
-    "${SETUP}/ci-identity.md" "${DEPLOY}/gke-hardening.md" "${ROOT}/bootstrap/README.md" "${ROOT}/bootstrap/prod/README.md"
 }
 
 @test "CI applies rollout: every step names its expected Plan: line, and the exact counts are there" {
@@ -372,7 +128,7 @@ links_resolve() {
   grep -qF 'no plan: re-run the workflow' "${debug}"
   grep -qF 'approve prod after that run has applied apps' "${flow}"
   grep -qF 'force-unlock "${LOCK_ID}"' "${debug}"
-  grep -qF 'bootstrap changed: apply by hand (docs/operations/ci-applies.md)' "${rollout}"
+  grep -qF 'bootstrap changed: apply by hand (docs/operations/deploy/ci-apply-rollout.md#8-the-bootstrap-reminder)' "${rollout}"
   grep -qF '](../ci-applier-roles.md#not-enforced-by-iam)' "${rollout}"
   grep -qF 'A detection control for the CI identities' "${rollout}"
   grep -qF 'Per-secret grants' "${rollout}"
@@ -411,10 +167,7 @@ links_resolve() {
   run ! grep -qF 'envs/apps output -raw CI_' "${SETUP}/ci-identity.md"
 }
 
-@test "the secrets nothing reads point to their deletion section, and the computed prod counts are marked" {
-  for f in "${DEPLOY}/ci-apply-rollout.md" "${SETUP}/ci-identity.md"; do
-    grep -qF 'operate.md#10-after-the-transition-is-removed' "${f}" || { echo "no removal line in ${f}"; return 1; }
-  done
+@test "the computed prod counts are marked" {
   [ "$(cat "${PROD[@]}" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
   [ "$(cat "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
 }

@@ -26,7 +26,7 @@ The runbook is split by what you are doing. Each category is one file under abou
 | --- | --- | --- |
 | Setup | build the platform once: workstation, project, cluster, identities, secrets, the CI identity, production | [setup/](setup/README.md) |
 | Deploy | a change reaches the cloud: the CI apply flow and its rollout, state, import, apply, hardening | [deploy/](deploy/README.md) |
-| Operate | manual actions, pausing the cluster, Git and publishing, moving the repositories | [operate.md](operate.md) |
+| Operate | manual actions, pausing the cluster, Git and publishing, moving a repository | [operate.md](operate.md) |
 | Debug | failures of a CI apply, force-unlock | [debug.md](debug.md) |
 | Teardown | owner only: destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 | Troubleshooting | symptom, cause, fix | [troubleshooting.md](troubleshooting.md) |
@@ -63,10 +63,19 @@ lives.
 | CI applies 6 and 7: failures, force-unlock | [debug.md](debug.md#6-failures) |
 | CI applies 8 to 10: the bootstrap reminder, the rollout, risks | [ci-apply-rollout.md](deploy/ci-apply-rollout.md#8-the-bootstrap-reminder) |
 | CI applies: manual actions | [operate.md](operate.md#manual-actions) |
-| Moving the repositories into the organization (transfer, rename, the checks) | [operate.md](operate.md) |
+| Moving a repository (rename, transfer) | [operate.md](operate.md#moving-a-repository) |
 | Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 
-The alerts on the platform: [platform-alerts.md](setup/platform-alerts.md).
+More pages of [setup/](setup/README.md):
+
+- Receive the alerts on the platform: [platform-alerts.md](setup/platform-alerts.md).
+- Make the key that unseals OpenBao: [openbao-unseal-key.md](setup/openbao-unseal-key.md).
+- Receive the alerts on OpenBao: [openbao-alerts.md](setup/openbao-alerts.md).
+- Make the backup buckets: [platform-backups.md](setup/platform-backups.md).
+- Make a token for a GitHub apply: [github-apply-token.md](setup/github-apply-token.md).
+- Build production's env root: [production-envs-prod.md](setup/production-envs-prod.md).
+- Add production's add-ons and verify: [production-add-ons-and-checks.md](setup/production-add-ons-and-checks.md).
+- Set production's secrets and variables: [production-secrets-and-variables.md](setup/production-secrets-and-variables.md).
 
 Adding a project to the platform: [registry/README.md](../../registry/README.md#add-a-project).
 

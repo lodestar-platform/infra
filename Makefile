@@ -18,7 +18,7 @@ ifneq ($(filter 1 true yes on,$(V)),)
 export INFRA_VERBOSE := 1
 endif
 
-.PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check registry-check github-init github-apply check
+.PHONY: help tools fmt tofu-validate tofu-lint policy-check lint test scripts-lint secrets-check actions-check names-check docs-check registry-check github-init github-apply check
 
 help:
 	@printf 'Available Makefile commands:\n'
@@ -35,10 +35,11 @@ help:
 	  secrets-check "gitleaks over the git history" \
 	  actions-check "actionlint and zizmor (offline) over .github/" \
 	  names-check "Fail on the names that break NAMING.md (V=1: print each git read as a ▷ line)" \
+	  docs-check "Check the Markdown pages (tools/docs-check.json) and that the copied checker is unedited" \
 	  registry-check "Check the project registry (registry/projects/): schema, unique names, no identifiers" \
 	  github-init "Owner only, once: create the github/ root's empty encrypted state (tofu init)" \
 	  github-apply "Owner only: guarded local apply of github/ (needs GITHUB_TOKEN; V=1: print each read as a ▷ line)" \
-	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check, registry-check"
+	  check "Run all the gates: fmt, tofu-validate, lint, test, scripts-lint, secrets-check, actions-check, names-check, docs-check, registry-check"
 
 # make tools DRY_RUN=1 passes --dry-run to scripts/tools.sh.
 tools:
@@ -109,6 +110,12 @@ actions-check:
 names-check:
 	@scripts/names.sh check
 
+# tools/docs_check.py and tools/naming_copy.py are sealed copies from the organization's .github repository.
+docs-check:
+	@python3 -I tools/naming_copy.py check tools/docs_check.py
+	@python3 -I tools/naming_copy.py check tools/naming_copy.py
+	@python3 -I tools/docs_check.py
+
 # The Python of the pinned checkov: its hash-pinned requirements hold PyYAML and jsonschema.
 registry-check:
 	@.tools/uv-tools/checkov/bin/python -I scripts/registry_check.py
@@ -121,7 +128,7 @@ github-apply:
 	@mkdir -p "$(TF_PLUGIN_CACHE_DIR)"
 	@scripts/github-apply.sh
 
-check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check registry-check
+check: fmt tofu-validate lint test scripts-lint secrets-check actions-check names-check docs-check registry-check
 
 # Old target names, kept as aliases until 2027-01-15: warn on stderr, then run the new target.
 define alias

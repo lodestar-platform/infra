@@ -1,5 +1,10 @@
 # GitHub identity and Workload Identity Federation
 
+- **When:** once, so that GitHub Actions logs in to Google with no key; again to repair a binding.
+- **Before you start:** `gh` logged in ([workstation](workstation.md#13-github-cli-and-login)) and the env file, sourced.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 6. GitHub identity and Workload Identity Federation
 
 Run from: anywhere, `gh` logged in (1.3), env file sourced. Goal: GitHub Actions logs in to Google with no
@@ -43,12 +48,12 @@ first.
 
 ### 6.2 The immutable OIDC subject prefix
 
-A rename or a transfer changes the subject, so a member written on it stops matching. The by-ID members (keyed on the repository ID, which a rename and a transfer keep) survive both: see [moving-repositories.md](../operate.md).
+A rename or a transfer changes the subject, so a member written on it stops matching. The by-ID members (keyed on the repository ID, which a rename and a transfer keep) survive both: see [operate.md, moving a repository](../operate.md#moving-a-repository).
 
 The owner-transfer transition was removed after the December 2026 move: OpenTofu manages only the by-ID members now, and the
 conditions name the owner ID alone. The subject members below are the hand-built ones of the first setup; they are not
 managed, so once section 11 has created the by-ID members, remove them. A future transfer to a new owner needs the
-transition back temporarily; [moving-repositories.md](../operate.md) says how to restore it.
+transition back temporarily; [operate.md, moving a repository](../operate.md#moving-a-repository) says how to restore it.
 
 GitHub repositories created after 2026-07-15 use **immutable subjects** by default, and so do repositories
 **renamed or transferred** after that date ([GitHub changelog, 2026-04-23](https://github.blog/changelog/2026-04-23-immutable-subject-claims-for-github-actions-oidc-tokens)). The prefix contains the names, so a rename changes it: read it again and rebind. The token's `sub` claim is
@@ -269,7 +274,6 @@ gh run rerun "${RUN_ID}" --repo "${GH_REPO}"
 ```
 
 Expect: green after the propagation wait (6.6).
-
 
 ### 6.8 Live-drift identities (apps)
 

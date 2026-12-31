@@ -1,5 +1,10 @@
 # Cluster bootstrap and secrets
 
+- **When:** once the cluster exists, and again for a new environment or a new secret.
+- **Before you start:** a clone of the template repository, your admin kubeconfig and the env file.
+- **How long:** not measured.
+- **Who:** the owner.
+
 ## 7. Cluster bootstrap
 
 Run from: the template repository root, with your admin kubeconfig. Goal: the namespaces (restricted Pod
@@ -17,7 +22,7 @@ rendered with a longer name, hit this, deleted the empty namespaces and re-rende
 
 ### 7.1 Render the bootstrap for each environment
 
-✏️ (writes files in `~/platform-config`). The `PATH` line puts the repository's pinned helm, yq and kubectl first.
+✏️ (writes files in `~/platform-config`), in your template repository. The `PATH` line puts the repository's pinned helm, yq and kubectl first.
 
 ```bash
 source ~/gke-setup.env
@@ -94,7 +99,6 @@ kubectl delete namespace "${SERVICE_NAME}-dev" "${SERVICE_NAME}-dev-db" \
 (Use the *old* name for `SERVICE_NAME` in that command.) Then set the new `SERVICE_NAME` and redo 7.1 to 7.4;
 the deployer values files in `~/platform-config` do not change. Not managed by OpenTofu: the bootstrap is
 rendered and applied by hand.
-
 
 ---
 
@@ -322,7 +326,6 @@ kubectl -n cloudflared rollout restart deployment/cloudflared
 
 The output `CLOUDFLARED_TUNNEL_TOKEN_SECRET_ID` gives the secret id for the guide.
 
-
 ### 8.7 Rotations
 
 All of these are (owner) steps: a person with the rights, never CI. Run the blocks from this repository's root.
@@ -394,7 +397,7 @@ shred -u "<path-to-the-downloaded-file>.pem"
 
 Expected: `Created version [N] of the secret [lodestar-github-key]`, and the file is gone.
 
-3. 🔍 Prove it works: run the plan workflow by hand ([ci-applies.md, manual actions](../operate.md#manual-actions)) and
+3. 🔍 Prove it works: run the plan workflow by hand ([operate.md, manual actions](../operate.md#manual-actions)) and
    check that the `plan-github` job is green.
 4. (owner) Back in the App's settings, **Delete** the old key (the list shows each key by its last characters and
    date). Then disable the previous Secret Manager version as above.

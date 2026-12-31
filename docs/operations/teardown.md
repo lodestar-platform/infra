@@ -84,7 +84,7 @@ this repository. If you do:
 
 1. Lift the protection on a local branch (never merged): remove the two `lifecycle { prevent_destroy = true }` blocks
    in `modules/github-repository/main.tf`.
-2. Export the token as in [github-settings.md](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code) and the state inputs, then
+2. Export the token as in [github-settings-and-export.md](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code) and the state inputs, then
    run the destroy sequence for `github/` (all `tofu -chdir=github`).
 3. `unset GITHUB_TOKEN`, then throw the branch away without merging it.
 
@@ -203,6 +203,7 @@ gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
   sequence. Without that, `Error 409: bucket not empty`. This deletes the history you would use to restore state
   ([opentofu.md, restore state](deploy/state-import-apply.md#restore-state-from-an-earlier-object-version)); do it last, or never.
   Never add a retention policy with `is_locked = true`: a locked policy cannot be undone.
+
 - **KMS key rings and keys.** Cloud KMS never deletes them (section 6).
 - **The project.** Not managed here. Deleting it is a Google Cloud action
   (`gcloud projects delete <project-id>`, owner only, 30 days to undelete) and takes everything in it, the bucket
@@ -252,7 +253,7 @@ the destroy sequence, and throw the branch away. Every lift is its own deliberat
 - (owner) Delete the local files that point at the old platform: `~/gke-setup.env`, `~/prod-setup.env` and the
   untracked `terraform.tfvars` and `override.tf` files of the roots you destroyed. Do not paste them anywhere.
 - (owner) In GitHub, delete the Actions secrets and variables of this repository that name the destroyed project
-  ([ci-identity-runbook.md](setup/ci-identity.md)); the weekly drift and plan jobs fail until you do, or until
+  ([ci-identity.md](setup/ci-identity.md)); the weekly drift and plan jobs fail until you do, or until
   the roots exist again.
 
 ## 10. Rollback and teardown notes

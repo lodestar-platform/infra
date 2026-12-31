@@ -1,0 +1,8 @@
+{
+  "rules": ["links", "anchors", "line-links", "titles", "index", "head", "places", "commands", "paths", "options", "variables", "shell"],
+  "allow": [
+    {"rule": "paths", "path": "docs/designs/2026-11-28-ci-applies.md", "text": "scripts/github-settings.sh", "reason": "a design is a record of its day; the script has since gone"},
+    {"rule": "paths", "path": "docs/operations/setup/github-settings-and-export.md", "text": "github/labels-import.tf", "reason": "the step has the reader write this untracked file and delete it again"}
+  ],
+  "reference": ["ci-applier-roles.md", "glossary.md", "scripts.md"]
+}

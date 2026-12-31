@@ -49,6 +49,7 @@ Grant limits are from "Attribute reference for IAM Conditions", section "IAM API
 | `google_billing_budget` | `roles/billing.costsManager` (billing account) | `billing.budgets.create/update/delete/get`. This is the narrowest budget role. |
 
 **Lists:**
+
 - `project_roles`: `container.clusterAdmin`, `iam.serviceAccountUser`, `serviceusage.serviceUsageAdmin`.
 - `iam_admin_roles`: `cloudkms.admin`, `compute.networkAdmin`, `iam.serviceAccountAdmin`,
   `iam.workloadIdentityPoolAdmin`, `resourcemanager.projectIamAdmin`, `secretmanager.admin`.
@@ -62,6 +63,7 @@ would need `roles/artifactregistry.admin`.
 ## envs/prod
 
 The same lists as `envs/apps`. The registry module is not called.
+
 - **The custom role:** `google_project_iam_custom_role` (`gkeDnsConnect`, `modules/gcp-gke-connect-role`) gets **no
   applier role.** Task L5.3 moves its definition to `bootstrap/prod`. Editing a role and granting it from one
   identity is a full escalation ("Set limits on granting roles"), so prod's applier holds no `roles/iam.roleAdmin`.
@@ -89,6 +91,7 @@ the registry, and Artifact Registry does not honour `modifiedGrantsByRole`.
 **The project-level list never holds** `iam.workloadIdentityUser`, `iam.serviceAccountUser`,
 `iam.serviceAccountTokenCreator`, `iam.serviceAccountKeyAdmin`, any `cloudkms.*`, any `storage.*`, or any
 `secretmanager.*` other than `secretAccessor`. A module validation enforces this.
+
 - Project-wide, those roles would reach every service account, the state key or bucket, or every secret.
 - `secretAccessor` is allowed because the roots grant it at project level only with a secret-name `startsWith`
   condition (the workload-identity pattern).
@@ -99,6 +102,7 @@ roles"), and the module validates this. The longest list today is prod's project
 **An empty allowed list.** Three bindings may grant nothing: `compute.networkAdmin`,
 `iam.workloadIdentityPoolAdmin` and `secretmanager.admin` (an empty list in `roles/<root>.json`). Google documents
 `hasOnly()` only with a non-empty list of role names; it never says whether `hasOnly([])` is accepted:
+
 - "Set limits on granting roles" (<https://cloud.google.com/iam/docs/setting-limits-on-granting-roles>, "Write a
   condition expression to limit role granting"): "replace roles with a list of the roles that the principal is
   allowed to grant or revoke ... You can include up to 10 values in the list of allowed roles. All of these values
@@ -119,6 +123,7 @@ the function returns true"). Rollout step 2c (and step 5) lints every applier co
 ## Where modifiedGrantsByRole is honoured
 
 Per "Attribute reference for IAM Conditions" ("IAM API attributes"):
+
 - **Accepted on:** only projects, folders and organizations accept the condition in their allow policies. The
   applier's IAM admin bindings are project bindings.
 - **Recognised by services:** these include Cloud KMS, Compute Engine, IAM, Resource Manager and Secret Manager.
@@ -135,6 +140,7 @@ Per "Attribute reference for IAM Conditions" ("IAM API attributes"):
 ## The state backend is out of reach
 
 Every applier role that can act on Cloud KMS or Cloud Storage at project level is checked here:
+
 - **`roles/cloudkms.admin`** carries a resource condition in `resource_conditions` (KMS names use the project ID).
   It admits only:
   - the location `projects/${project_id}/locations/${region}`, as type `cloud.googleapis.com/Location`. Google
@@ -180,6 +186,7 @@ projects and Secret Manager, but **not for IAM, Service Usage, Artifact Registry
 ## Not enforced by IAM
 
 These risks are accepted. What still controls each one:
+
 - the owner's approval of every apply (design 5.5);
 - the plan's privileged-IAM and identity-change guards (design 5.4, task L5.4);
 - the audit logs.

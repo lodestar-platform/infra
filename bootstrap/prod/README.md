@@ -14,8 +14,8 @@ It also holds every CI identity of production (`ci.tf`), with their grants on th
 can change them: the read-only planner `tofu-planner`, the applier `tofu-applier` (with `applier_enabled = true`) and
 the custom role `gkeDnsConnect` the deployers hold (defined here, so the applier can grant it but never edit it).
 Production is new, so these are plain creates; nothing is imported. The secrets:
-[`docs/ci-identity-runbook.md`](../../docs/operations/setup/ci-identity.md#9-production-planner); the CI apply flow:
-[`docs/operations/ci-applies.md`](../../docs/operations/deploy/ci-apply-rollout.md#step-5-production).
+[`docs/operations/setup/ci-identity.md`](../../docs/operations/setup/ci-identity.md#9-production-planner); the CI apply flow:
+[`docs/operations/deploy/ci-apply-rollout.md`](../../docs/operations/deploy/ci-apply-rollout.md#step-5-production).
 
 CI never applies this root. You run every command below yourself, from the repository root.
 

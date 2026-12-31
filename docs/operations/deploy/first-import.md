@@ -1,5 +1,10 @@
 # Import runbook: bring the hand-built setup under OpenTofu
 
+- **When:** once, to bring the hand-built setup under OpenTofu.
+- **Before you start:** [the setup pages](../setup/README.md) are done, and the env file is sourced.
+- **How long:** not measured.
+- **Who:** the owner.
+
 You run every command here yourself. Nothing in this repository applies anything on its own.
 Commands work in bash and zsh. Run them from the repository root, in the same terminal, in order.
 
@@ -340,5 +345,5 @@ Or delete the state object under the `envs/apps` prefix in the bucket. Then star
 
 ## 6. Next: the hardening change
 
-With the import accepted, continue with [`docs/hardening-runbook.md`](gke-hardening.md): the first
+With the import accepted, continue with [`gke-hardening.md`](gke-hardening.md): the first
 change to live resources (in place only).
