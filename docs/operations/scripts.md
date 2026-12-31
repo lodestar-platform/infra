@@ -137,7 +137,7 @@ What the repository already requires; nothing here is new.
    squash merge makes it the commit message on `main`. The required check **PR title (Conventional Commits)** enforces it.
 3. **`make check` passes** locally, capped: `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 make check` (`AGENTS.md`). It runs
    `fmt`, `tofu-validate`, `lint`, `test` (`tofu test` and every bats file), `scripts-lint`, `secrets-check`, `actions-check`,
-   `names-check`, `docs-check` and `registry-check`.
+   `names-check`, `docs-check`, `docs-style-check` (needs Docker) and `registry-check`.
    CI runs the same gates from the same pinned tools (`make tools`).
 4. **The required checks are green and the branch is up to date:** **CI OK** (it fails unless every other job passed) and **PR title
    (Conventional Commits)**.

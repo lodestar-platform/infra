@@ -46,7 +46,7 @@ while IFS=$'\t' read -r -u 3 SVC_KEY SVC_NAME SECRET_KEY; do
 done 3< ~/platform-config/prod-secrets.tsv
 ```
 
-Expect: one line `1	ENABLED` (the version number, then the state) per secret, nothing else. Rotation is the same command, which adds version 2; it does not delete
+Expect: one line `1`, a tab and `ENABLED` (the version number, then the state) per secret, nothing else. Rotation is the same command, which adds version 2; it does not delete
 version 1. Now run 7.7.
 
 ## 9. The template's `production` environment variables

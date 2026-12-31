@@ -29,7 +29,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 
 ## 2. Goals, non-goals, anti-goals
 
-**Goals**
+### Goals
 
 - Run plan and apply in CI for the roots `envs/apps` and `envs/prod`, each with its own approval and identity. The
   same pattern must later serve a Cloudflare root.
@@ -42,7 +42,7 @@ approves that exact plan in GitHub, and CI applies it. The result:
 - Verify every apply by plan: the next plan must report "No changes".
 - Keep it auditable: a job summary per run, the approval record, and a comment on the merged PR.
 
-**Non-goals**
+### Non-goals
 
 - Applying the `bootstrap/` roots from CI. They hold the state backend and the CI identities themselves, so they
   stay manual by design.
