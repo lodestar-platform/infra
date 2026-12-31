@@ -394,7 +394,7 @@ gh api repos/lodestar-platform/.github/rules/branches/main --jq '.[] | select(.t
 
 Eleven labels say where a pull request comes from (`from: ...`), what kind of change it is (`kind: ...`) and whether it breaks something (`breaking`). They are `local.labels` in `github/repositories.tf`, set on every public
 repository there (`pipelines`, `charts`, `infra`, `fullstack_template`, `.github`, the Pages site), not on `deploy`. The shared workflow `reusable-labels.yml` of `pipelines` puts them on pull requests and never creates one
-(`pipelines`, `docs/README.md`, "Labels of a pull request"). Other labels are left alone.
+(`pipelines`, `docs/labels-and-run-names.md`). Other labels are left alone.
 
 **Apply** (owner): the token needs **Issues: Read and write** ([the token page](github-apply-token.md#permissions)). Test the exported token first. The request is empty on purpose, so it creates nothing, and it prints only a number:
 
