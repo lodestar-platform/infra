@@ -381,7 +381,7 @@ So the approval and the audit logs are the only control for the rows without a g
 
 Also outside IAM: anyone with write access to this repository can change the workflow or the scripts in a PR, and
 the planner then runs that code (read-only) on the PR. The applier only runs `apply.yml` from `main`, behind your
-approval, and `main` takes reviewed PRs only.
+approval, and `main` takes pull requests only (no approval is required).
 
 **Owner follow-ups** (open):
 

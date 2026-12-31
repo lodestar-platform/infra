@@ -16,7 +16,7 @@ destroy, a replace) is a stop: do not apply, and paste the plan.
 | --- | --- | --- |
 | `envs/apps` and `envs/prod` | CI, after your approval of the `apply.yml` run | `has moved to` lines, and `Changes to Outputs` for `github_variables` and the changed output descriptions |
 | `bootstrap` and `bootstrap/prod` | you, locally | `has moved to` lines only |
-| `github` | you, with `make github-apply` | eight moves: the organization's two Actions permissions, and the Actions variable of each of the six repositories (`github_actions_variable.settings_as_code` → `.this`); nothing to add, change or destroy |
+| `github` | you, with `make github-apply` | eight moves: the organization's two Actions permissions, and the Actions variable of each of the six repositories of that time (`github_actions_variable.settings_as_code` → `.this`); nothing to add, change or destroy |
 
 ✏️ Local saved plans. Nothing is applied until the `tofu apply` line.
 
@@ -80,9 +80,10 @@ Expected: nothing is printed for each; the run appears in the list within a few 
 
 ### Allow a new action
 
-The organization runs only the actions on its allow-list, so a workflow with a missing one fails. The list is
-`patterns_allowed` in [`github/org.tf`](../../github/org.tf), in the form `owner/repo@*`, with any sub-path. Add the
-line in a pull request, then apply `github/` with
+The organization runs only the actions on its allow-list, so a workflow with a missing one fails. The list
+stands in two places, and a workflow needs both: `patterns_allowed` in [`github/org.tf`](../../github/org.tf) for the organization, and
+`action_patterns` in [`github/repositories.tf`](../../github/repositories.tf) for each repository. The form is `owner/repo@*`, with any sub-path. Add the
+line to both in a pull request, then apply `github/` with
 [`make github-apply`](setup/github-settings-and-export.md#apply-and-check-the-settings-as-code) before a workflow that
 uses the action runs.
 
@@ -206,7 +207,7 @@ gcloud container node-pools update default-pool --cluster="${CLUSTER}" --locatio
 gcloud container clusters resize "${CLUSTER}" --location="${ZONE}" --node-pool=default-pool --num-nodes=0 --quiet
 ```
 
-✏️ Resume (two nodes, then the autoscaler back on with the limits of 5.2).
+✏️ Resume (two nodes, then the autoscaler back on with the limits of [the cluster page](setup/gke-cluster.md#52-create-the-cluster)).
 
 ```bash
 source ~/gke-setup.env
@@ -310,7 +311,7 @@ goes through pull requests.
 ### 13.4 CI first run, then protect `main`
 
 Push a branch and open a pull request so that `CI OK` and `PR title (Conventional Commits)` run once; GitHub can
-then require them. The `main` ruleset and the other settings are applied from `github/` (section 9).
+then require them. The `main` ruleset and the other settings are applied from `github/` ([GitHub settings](setup/github-settings-and-export.md)).
 
 **Conventional Commits** is the commit and PR-title format `type(scope): summary` (`feat`, `fix`, `docs`,
 `chore`, ...; a `!` marks a breaking change). The squash merge takes the PR *title* as the commit message on

@@ -76,8 +76,8 @@ What blocks a destroy:
 - `prevent_destroy` on every repository and Pages site (`modules/github-repository`): the plan fails outright.
 - `archive_on_destroy = true`: with the lifecycle lifted, a destroy still only archives a repository; it never deletes
   one.
-- `scripts/github-apply.sh` (`make github-apply`) runs the policy check with every `allow_*` false, so it stops at any
-  destroy. A destroy therefore runs with `tofu` by hand, never through `make github-apply`.
+- `make github-apply` runs the policy check with every `allow_*` false, so it stops at any destroy. Only
+  `scripts/github-apply.sh --allow-destroy` lets one through, after the two protections above are lifted.
 
 Usually you do not tear this root down: archiving the repositories is a decision for the GitHub organization, not for
 this repository. If you do:
@@ -178,29 +178,31 @@ and leaves the APIs on.
 `envs/apps`: the same as section 3. Lift the cluster protection (add `deletion_protection = false` to the `gke` call in
 `envs/apps/main.tf`, plan, apply), forget `module.gke_secrets_key`, then run the destroy sequence for `envs/apps`.
 
-Expected: the plan deletes the cluster, node service account, network, registry, WIF pool and deployers, secret
+Expected: the plan deletes the cluster, node service account, network, WIF pool and deployers, secret
 containers and the budget. Checks: `gcloud container clusters list --project=<project-id>` and
 `gcloud secrets list --project=<project-id>` show nothing of the platform.
 
 `bootstrap/`: the same rules as `bootstrap/prod/` (section 4). It also holds the two Secret Manager containers of
 the read-only GitHub App (`lodestar-github-app-id`, `lodestar-github-key`); a destroy deletes them with their versions.
-Forget `module.state`, then run the destroy sequence for `bootstrap/`. Forget `module.openbao_unseal` too: its ring
-and key carry `prevent_destroy`.
+Forget `module.state`, then run the destroy sequence for `bootstrap/`. Forget `module.openbao_unseal` too, and
+`module.platform_backups` if the backups are on: the ring, the key and both backup buckets carry `prevent_destroy`, and the
+destroy plan fails while they are in the state.
 
 ### What stays, and what to do about it
 
 - **The state bucket.** It is versioned, `force_destroy = false` and under `prevent_destroy`. To delete it for real you
   must first leave it: migrate every root's state out (remove the backend and encryption blocks from the root's untracked
   `override.tf` or `backend.tf`, then `tofu init -migrate-state`; the roots under `envs/` read the bucket from
-  `backend.tf`, so edit it locally and never commit that edit), lift `prevent_destroy` in `modules/gcp-state-backend/main.tf`, then empty
+  `backend.tf`, so edit it locally and never commit that edit), then empty
   **every version** of **every object**, because a versioned bucket keeps noncurrent versions:
 
 ```bash
 gcloud storage rm --recursive --all-versions "gs://<state-bucket>/**"
 ```
 
-  Expected: every object and noncurrent version is listed and removed. Then destroy the bucket with the destroy
-  sequence. Without that, `Error 409: bucket not empty`. This deletes the history you would use to restore state
+  Expected: every object and noncurrent version is listed and removed. Then delete the bucket by hand, because its module was
+  forgotten above and no destroy knows it: `gcloud storage buckets delete "gs://<state-bucket>"`. A bucket that still
+  holds a version is refused. This deletes the history you would use to restore state
   ([opentofu.md, restore state](deploy/state-import-apply.md#restore-state-from-an-earlier-object-version)); do it last, or never.
   Never add a retention policy with `is_locked = true`: a locked policy cannot be undone.
 

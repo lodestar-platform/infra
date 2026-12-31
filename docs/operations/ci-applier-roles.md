@@ -65,9 +65,9 @@ would need `roles/artifactregistry.admin`.
 The same lists as `envs/apps`. The registry module is not called.
 
 - **The custom role:** `google_project_iam_custom_role` (`gkeDnsConnect`, `modules/gcp-gke-connect-role`) gets **no
-  applier role.** Task L5.3 moves its definition to `bootstrap/prod`. Editing a role and granting it from one
+  applier role.** Its definition is in `bootstrap/prod/ci.tf`. Editing a role and granting it from one
   identity is a full escalation ("Set limits on granting roles"), so prod's applier holds no `roles/iam.roleAdmin`.
-  Until L5.3, `envs/prod` still declares the role, and a CI apply could not change it.
+  `envs/prod` only refers to it (`create_custom_connect_role = false`).
 - **The grant:** `projects/${project_id}/roles/gkeDnsConnect` stays in the project-level list, because the deployers
   and drift readers are granted it.
 - **`resource_conditions`** limits `cloudkms.admin` to the key ring `prod-gke`.
