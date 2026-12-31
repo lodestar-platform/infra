@@ -26,7 +26,7 @@ google_project_iam_custom_role.bundle_upload
 google_project_iam_custom_role.velero_objects
 google_project_iam_custom_role.velero_sign
 google_project_iam_custom_role.velero_snapshots
-google_project_iam_member.velero
+google_project_iam_member.this
 google_service_account.bundle
 google_service_account.velero
 google_service_account_iam_member.bundle

@@ -121,7 +121,7 @@ run "veleros_rights_are_exactly_the_plugins_list" {
     error_message = "signing only"
   }
   assert {
-    condition     = google_project_iam_member.velero.role == "projects/your-project-id/roles/veleroSnapshots" && google_project_iam_member.velero.member == "serviceAccount:velero@your-project-id.iam.gserviceaccount.com"
+    condition     = google_project_iam_member.this.role == "projects/your-project-id/roles/veleroSnapshots" && google_project_iam_member.this.member == "serviceAccount:velero@your-project-id.iam.gserviceaccount.com"
     error_message = "the one project grant is the snapshot role"
   }
   assert {

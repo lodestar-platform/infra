@@ -110,7 +110,7 @@ resource "google_project_iam_custom_role" "velero_snapshots" {
 
 # No IAM condition: Velero's disks and snapshots have names that are not known beforehand, and the role also reads
 # the project and the zones, which a condition on disks and snapshots would deny.
-resource "google_project_iam_member" "velero" {
+resource "google_project_iam_member" "this" {
   project = var.project_id
   role    = "projects/${var.project_id}/roles/${google_project_iam_custom_role.velero_snapshots.role_id}"
   member  = local.velero_member
