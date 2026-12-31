@@ -108,6 +108,13 @@ no `retention_policy`. An object under `bootstrap/` in the bucket should not be 
 With `openbao_alerts_enabled = true` (default `false`) it also calls `modules/gcp-openbao-alerts`:
 [`docs/operations/setup/openbao-alerts.md`](../docs/operations/setup/openbao-alerts.md).
 
+## The platform backups
+
+With `platform_backups_enabled = true` (default `false`) `backups.tf` calls `modules/gcp-platform-backups`: the buckets for
+Velero and the `deploy` bundle and their identities. It is here and not in `envs/apps` because the CI applier has no
+storage role and may not make custom roles. Apply and restore:
+[`docs/operations/setup/platform-backups.md`](../docs/operations/setup/platform-backups.md).
+
 ## The GitHub App secrets
 
 `github-app.tf` creates two empty Secret Manager containers, each readable only by the read-only planner (the

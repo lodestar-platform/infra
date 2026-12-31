@@ -19,6 +19,7 @@ you should see before you go on.
 | 12 | [production-secrets-and-variables.md](production-secrets-and-variables.md) | the production runbook, 8, 9 | the secret values and the template variables are set |
 | 13 | [openbao-unseal-key.md](openbao-unseal-key.md) | the OpenBao unseal key, 1 to 5 | the unseal key and its alert exist |
 | 14 | [openbao-alerts.md](openbao-alerts.md) | the OpenBao alerts, 1 to 5 | OpenBao on the cluster is watched |
+| 15 | [platform-backups.md](platform-backups.md) | the platform backups, 1 to 6 | the two backup buckets and their identities exist |
 
 Before you start: the legend, the conventions and the env files are in [the operations README](../README.md#0-how-to-use-this-runbook).
 
