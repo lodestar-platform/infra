@@ -26,7 +26,7 @@ The runbook is split by what you are doing. Each category is one file under abou
 | --- | --- | --- |
 | Setup | build the platform once: workstation, project, cluster, identities, secrets, the CI identity, production | [setup/](setup/README.md) |
 | Deploy | a change reaches the cloud: the CI apply flow and its rollout, state, import, apply, hardening | [deploy/](deploy/README.md) |
-| Operate | manual actions, pausing the cluster, Git and publishing, moving the repositories | [operate.md](operate.md) |
+| Operate | manual actions, pausing the cluster, Git and publishing, moving a repository | [operate.md](operate.md) |
 | Debug | failures of a CI apply, force-unlock | [debug.md](debug.md) |
 | Teardown | owner only: destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 | Troubleshooting | symptom, cause, fix | [troubleshooting.md](troubleshooting.md) |
@@ -63,7 +63,7 @@ lives.
 | CI applies 6 and 7: failures, force-unlock | [debug.md](debug.md#6-failures) |
 | CI applies 8 to 10: the bootstrap reminder, the rollout, risks | [ci-apply-rollout.md](deploy/ci-apply-rollout.md#8-the-bootstrap-reminder) |
 | CI applies: manual actions | [operate.md](operate.md#manual-actions) |
-| Moving the repositories into the organization (transfer, rename, the checks) | [operate.md](operate.md) |
+| Moving a repository (rename, transfer) | [operate.md](operate.md#moving-a-repository) |
 | Teardown (owner only): destroy order, protections, what cannot be deleted | [teardown.md](teardown.md) |
 
 The alerts on the platform: [platform-alerts.md](setup/platform-alerts.md).
