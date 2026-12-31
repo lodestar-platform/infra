@@ -111,7 +111,8 @@ With `openbao_alerts_enabled = true` (default `false`) it also calls `modules/gc
 ## The platform alerts
 
 With `platform_alerts_enabled = true` (default `false`) `alerts.tf` calls `modules/gcp-platform-alerts`:
-[`docs/operations/setup/platform-alerts.md`](../docs/operations/setup/platform-alerts.md).
+[`docs/operations/setup/platform-alerts.md`](../docs/operations/setup/platform-alerts.md). Two more, on the nightly copies,
+have switches of their own (`platform_alerts_velero_backup_enabled`, `platform_alerts_deploy_bundle_enabled`, both `false`).
 
 ## The platform backups
 

@@ -8,5 +8,8 @@ module "platform_alerts" {
   cluster_name            = var.platform_alerts_cluster_name
   notification_channel_id = module.openbao_unseal.notification_channel_id
 
+  velero_backup_alert_enabled = var.platform_alerts_velero_backup_enabled
+  deploy_bundle_alert_enabled = var.platform_alerts_deploy_bundle_enabled
+
   depends_on = [google_project_service.this]
 }

@@ -172,6 +172,18 @@ variable "platform_alerts_cluster_name" {
   default     = "apps"
 }
 
+variable "platform_alerts_velero_backup_enabled" {
+  type        = bool
+  description = "With platform_alerts_enabled: also alert on a Velero schedule without a good backup. Turn on once Velero's schedules run."
+  default     = false
+}
+
+variable "platform_alerts_deploy_bundle_enabled" {
+  type        = bool
+  description = "With platform_alerts_enabled: also alert on a night without a bundle of the deploy repository. Turn on once the job runs."
+  default     = false
+}
+
 variable "platform_backups_enabled" {
   type        = bool
   description = "Create the buckets for Velero and the deploy bundle and their identities."

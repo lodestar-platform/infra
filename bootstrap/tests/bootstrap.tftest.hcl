@@ -292,6 +292,21 @@ run "platform_alerts_can_be_switched_on" {
   }
 }
 
+run "the_alerts_of_the_nightly_copies_have_switches_of_their_own" {
+  command = plan
+
+  variables {
+    platform_alerts_enabled                = true
+    platform_alerts_velero_backup_enabled = true
+    platform_alerts_deploy_bundle_enabled = true
+  }
+
+  assert {
+    condition     = length(module.platform_alerts[0].alert_policies) == 6
+    error_message = "the two switches add their two alerts"
+  }
+}
+
 run "platform_backups_are_off_by_default" {
   command = plan
 
