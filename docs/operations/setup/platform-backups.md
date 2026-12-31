@@ -19,7 +19,8 @@ The Kubernetes accounts and their jobs do not exist yet. Until then nothing writ
 **Who can read them.** Project owners and editors. The project's viewers, the CI planner among them, can't: the
 module takes away the two read roles Google gives them on a new bucket. The CI applier holds `serviceAccountAdmin` and
 `serviceAccountUser`, so it can become both accounts, and as Velero's it reads Velero's bucket
-([accepted risk](../ci-applier-roles.md#not-enforced-by-iam)). Velero's backups can hold Secrets.
+([accepted risk](../ci-applier-roles.md#not-enforced-by-iam)). Those backups hold no Secret:
+Velero may not read one in a tenant's namespace.
 
 **What Velero's identity can do.** Read, change and delete the backups in its bucket, and sign as itself. It has no right to
 disks: Google's disk driver makes the snapshots under its own identity. In the cluster Velero may still make and delete

@@ -92,7 +92,7 @@ need that job; when the commit is not the commit of its tag; and when a newer re
 
 For a new repository:
 
-1. Add the shared workflow to it (`pipelines`, `docs/README.md`, "The baseline"). Put the calling job in the `needs`
+1. Add the shared workflow to it ([The baseline](https://github.com/lodestar-platform/pipelines/blob/main/docs/baseline.md) of `pipelines`). Put the calling job in the `needs`
    of `CI OK`.
 2. In the same week, add it to `shared-checks.json` in a PR here. A repository with no workflows gets a `reason`.
 3. Check that the read-only App can read its contents.
