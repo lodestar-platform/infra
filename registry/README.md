@@ -3,8 +3,12 @@
 One file for each project of the platform, `projects/<name>.yaml`, checked against [project.schema.json](project.schema.json)
 by `make registry-check` (part of `make check` and of CI).
 
-**Nothing reads it yet.** Its first reader will be the tenant generator of `pipelines`, which makes from `main` the image
-rules, and for a managed project the tenant itself. A change of `registry/` alone plans and applies no OpenTofu.
+**Its reader is the [generator of tenants](https://github.com/lodestar-platform/pipelines/blob/v1.7.0/docs/tenants.md) of
+`pipelines`.** From a commit of `main` it makes the image rules of every entry, and for a managed project the tenant itself.
+The private repository `deploy` runs it before each state of the cluster is signed. So an entry merged here changes no
+cluster by itself: it takes effect with the next signed state. A change of `registry/` alone plans and applies no OpenTofu.
+
+No cluster runs these rules yet (as of 2026-12-31).
 
 The repository is public. An entry holds **no identifiers**: no domain or hostname, no address, no e-mail, no account or
 project number or ID.
@@ -57,6 +61,8 @@ can be below another's.
 1. Write `registry/projects/<name>.yaml`. Start with `mode: watch` for a project that runs already.
 2. Run `make registry-check`. Expect: `registry: N entries, no problem`.
 3. Open a pull request. CI runs the same check; no plan and no apply follows the merge.
+4. After the merge, whoever signs for the cluster renders and signs the next state of `deploy`; its guide is
+   `docs/operations/platform-change.md` there, "A project joins or leaves". A `managed` project also needs its private values there.
 
 ## Fields of the design that are left out
 
