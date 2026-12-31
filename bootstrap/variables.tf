@@ -160,6 +160,18 @@ variable "openbao_alerts_cluster_name" {
   default     = "apps"
 }
 
+variable "platform_alerts_enabled" {
+  type        = bool
+  description = "Create the alerts on the platform's watches and policies. Turn on once the platform runs on the cluster."
+  default     = false
+}
+
+variable "platform_alerts_cluster_name" {
+  type        = string
+  description = "Name of the GKE cluster whose platform the alerts watch."
+  default     = "apps"
+}
+
 variable "platform_backups_enabled" {
   type        = bool
   description = "Create the buckets for Velero and the deploy bundle and their identities."
