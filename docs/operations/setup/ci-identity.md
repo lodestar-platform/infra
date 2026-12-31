@@ -215,7 +215,7 @@ set_secret GCP_APPS_STATE_BUCKET state_bucket
 set_secret GCP_APPS_STATE_KMS_KEY_ID state_kms_key_id
 ```
 
-Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB_REPO_ID`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The secrets `TF_GITHUB_REPOSITORY`, `TF_SUB_CLAIM_PREFIX`, `TF_GITHUB_TRANSFER_OWNER_ID`, `TF_CI_GITHUB_REPOSITORY` and `TF_CI_SUB_CLAIM_PREFIX` are not set any more and no workflow reads them; the transition was removed and applied on 2026-12-06, and the owner deletes them as in [Delete the secrets of the removed transfer](#delete-the-secrets-of-the-removed-transfer). `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow or script: the owner may delete it with `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`. The `ci_github_repo_id` line in the untracked `bootstrap/terraform.tfvars` stays, because `bootstrap` still reads it. Check that all eleven apps secrets exist (names only; once section 9 is done the list also holds the 8 `TF_PROD_*` secrets, 19 in total):
+Expect: one `Set Actions secret` line per secret. Removed secrets: `TF_CI_GITHUB_REPO_ID`, `TF_PROD_CI_GITHUB_REPOSITORY`, `TF_PROD_CI_GITHUB_OWNER_ID`, `TF_PROD_CI_GITHUB_REPO_ID` and `TF_PROD_CI_SUB_CLAIM_PREFIX` are no longer read by any gate or root. The secrets `TF_GITHUB_REPOSITORY`, `TF_SUB_CLAIM_PREFIX`, `TF_GITHUB_TRANSFER_OWNER_ID`, `TF_CI_GITHUB_REPOSITORY` and `TF_CI_SUB_CLAIM_PREFIX` are not set any more and no workflow reads them; the transition was removed and applied on 2026-12-06, and the owner has deleted them (looked up on 2026-12-31). `TF_CI_GITHUB_REPO_ID` is no longer read by any workflow or script: the owner may delete it with `env -u GH_REPO gh secret delete TF_CI_GITHUB_REPO_ID -R "${LODESTAR_REPO}"`. The `ci_github_repo_id` line in the untracked `bootstrap/terraform.tfvars` stays, because `bootstrap` still reads it. Check that all eleven apps secrets exist (names only; once section 9 is done the list also holds the 8 `TF_PROD_*` secrets, 19 in total):
 
 ```bash
 gh secret list --repo "${LODESTAR_REPO}" | cut -f1 | sort
@@ -239,22 +239,6 @@ gh variable list --repo "${LODESTAR_REPO}"
 
 Expect exactly these 2 variables, `GCP_APPS_REGION` and `GCP_APPS_ZONE`, with your region and zone. The workflows check all
 13 values (11 secrets and 2 variables) and skip the plan with the "not configured yet" notice if one is missing.
-
-### Delete the secrets of the removed transfer
-
-The owner-transfer transition was removed and applied on 2026-12-06 (`envs/apps` through CI, `bootstrap/` by hand, then
-a drift run without drift). No state or output holds the old subjects any more, so the workflows no longer mask them
-and nothing reads these five secrets. The owner deletes them:
-
-```bash
-env -u GH_REPO gh secret delete TF_GITHUB_TRANSFER_OWNER_ID -R "${LODESTAR_REPO}"
-env -u GH_REPO gh secret delete TF_GITHUB_REPOSITORY -R "${LODESTAR_REPO}"
-env -u GH_REPO gh secret delete TF_SUB_CLAIM_PREFIX -R "${LODESTAR_REPO}"
-env -u GH_REPO gh secret delete TF_CI_GITHUB_REPOSITORY -R "${LODESTAR_REPO}"
-env -u GH_REPO gh secret delete TF_CI_SUB_CLAIM_PREFIX -R "${LODESTAR_REPO}"
-```
-
-Expect: `gh secret list -R "${LODESTAR_REPO}"` no longer shows them.
 
 ## 7. First run
 

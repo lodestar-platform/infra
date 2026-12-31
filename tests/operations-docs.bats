@@ -167,10 +167,7 @@ section() {
   run ! grep -qF 'envs/apps output -raw CI_' "${SETUP}/ci-identity.md"
 }
 
-@test "the secrets nothing reads point to their deletion section, and the computed prod counts are marked" {
-  for f in "${DEPLOY}/ci-apply-rollout.md" "${SETUP}/ci-identity.md"; do
-    grep -qF '#delete-the-secrets-of-the-removed-transfer' "${f}" || { echo "no removal line in ${f}"; return 1; }
-  done
+@test "the computed prod counts are marked" {
   [ "$(cat "${PROD[@]}" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
   [ "$(cat "${DEPLOY}/ci-apply-flow.md" "${DEPLOY}/ci-apply-rollout.md" | grep -cF 'computed from the config, not yet observed in a real plan')" -ge 2 ]
 }

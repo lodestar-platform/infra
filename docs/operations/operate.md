@@ -101,8 +101,8 @@ gh run watch "${RUN_ID}" -R lodestar-platform/infra --exit-status
 Expected: the list shows status and conclusion; `watch` follows the jobs and ends with the run's result, and a
 non-zero exit if it failed. The summary of a run is on its page: `gh run view "${RUN_ID}" -R lodestar-platform/infra --web`.
 
-On the Free plan the organization runs at most 20 jobs at a time across all its repositories, so an `apply.yml` run can
-wait for a runner while a service's CI runs.
+GitHub limits how many jobs run at a time across all repositories of the organization, so an `apply.yml` run can wait for
+a runner while a service's CI runs.
 
 ### Approve an environment deployment
 
