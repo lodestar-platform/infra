@@ -26,16 +26,18 @@ Set them in an untracked `*.local.tfvars` file (git-ignored) or as `TF_VAR_*`:
 
 ## The branch `platform` of `deploy`
 
-Argo CD runs what is signed on `platform`, so two rulesets guard it:
+Argo CD runs what is signed on `platform`, so three rulesets guard it:
 
 | Ruleset | What it refuses | Who may go past it |
 |---|---|---|
 | `platform-final` | a forced push, and deleting the branch | nobody, the owner included |
 | `platform-owner` | making the branch, and every push to it | the organization's owners, with `make sign-merge` in `deploy` |
+| `no-tags` | making any tag in `deploy` | nobody, the owner included |
 
 An App or another person can't push there, also with write access to the repository. An owner can still change a ruleset itself:
 this stops mistakes and other accounts, not the owner's own account. A rewound branch would hold only good signatures, which is
-why the first ruleset has no exception.
+why the first ruleset has no exception. A tag `platform` on an old signed commit could do the same, because Argo CD 3.6 compares short
+names. `deploy` names the branch in full against that; the ruleset is the second fence.
 
 After the apply, look at what GitHub holds (`ORG` is the organization):
 
@@ -43,7 +45,7 @@ After the apply, look at what GitHub holds (`ORG` is the organization):
 gh api "repos/ORG/deploy/rulesets" --jq '.[].name'
 ```
 
-Expect `main`, `platform-final` and `platform-owner`.
+Expect `main`, `platform-final`, `platform-owner` and `no-tags`.
 
 ## Imports
 

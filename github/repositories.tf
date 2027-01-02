@@ -144,6 +144,13 @@ locals {
           bypass_org_owners = true
           rules             = { creation = true, update = true, deletion = false, non_fast_forward = false }
         }
+        # The repository has no tags, and nobody makes one. Argo CD 3.6 takes a tag for a branch of the same short name, and an old
+        # commit keeps its good signature: a tag `platform` on one could bring back what was replaced.
+        no-tags = {
+          target  = "tag"
+          include = ["~ALL"]
+          rules   = { creation = true, update = true }
+        }
       }
     }
 
