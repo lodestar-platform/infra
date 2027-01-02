@@ -99,6 +99,34 @@ Changeable later: release channel, labels, autoscaling, machine type (through a 
 Now managed by OpenTofu in `envs/apps` (module `gcp-gke`, imported). Do not change by hand; change the code
 and plan. `deletion_protection` is on in state (the import sets it), so a destroy of the cluster is refused.
 
+#### 5.2.1 A normal node beside the Spot nodes
+
+Google can take a Spot node back with 30 seconds' notice. What must not move all the time gets a node of its own kind: the pool
+`standard-pool`. It is off until you switch it on, because **it costs money all the time**, about a full-price `e2-standard-2` and
+its disk: look at [Google's calculator](https://cloud.google.com/products/calculator) first.
+
+1. In `envs/apps/main.tf`, in the block `module "gke"`, add a line, and open a pull request:
+
+   ```hcl
+   standard_node_count = 1
+   ```
+
+2. Read the plan of `envs/apps` in the pull request. Expect `Plan: 1 to add, 0 to change, 0 to destroy.`, and
+   `module.gke.google_container_node_pool.standard[0]` with `spot = false`.
+3. Merge, then approve the run that waits for `apply-apps`. Creating the pool takes a few minutes.
+4. 🔍 Look at the nodes:
+
+   ```bash
+   kubectl get nodes -L cloud.google.com/gke-spot,cloud.google.com/gke-nodepool
+   ```
+
+   Expect: one more node, `Ready`, `standard-pool`, with nothing in the column `GKE-SPOT`.
+
+A Pod goes there by choice, never by force: a preferred node affinity for nodes **without** the label `cloud.google.com/gke-spot`.
+
+**Way back:** take the line out again by a pull request. Its plan says `1 to destroy`, and the run on `main` stops at the policy check, as
+for every destroy. Move the Pods first (`kubectl drain NODE --ignore-daemonsets --delete-emptydir-data`), then start `apply.yml` by hand with `allow_destroy`.
+
 ### 5.3 Connect `kubectl`
 
 ✏️ (writes the kubeconfig file named by `KUBECONFIG`)

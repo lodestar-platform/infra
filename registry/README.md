@@ -79,6 +79,6 @@ The platform design (8.1) has more. A field comes back together with its reader.
 - `window`: there are no deploy windows.
 - `quota`: the tenant chart's own defaults apply; sizes such as `small` are not defined.
 - `edge`: the tunnel is set up beside the registry.
-- `node_pool`: the cluster has one pool.
+- `node_pool`: nothing places a project on a pool. Pods choose their nodes themselves.
 - `extras`: there is no extra OpenTofu per project.
 - `overrides`: a gate override stays in the project's repository.

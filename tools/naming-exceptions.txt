@@ -18,6 +18,7 @@ N4.5 Makefile:shellcheck  # class A, until 2027-01-15: a deprecated alias; the h
 N4.5 Makefile:secrets  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
 N4.5 Makefile:actions  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
 N4.5 Makefile:tools-dry-run  # class A, until 2027-01-15: a deprecated alias; the help lists the new name only
+N6.2 modules/gcp-gke/main.tf:resource.google_container_node_pool.this  # class D, next rebuild: the live pool; it gets a role name with the planned pool swap (modules/gcp-gke/README.md)
 N6.3 bootstrap/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
 N6.3 bootstrap/prod/variables.tf:variable.enable_applier  # class B, until 2027-01-15: a deprecated alias of applier_enabled, still set in the owner's tfvars
 N3.4 .github/workflows/apply.yml:NAME  # step-local env: passes an expression into run: (zizmor template-injection); no script reads it

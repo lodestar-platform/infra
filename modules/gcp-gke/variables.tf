@@ -157,6 +157,23 @@ variable "spot" {
   default     = true
 }
 
+variable "standard_node_count" {
+  type        = number
+  description = "Nodes per zone of a second pool, standard-pool, whose VMs are not spot. 0: no such pool. Each node is billed all the time."
+  default     = 0
+
+  validation {
+    condition     = var.standard_node_count >= 0 && var.standard_node_count <= 3 && floor(var.standard_node_count) == var.standard_node_count
+    error_message = "standard_node_count must be a whole number from 0 to 3."
+  }
+}
+
+variable "standard_machine_type" {
+  type        = string
+  description = "Compute machine type of standard-pool."
+  default     = "e2-standard-2"
+}
+
 variable "insecure_binding_system_unauthenticated_enabled" {
   type        = bool
   description = "Allow RBAC bindings to system:anonymous and system:unauthenticated."
