@@ -33,7 +33,7 @@ The runbook is split by what you are doing. Each category is one file under abou
 
 Three reference pages are not runbooks and keep their files: [glossary.md](glossary.md#15-concepts-glossary) (the concepts),
 [ci-applier-roles.md](ci-applier-roles.md) (the CI applier's roles, per root) and [scripts.md](scripts.md) (the scripts: conventions,
-the library, exit codes, the merge protocol, writing a script).
+the library, exit codes, the merge protocol, writing a script). What each script is for: [scripts/README.md](../../scripts/README.md).
 
 ### Section map
 
