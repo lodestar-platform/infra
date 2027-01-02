@@ -5,6 +5,8 @@ This page is the repository's own reference for it: the conventions, the library
 merge needs and how to write a new script. `tests/docs-sync.bats` keeps the library table, the script list and the exit codes in step with
 the code, and `tests/shell-standard.bats` checks the rules that can be read off the scripts.
 
+What each script is for, in one line each: [scripts/README.md](../../scripts/README.md).
+
 Two kinds of script live side by side:
 
 - **People's scripts** (`github-apply.sh`, `github-import-ids.sh`, `github-settings-check.sh`, `names.sh`, `policy.sh`, `tools.sh`) behave alike;

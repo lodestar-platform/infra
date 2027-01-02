@@ -38,6 +38,16 @@ page_section() { awk -v t="## $1" '$0 == t { f = 1; next } /^## / { f = 0 } f' "
   [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
 }
 
+@test "scripts/README.md has one line for every script" {
+  local f bad="" n
+  while read -r f; do
+    f="$(realpath --relative-to=scripts -m "${f}")"
+    n="$(grep -cF -- "| [${f}](${f}) |" "${ROOT}/scripts/README.md")" || true
+    [ "${n}" = 1 ] || bad+="${f}: ${n} lines in scripts/README.md, not one"$'\n'
+  done < <(git -C "${ROOT}" ls-files scripts tools | grep -E '\.(sh|py|jq)$')
+  [ -z "${bad}" ] || { printf '%s' "${bad}"; false; }
+}
+
 # header_codes NAME: the exit codes listed in the Exit codes: section of the header, one per line, sorted.
 header_codes() { section "$1" 'Exit codes: ' | grep -oP '(?<=^|: |; |, |\. )[0-9]+(?=[ ,;]|$)' | sort -un; }
 # page_codes SCRIPT: the numbers in the second cell of the script's row in "Exit codes per script", sorted.
