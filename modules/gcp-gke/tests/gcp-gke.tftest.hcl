@@ -470,3 +470,66 @@ run "maintenance_window_tuesday_wednesday_accepted" {
     maintenance_recurrence = "FREQ=WEEKLY;BYDAY=TU,WE"
   }
 }
+
+run "no_standard_pool_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(google_container_node_pool.standard) == 0
+    error_message = "a pool that costs money all the time is never there unasked"
+  }
+}
+
+run "standard_pool_when_asked" {
+  command = plan
+
+  variables {
+    standard_node_count = 1
+  }
+
+  assert {
+    condition = (
+      google_container_node_pool.standard[0].name == "standard-pool"
+      && google_container_node_pool.standard[0].cluster == "apps"
+      && google_container_node_pool.standard[0].location == "europe-west1-b"
+      && google_container_node_pool.standard[0].node_count == 1
+      && length(google_container_node_pool.standard[0].autoscaling) == 0
+    )
+    error_message = "one node in the cluster's zone, and no autoscaler"
+  }
+  assert {
+    condition = (
+      one(google_container_node_pool.standard[0].node_config).spot == false
+      && one(google_container_node_pool.standard[0].node_config).machine_type == "e2-standard-2"
+    )
+    error_message = "not spot, e2-standard-2"
+  }
+  # The same hardening as the first pool.
+  assert {
+    condition = (
+      one(google_container_node_pool.standard[0].node_config).service_account == one(google_container_node_pool.this.node_config).service_account
+      && one(google_container_node_pool.standard[0].node_config).oauth_scopes == one(google_container_node_pool.this.node_config).oauth_scopes
+      && one(google_container_node_pool.standard[0].node_config).metadata == one(google_container_node_pool.this.node_config).metadata
+      && one(google_container_node_pool.standard[0].node_config).image_type == one(google_container_node_pool.this.node_config).image_type
+      && one(one(google_container_node_pool.standard[0].node_config).shielded_instance_config).enable_secure_boot == true
+      && one(one(google_container_node_pool.standard[0].node_config).shielded_instance_config).enable_integrity_monitoring == true
+      && one(one(google_container_node_pool.standard[0].node_config).workload_metadata_config).mode == "GKE_METADATA"
+    )
+    error_message = "service account, scopes, metadata, image, shielded, metadata server as in the first pool"
+  }
+  # The first pool stays as it is.
+  assert {
+    condition     = one(google_container_node_pool.this.node_config).spot == true && google_container_node_pool.this.name == "default-pool"
+    error_message = "the spot pool does not change"
+  }
+}
+
+run "standard_node_count_is_limited" {
+  command = plan
+
+  variables {
+    standard_node_count = 4
+  }
+
+  expect_failures = [var.standard_node_count]
+}

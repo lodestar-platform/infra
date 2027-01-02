@@ -161,3 +161,48 @@ resource "google_container_node_pool" "this" {
     ignore_changes = [node_count, initial_node_count]
   }
 }
+
+# Nodes that Google does not take back at short notice, for what must not move all the time. No autoscaler: the number is
+# the cost. Their Pods choose them by the label that a spot node has and these lack (cloud.google.com/gke-spot).
+resource "google_container_node_pool" "standard" {
+  count = var.standard_node_count > 0 ? 1 : 0
+
+  name     = "standard-pool"
+  project  = var.project_id
+  location = var.location
+  cluster  = google_container_cluster.this.name
+
+  node_locations = var.node_locations
+  node_count     = var.standard_node_count
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  upgrade_settings {
+    strategy  = "SURGE"
+    max_surge = 1
+  }
+
+  node_config {
+    machine_type    = var.standard_machine_type
+    disk_type       = var.disk_type
+    disk_size_gb    = var.disk_size_gb
+    image_type      = "COS_CONTAINERD"
+    spot            = false
+    service_account = var.node_service_account
+    oauth_scopes    = var.oauth_scopes
+    metadata        = { "disable-legacy-endpoints" = "true" }
+    resource_labels = var.labels
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+  }
+}

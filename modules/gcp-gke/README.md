@@ -39,5 +39,8 @@ All in-place changes on the live cluster, each behind a variable whose default i
   left unset: GKE shut down workload vulnerability scanning (container OS scanning on July 31, 2025,
   advanced insights on June 16, 2026), so there is no free tier left to set.
 
+`standard_node_count` above 0 adds a second pool, `standard-pool`, whose nodes are not spot and have no autoscaler. It is off by
+default: [how to switch it on](../../docs/operations/setup/gke-cluster.md#521-a-normal-node-beside-the-spot-nodes).
+
 Deferred, not in this task: the node pool's OAuth scopes (`cloud-platform`) and spot to on-demand. Both
 force a new node pool, so they wait for one planned pool swap before go-live.
