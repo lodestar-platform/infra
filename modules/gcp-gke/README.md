@@ -43,4 +43,5 @@ All in-place changes on the live cluster, each behind a variable whose default i
 default: [how to switch it on](../../docs/operations/setup/gke-cluster.md#521-a-normal-node-beside-the-spot-nodes).
 
 Deferred, not in this task: the node pool's OAuth scopes (`cloud-platform`) and spot to on-demand. Both
-force a new node pool, so they wait for one planned pool swap before go-live.
+force a new node pool, so they wait for one planned pool swap before go-live. The resource
+`google_container_node_pool.this` gets a name for its role then too.
