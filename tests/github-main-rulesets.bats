@@ -95,3 +95,11 @@ same() { sed 1d | tr -s ' ' | sed "s#include = $1#include = TAGS#"; }
   # one repository only
   [ "$(grep -c 'bypass_org_owners' "${ROOT}/github/repositories.tf")" -eq 1 ]
 }
+
+@test "deploy: nobody makes a tag, the owner included: Argo CD could take it for the branch platform" {
+  b="$(block deploy | ruleset no-tags)"
+  grep -qE 'target += "tag"' <<<"${b}"
+  grep -q '\["~ALL"\]' <<<"${b}"
+  grep -q 'creation = true, update = true' <<<"${b}"
+  run ! grep -q 'bypass' <<<"${b}"
+}
